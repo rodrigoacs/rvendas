@@ -178,7 +178,7 @@ CREATE TABLE loja (
 );
 CREATE TRIGGER loja_atualizado_em BEFORE UPDATE ON loja
   FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
-INSERT INTO loja (nome_fantasia) VALUES ('Real Material');
+INSERT INTO loja (nome_fantasia) VALUES ('Minha loja');
 
 CREATE TABLE formas_pagamento (
   codigo          text PRIMARY KEY,

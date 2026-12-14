@@ -1,6 +1,6 @@
 import { consultarPagina, criarFiltros } from '../../db/sql.js';
 
-// Fuso da loja: "vendas do dia 10" são as do dia 10 em Congonhas, não em UTC.
+// Fuso da loja: "vendas do dia 10" são as do dia 10 no horário de Brasília, não em UTC.
 const DIA_LOCAL = (coluna) => `(${coluna} AT TIME ZONE 'America/Sao_Paulo')::date`;
 
 export function listar(db, { status, cliente_id, usuario_id, de, ate, numero }, paginacao) {

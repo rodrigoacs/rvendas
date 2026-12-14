@@ -7,7 +7,7 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM usuarios) THEN RAISE EXCEPTION 'Crie um admin antes (npm run criar-admin)'; END IF;
 END $$;
 
-UPDATE loja SET razao_social = 'Real Material de Construção Ltda', cnpj = '62776861907976',
+UPDATE loja SET nome_fantasia = 'Loja Exemplo', razao_social = 'Loja Exemplo Materiais de Construção Ltda', cnpj = '62776861907976',
   endereco = 'Av. Brasil, 1500 - Centro - Campinas/SP', telefone = '1932345678', whatsapp = '19991234567',
   rodape_notinha = 'Troca em até 7 dias com a notinha. Obrigado pela preferência!';
 

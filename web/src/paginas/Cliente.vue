@@ -23,7 +23,7 @@ function editarEndereco(atual) {
   erroEnd.value = null;
   endereco.value = atual
     ? Object.fromEntries([['id', atual.id], ...CAMPOS_END.map((k) => [k, atual[k] ?? ''])])
-    : { cidade: 'Congonhas', uf: 'MG', principal: !cliente.dados.value.enderecos.length };
+    : { principal: !cliente.dados.value.enderecos.length };
 }
 
 async function salvarEndereco() {

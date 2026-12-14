@@ -38,7 +38,7 @@ describe('migrations', () => {
   });
 
   it('cadastram a loja e as formas de pagamento', async () => {
-    assert.equal(await umValor('SELECT nome_fantasia FROM loja'), 'Real Material');
+    assert.equal(await umValor('SELECT nome_fantasia FROM loja'), 'Minha loja');
     const formas = (await ctx.pool.query('SELECT codigo FROM formas_pagamento ORDER BY codigo')).rows;
     assert.deepEqual(formas.map((f) => f.codigo), ['credito', 'debito', 'dinheiro', 'pix']);
   });

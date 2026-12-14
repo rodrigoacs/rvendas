@@ -1,11 +1,13 @@
-# rvendas.com — Especificação do núcleo interno (v1)
+# RVendas — Especificação do núcleo interno (v1)
 
 ## 1. Contexto
 
-A Real Material é uma loja de material de construção em Congonhas/MG. Ela vai começar a vender
-no Mercado Livre, na Shopee e no TikTok Shop. Hoje usa um ERP antigo feito em Delphi, rodando num PC com Windows.
+O RVendas é um sistema de vendas e estoque **whitelabel** para lojas de material de construção. A
+marca do produto é RVendas; o nome, os dados e o rodapé de cada loja ficam na tabela `loja` e
+aparecem só onde são da loja (notinha). Nenhuma loja cliente é citada no código nem na interface.
 
-O rvendas.com vai ser o sistema próprio da loja. Nesta v1 ele cobre o **núcleo interno**:
+A primeira loja vai começar a vender no Mercado Livre, na Shopee e no TikTok Shop. Hoje usa um ERP
+antigo feito em Delphi, rodando num PC com Windows. Nesta v1 o RVendas cobre o **núcleo interno**:
 
 1. Login e usuários
 2. Produtos e categorias, com os dados que os marketplaces exigem

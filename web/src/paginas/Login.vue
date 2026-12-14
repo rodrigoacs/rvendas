@@ -30,7 +30,7 @@ async function enviar() {
 <template>
   <main class="login">
     <header class="faixa">
-      <h1>Real Material</h1>
+      <h1>RVendas</h1>
       <p>Vendas e estoque</p>
     </header>
     <form class="bloco" novalidate @submit.prevent="enviar">

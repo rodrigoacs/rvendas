@@ -53,5 +53,5 @@ router.beforeEach(async (para) => {
 
 const titulos = { login: 'Entrar', venda: 'Nova venda', contagem: 'Contagem', notinha: 'Notinha' };
 router.afterEach((para) => {
-  document.title = `${titulos[para.name] ?? 'rvendas'} | Real Material`;
+  document.title = titulos[para.name] ? `${titulos[para.name]} | RVendas` : 'RVendas';
 });

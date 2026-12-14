@@ -43,7 +43,7 @@ async function sairDaConta() {
       >
         {{ menuAberto ? 'Fechar' : 'Menu' }}
       </button>
-      <RouterLink :to="{ name: 'venda' }" class="marca">Real Material</RouterLink>
+      <RouterLink :to="{ name: 'venda' }" class="marca">RVendas</RouterLink>
       <div class="conta">
         <span class="quem">{{ usuario?.nome }} <span class="papel">· {{ usuario?.papel === 'admin' ? 'Administrador' : 'Operador' }}</span></span>
         <button type="button" class="botao-topo" @click="sairDaConta">Sair</button>
@@ -73,7 +73,7 @@ async function sairDaConta() {
   grid-template-rows: auto 1fr;
 }
 
-/* Friso amarelo sob o azul: a faixa da fachada da loja. */
+/* Friso amarelo sob o azul: motivo de identidade da marca. */
 .topo {
   grid-column: 1 / -1;
   background: var(--azul);
