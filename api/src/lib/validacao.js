@@ -12,6 +12,16 @@
 import { dadosInvalidos } from './erros.js';
 import { casasDecimais, lerDecimal } from './numeros.js';
 
+/** GTIN (EAN-8, UPC-12, EAN-13, GTIN-14 e afins): 8 a 14 dígitos, o último é o verificador. */
+export function gtinValido(codigo) {
+  if (!/^\d{8,14}$/.test(codigo)) return false;
+  const digitos = [...codigo].map(Number);
+  const verificador = digitos.pop();
+  // Da direita para a esquerda, os pesos alternam 3, 1, 3, 1...
+  const soma = digitos.reverse().reduce((total, d, i) => total + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (soma % 10)) % 10 === verificador;
+}
+
 const vazio = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 const apenasDigitos = (v) => String(v).replace(/[\s.\-/()]/g, '');
 

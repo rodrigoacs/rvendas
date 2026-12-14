@@ -4,7 +4,7 @@ import { lerCookies } from '../src/lib/cookies.js';
 import { criarLimitador } from '../src/lib/limiteTentativas.js';
 import { lerDecimal } from '../src/lib/numeros.js';
 import { gerarHashSenha, verificarSenha } from '../src/lib/senha.js';
-import { criarValidador } from '../src/lib/validacao.js';
+import { criarValidador, gtinValido } from '../src/lib/validacao.js';
 
 describe('cookies', () => {
   it('lê o header Cookie', () => {
@@ -63,5 +63,12 @@ describe('criarLimitador', () => {
     assert.equal(l.bloqueadoPor('k'), 1);
     agora = 1001;
     assert.equal(l.bloqueadoPor('k'), 0);
+  });
+});
+
+describe('gtinValido', () => {
+  it('confere o dígito verificador de EAN-8, EAN-13 e GTIN-14', () => {
+    for (const ok of ['4006381333931', '73513537', '7891234567895', '17891234567892']) assert.equal(gtinValido(ok), true, ok);
+    for (const ruim of ['4006381333932', '73513536', '1234567', '123456789012345', '78912345678a5']) assert.equal(gtinValido(ruim), false, ruim);
   });
 });
