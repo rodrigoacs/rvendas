@@ -1,0 +1,248 @@
+<script setup>
+// Notinha de balcão: não é documento fiscal. Mostra só o que o cliente pode ver (nunca custo ou margem).
+import { computed, onBeforeUnmount, watchEffect } from 'vue';
+import { useRoute } from 'vue-router';
+import { api } from '../api/client.js';
+import LoadState from '../components/LoadState.vue';
+import { addressLine } from '../composables/address.js';
+import { dateTime, document as formatDocument, money, phone, quantity as qty } from '../composables/format.js';
+import { useLoader } from '../composables/useLoader.js';
+
+const route = useRoute();
+const loader = useLoader(async () => {
+  const [order, store] = await Promise.all([api.get(`/orders/${route.params.id}`), api.get('/store')]);
+  return { order, store };
+});
+
+const format = computed(() => (['80mm', 'a4'].includes(route.query.format) ? route.query.format : loader.data.value?.store.receipt_format ?? '80mm'));
+const print = () => window.print();
+const TITLES = { open: 'ORÇAMENTO', completed: 'COMPROVANTE DE VENDA', canceled: 'CANCELADO' };
+
+// O tamanho do papel só pode ir num @page global; troca junto com o formato.
+const pageStyle = document.createElement('style');
+document.head.append(pageStyle);
+watchEffect(() => {
+  pageStyle.textContent = format.value === 'a4' ? '@page { size: A4; margin: 15mm; }' : '@page { size: 80mm auto; margin: 3mm; }';
+});
+onBeforeUnmount(() => pageStyle.remove());
+
+const branch = computed(() => loader.data.value?.order.branch ?? {});
+const address = computed(() => addressLine(loader.data.value?.order.customer?.address));
+</script>
+
+<template>
+  <div class="print-bar">
+    <button type="button" class="primary" @click="print">Imprimir</button>
+    <RouterLink :to="{ name: 'receipt', query: { format: format === 'a4' ? '80mm' : 'a4' } }" class="button" replace>
+      Trocar para {{ format === 'a4' ? 'térmica 80mm' : 'folha A4' }}
+    </RouterLink>
+    <RouterLink v-if="loader.data.value" :to="{ name: 'order', params: { id: route.params.id } }" class="button">Voltar para a venda</RouterLink>
+  </div>
+
+  <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
+    <article v-if="loader.data.value" class="receipt" :class="`f-${format}`">
+      <p class="not-fiscal">NÃO É DOCUMENTO FISCAL</p>
+
+      <header class="store">
+        <h1>{{ loader.data.value.store.trade_name }}</h1>
+        <p v-if="loader.data.value.store.legal_name">{{ loader.data.value.store.legal_name }}</p>
+        <p v-if="loader.data.value.store.cnpj">CNPJ {{ formatDocument(loader.data.value.store.cnpj) }}</p>
+        <!-- Endereço e telefone são da loja onde a venda foi feita. -->
+        <p v-if="branch.address">{{ branch.address }}</p>
+        <p v-if="branch.phone || branch.whatsapp">
+          {{ [phone(branch.phone), branch.whatsapp && `WhatsApp ${phone(branch.whatsapp)}`].filter(Boolean).join(' · ') }}
+        </p>
+      </header>
+
+      <h2 class="title">{{ TITLES[loader.data.value.order.status] }} Nº {{ loader.data.value.order.number }}</h2>
+      <p class="meta">
+        {{ dateTime(loader.data.value.order.completed_at ?? loader.data.value.order.created_at) }} · Vendedor: {{ loader.data.value.order.seller }}
+      </p>
+      <p v-if="loader.data.value.order.status === 'open'" class="meta">Valores sujeitos a alteração até a finalização da venda.</p>
+
+      <section v-if="loader.data.value.order.customer" class="customer">
+        <p><strong>Cliente:</strong> {{ loader.data.value.order.customer.name }}</p>
+        <p v-if="loader.data.value.order.customer.document">{{ loader.data.value.order.customer.type === 'PF' ? 'CPF' : 'CNPJ' }} {{ formatDocument(loader.data.value.order.customer.document) }}</p>
+        <p v-if="address">{{ address }}</p>
+        <p v-if="loader.data.value.order.customer.mobile || loader.data.value.order.customer.phone">Tel. {{ loader.data.value.order.customer.mobile || loader.data.value.order.customer.phone }}</p>
+      </section>
+
+      <table class="items">
+        <thead>
+          <tr><th>Produto</th><th class="r">Qtd.</th><th class="r">Unit.</th><th class="r">Total</th></tr>
+        </thead>
+        <tbody>
+          <template v-for="item in loader.data.value.order.items" :key="item.id">
+            <tr>
+              <td>{{ item.name }}<span class="sku">{{ item.sku }}</span></td>
+              <td class="r">{{ qty(item.quantity, item.unit) }}</td>
+              <td class="r">{{ money(item.unit_price) }}</td>
+              <td class="r">{{ money(item.total) }}</td>
+            </tr>
+            <tr v-if="Number(item.discount)" class="item-discount"><td colspan="4">Desconto no item: -{{ money(item.discount) }}</td></tr>
+          </template>
+        </tbody>
+      </table>
+
+      <dl class="totals">
+        <dt>Subtotal</dt><dd>{{ money(loader.data.value.order.subtotal) }}</dd>
+        <template v-if="Number(loader.data.value.order.discount)"><dt>Desconto</dt><dd>-{{ money(loader.data.value.order.discount) }}</dd></template>
+        <dt class="total">TOTAL</dt><dd class="total">{{ money(loader.data.value.order.total) }}</dd>
+        <template v-for="p in loader.data.value.order.payments" :key="p.id">
+          <dt>{{ p.method_name }}</dt><dd>{{ money(p.amount) }}</dd>
+          <template v-if="Number(p.change)"><dt>Recebido / troco</dt><dd>{{ money(p.amount_received) }} / {{ money(p.change) }}</dd></template>
+        </template>
+      </dl>
+
+      <p v-if="loader.data.value.order.notes" class="notes">{{ loader.data.value.order.notes }}</p>
+      <p v-if="loader.data.value.order.status === 'canceled'" class="notes">Venda cancelada em {{ dateTime(loader.data.value.order.canceled_at) }}.</p>
+      <p v-if="loader.data.value.store.receipt_footer" class="footer">{{ loader.data.value.store.receipt_footer }}</p>
+
+      <p class="not-fiscal">NÃO É DOCUMENTO FISCAL</p>
+    </article>
+  </LoadState>
+</template>
+
+<style scoped>
+/* Papel: preto no branco, sem cor da marca. Térmica imprime só preto e a A4 sai em impressora comum. */
+.print-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--glass);
+  border-bottom: 1px solid var(--border-light);
+}
+.receipt {
+  background: #fff;
+  color: #000;
+  margin: var(--space-3) auto;
+  padding: var(--space-3);
+  border: 1px solid var(--border-light);
+}
+.receipt p {
+  margin: 0;
+}
+.f-80mm {
+  width: 80mm;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.3;
+  padding: 3mm;
+}
+.f-a4 {
+  width: 210mm;
+  max-width: 100%;
+  font-size: 13px;
+  padding: 15mm;
+}
+.not-fiscal {
+  text-align: center;
+  font-weight: 800;
+  border: 2px solid #000;
+  padding: 2px;
+  margin: 0 0 8px !important;
+}
+.receipt > .not-fiscal:last-child {
+  margin: 10px 0 0 !important;
+}
+.store {
+  text-align: center;
+  margin-bottom: 8px;
+}
+.store h1 {
+  font-size: 1.35em;
+  margin: 0;
+}
+.title {
+  font-size: 1.15em;
+  text-align: center;
+  border-top: 1px dashed #000;
+  border-bottom: 1px dashed #000;
+  padding: 4px 0;
+  margin: 8px 0 4px;
+}
+.meta {
+  text-align: center;
+  font-size: 0.92em;
+}
+.customer {
+  margin: 8px 0;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #000;
+}
+.items {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 1em;
+}
+.items th,
+.items td {
+  padding: 2px 0;
+  border: none;
+  color: #000;
+  background: none;
+  vertical-align: top;
+}
+.items th {
+  border-bottom: 1px solid #000;
+  font-size: 0.9em;
+}
+.items .r {
+  text-align: right;
+  padding-left: 6px;
+  white-space: nowrap;
+}
+.sku {
+  display: block;
+  font-size: 0.85em;
+}
+.item-discount td {
+  font-size: 0.9em;
+  padding-top: 0;
+}
+.totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 8px;
+  border-top: 1px dashed #000;
+  padding-top: 4px;
+  margin: 0;
+}
+.totals dd {
+  margin: 0;
+  text-align: right;
+}
+.totals .total {
+  font-weight: 800;
+  font-size: 1.25em;
+}
+.notes,
+.footer {
+  margin-top: 8px !important;
+  white-space: pre-line;
+}
+.footer {
+  text-align: center;
+}
+@media print {
+  .print-bar {
+    display: none;
+  }
+  .receipt {
+    margin: 0;
+    border: none;
+    padding: 0;
+    width: auto;
+  }
+}
+</style>
+
+<style>
+@media print {
+  body {
+    background: #fff;
+  }
+}
+</style>

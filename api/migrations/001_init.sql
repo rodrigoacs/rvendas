@@ -1,4 +1,4 @@
--- rvendas.com: schema inicial do núcleo interno (v1).
+-- RVendas: schema inicial do núcleo interno (v1).
 -- Cobre todas as fases da docs/SPEC.md. Cada fase implementa a API sobre estas tabelas.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -6,14 +6,14 @@ CREATE EXTENSION IF NOT EXISTS unaccent;
 
 -- Normaliza texto para busca: minúsculas e sem acento ("Cimento CP-II" = "cimento cp-ii").
 -- unaccent() não é IMMUTABLE, então a função fixa o dicionário para poder ser usada em índice.
-CREATE FUNCTION normalizar_busca(texto text) RETURNS text
+CREATE FUNCTION normalize_search(input text) RETURNS text
   LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
-  AS $$ SELECT lower(public.unaccent('public.unaccent'::regdictionary, texto)) $$;
+  AS $$ SELECT lower(public.unaccent('public.unaccent'::regdictionary, input)) $$;
 
-CREATE FUNCTION definir_atualizado_em() RETURNS trigger
+CREATE FUNCTION set_updated_at() RETURNS trigger
   LANGUAGE plpgsql AS $$
 BEGIN
-  NEW.atualizado_em := now();
+  NEW.updated_at := now();
   RETURN NEW;
 END $$;
 
@@ -21,413 +21,415 @@ END $$;
 -- Usuários e sessões
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE usuarios (
+-- Usuários entram com login e senha, sem e-mail.
+CREATE TABLE users (
   id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  nome          text NOT NULL CHECK (btrim(nome) <> ''),
-  email         text NOT NULL UNIQUE CHECK (email = lower(email) AND email LIKE '%_@_%'),
-  senha_hash    text NOT NULL,
-  papel         text NOT NULL CHECK (papel IN ('admin', 'operador')),
-  ativo         boolean NOT NULL DEFAULT true,
-  criado_em     timestamptz NOT NULL DEFAULT now(),
-  atualizado_em timestamptz NOT NULL DEFAULT now()
+  name          text NOT NULL CHECK (btrim(name) <> ''),
+  login         text NOT NULL UNIQUE CHECK (login ~ '^[a-z0-9._-]{3,40}$'),
+  password_hash text NOT NULL,
+  role          text NOT NULL CHECK (role IN ('admin', 'operator')),
+  active        boolean NOT NULL DEFAULT true,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now()
 );
-CREATE TRIGGER usuarios_atualizado_em BEFORE UPDATE ON usuarios
-  FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
+CREATE TRIGGER users_updated_at BEFORE UPDATE ON users
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- Guarda o sha256 do token, nunca o token: um vazamento do banco não entrega sessões válidas.
-CREATE TABLE sessoes (
+CREATE TABLE sessions (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  usuario_id bigint NOT NULL REFERENCES usuarios (id) ON DELETE CASCADE,
+  user_id    bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   token_hash bytea NOT NULL UNIQUE,
   ip         text,
   user_agent text,
-  criado_em  timestamptz NOT NULL DEFAULT now(),
-  expira_em  timestamptz NOT NULL
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
 );
-CREATE INDEX sessoes_expira_em ON sessoes (expira_em);
-CREATE INDEX sessoes_usuario ON sessoes (usuario_id);
+CREATE INDEX sessions_expires_at ON sessions (expires_at);
+CREATE INDEX sessions_user ON sessions (user_id);
 
 -- ---------------------------------------------------------------------------------------------
 -- Catálogo
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE categorias (
-  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  nome          text NOT NULL CHECK (btrim(nome) <> ''),
-  criado_em     timestamptz NOT NULL DEFAULT now(),
-  atualizado_em timestamptz NOT NULL DEFAULT now()
+CREATE TABLE categories (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name       text NOT NULL CHECK (btrim(name) <> ''),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 -- Nome único sem diferenciar maiúsculas nem acento.
-CREATE UNIQUE INDEX categorias_nome_unico ON categorias (normalizar_busca(nome));
-CREATE TRIGGER categorias_atualizado_em BEFORE UPDATE ON categorias
-  FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
+CREATE UNIQUE INDEX categories_name_unique ON categories (normalize_search(name));
+CREATE TRIGGER categories_updated_at BEFORE UPDATE ON categories
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-CREATE TABLE produtos (
-  id                     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  sku                    text NOT NULL UNIQUE CHECK (btrim(sku) <> ''),
-  ean                    text UNIQUE CHECK (ean ~ '^[0-9]{8,14}$'),
-  legado_codigo          text UNIQUE,
-  nome                   text NOT NULL CHECK (btrim(nome) <> ''),
-  descricao              text,
-  marca                  text,
-  categoria_id           bigint REFERENCES categorias (id),
+CREATE TABLE products (
+  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  sku             text NOT NULL UNIQUE CHECK (btrim(sku) <> ''),
+  ean             text UNIQUE CHECK (ean ~ '^[0-9]{8,14}$'),
+  legacy_code     text UNIQUE,
+  name            text NOT NULL CHECK (btrim(name) <> ''),
+  description     text,
+  brand           text,
+  category_id     bigint REFERENCES categories (id),
   -- UN, PC, M, M2, M3, KG, L, SC, CX, RL, BR, MIL...
-  unidade                text NOT NULL DEFAULT 'UN' CHECK (unidade ~ '^[A-Z0-9]{1,6}$'),
-  ncm                    text CHECK (ncm ~ '^[0-9]{8}$'),
-  preco                  numeric(12,2) CHECK (preco >= 0),
-  custo                  numeric(12,2) CHECK (custo >= 0),
+  unit            text NOT NULL DEFAULT 'UN' CHECK (unit ~ '^[A-Z0-9]{1,6}$'),
+  ncm             text CHECK (ncm ~ '^[0-9]{8}$'),
+  price           numeric(12,2) CHECK (price >= 0),
+  cost            numeric(12,2) CHECK (cost >= 0),
   -- Sempre com a embalagem final: é o que os marketplaces usam para cobrar frete.
-  peso_kg                numeric(10,3) CHECK (peso_kg > 0),
-  altura_cm              numeric(10,2) CHECK (altura_cm > 0),
-  largura_cm             numeric(10,2) CHECK (largura_cm > 0),
-  comprimento_cm         numeric(10,2) CHECK (comprimento_cm > 0),
-  estoque_reserva_balcao numeric(12,3) NOT NULL DEFAULT 0 CHECK (estoque_reserva_balcao >= 0),
-  vender_online          boolean NOT NULL DEFAULT false,
-  ativo                  boolean NOT NULL DEFAULT true,
-  criado_em              timestamptz NOT NULL DEFAULT now(),
-  atualizado_em          timestamptz NOT NULL DEFAULT now(),
+  weight_kg       numeric(10,3) CHECK (weight_kg > 0),
+  height_cm       numeric(10,2) CHECK (height_cm > 0),
+  width_cm        numeric(10,2) CHECK (width_cm > 0),
+  length_cm       numeric(10,2) CHECK (length_cm > 0),
+  -- Quantidade que nunca vai para a venda online (reserva do balcão).
+  counter_reserve numeric(12,3) NOT NULL DEFAULT 0 CHECK (counter_reserve >= 0),
+  sell_online     boolean NOT NULL DEFAULT false,
+  active          boolean NOT NULL DEFAULT true,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
   -- A API valida antes e devolve 422 com os campos que faltam; isto é a última barreira.
-  CONSTRAINT produtos_dados_online CHECK (
-    NOT vender_online OR (
-      preco IS NOT NULL AND peso_kg IS NOT NULL AND altura_cm IS NOT NULL
-      AND largura_cm IS NOT NULL AND comprimento_cm IS NOT NULL
+  CONSTRAINT products_online_data CHECK (
+    NOT sell_online OR (
+      price IS NOT NULL AND weight_kg IS NOT NULL AND height_cm IS NOT NULL
+      AND width_cm IS NOT NULL AND length_cm IS NOT NULL
     )
   )
 );
-CREATE INDEX produtos_nome_trgm ON produtos USING gin (normalizar_busca(nome) gin_trgm_ops);
-CREATE INDEX produtos_categoria ON produtos (categoria_id);
-CREATE TRIGGER produtos_atualizado_em BEFORE UPDATE ON produtos
-  FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
+CREATE INDEX products_name_trgm ON products USING gin (normalize_search(name) gin_trgm_ops);
+CREATE INDEX products_category ON products (category_id);
+CREATE TRIGGER products_updated_at BEFORE UPDATE ON products
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ---------------------------------------------------------------------------------------------
 -- Clientes
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE clientes (
+CREATE TABLE customers (
   id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  tipo                text NOT NULL CHECK (tipo IN ('PF', 'PJ')),
+  type                text NOT NULL CHECK (type IN ('PF', 'PJ')),
   -- CPF: 11 dígitos. CNPJ: 12 caracteres alfanuméricos + 2 dígitos verificadores (o CNPJ
   -- alfanumérico existe desde julho de 2026; o numérico antigo continua válido).
-  documento           text UNIQUE,
-  nome                text NOT NULL CHECK (btrim(nome) <> ''),
-  nome_fantasia       text,
-  inscricao_estadual  text CHECK (inscricao_estadual ~ '^([0-9]+|ISENTO)$'),
+  document            text UNIQUE,
+  name                text NOT NULL CHECK (btrim(name) <> ''),
+  trade_name          text,
+  state_registration  text CHECK (state_registration ~ '^([0-9]+|ISENTO)$'),
   email               text CHECK (email = lower(email) AND email LIKE '%_@_%'),
-  telefone            text CHECK (telefone ~ '^[0-9]{10,11}$'),
-  celular             text CHECK (celular ~ '^[0-9]{10,11}$'),
-  observacoes         text,
-  aceita_marketing    boolean NOT NULL DEFAULT false,
-  aceita_marketing_em timestamptz,
-  legado_codigo       text UNIQUE,
-  ativo               boolean NOT NULL DEFAULT true,
-  anonimizado_em      timestamptz,
-  criado_em           timestamptz NOT NULL DEFAULT now(),
-  atualizado_em       timestamptz NOT NULL DEFAULT now(),
+  phone               text CHECK (phone ~ '^[0-9]{10,11}$'),
+  mobile              text CHECK (mobile ~ '^[0-9]{10,11}$'),
+  notes               text,
+  marketing_opt_in    boolean NOT NULL DEFAULT false,
+  marketing_opt_in_at timestamptz,
+  legacy_code         text UNIQUE,
+  active              boolean NOT NULL DEFAULT true,
+  anonymized_at       timestamptz,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now(),
   CHECK (
-    documento IS NULL
-    OR (tipo = 'PF' AND documento ~ '^[0-9]{11}$')
-    OR (tipo = 'PJ' AND documento ~ '^[0-9A-Z]{12}[0-9]{2}$')
+    document IS NULL
+    OR (type = 'PF' AND document ~ '^[0-9]{11}$')
+    OR (type = 'PJ' AND document ~ '^[0-9A-Z]{12}[0-9]{2}$')
   ),
   -- PJ exige CNPJ, a não ser que o cliente tenha sido anonimizado (LGPD).
-  CHECK (tipo = 'PF' OR documento IS NOT NULL OR anonimizado_em IS NOT NULL),
-  CHECK (NOT aceita_marketing OR aceita_marketing_em IS NOT NULL)
+  CHECK (type = 'PF' OR document IS NOT NULL OR anonymized_at IS NOT NULL),
+  CHECK (NOT marketing_opt_in OR marketing_opt_in_at IS NOT NULL)
 );
-CREATE INDEX clientes_nome_trgm ON clientes USING gin (normalizar_busca(nome) gin_trgm_ops);
-CREATE TRIGGER clientes_atualizado_em BEFORE UPDATE ON clientes
-  FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
+CREATE INDEX customers_name_trgm ON customers USING gin (normalize_search(name) gin_trgm_ops);
+CREATE TRIGGER customers_updated_at BEFORE UPDATE ON customers
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-CREATE TABLE clientes_enderecos (
-  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  cliente_id    bigint NOT NULL REFERENCES clientes (id) ON DELETE CASCADE,
-  principal     boolean NOT NULL DEFAULT false,
-  cep           text CHECK (cep ~ '^[0-9]{8}$'),
-  logradouro    text NOT NULL CHECK (btrim(logradouro) <> ''),
-  numero        text,
-  complemento   text,
-  bairro        text,
-  cidade        text NOT NULL CHECK (btrim(cidade) <> ''),
-  uf            text NOT NULL CHECK (uf IN (
-                  'AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA',
-                  'PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO')),
-  codigo_ibge   text CHECK (codigo_ibge ~ '^[0-9]{7}$'),
-  referencia    text,
-  criado_em     timestamptz NOT NULL DEFAULT now(),
-  atualizado_em timestamptz NOT NULL DEFAULT now()
+CREATE TABLE customer_addresses (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  customer_id bigint NOT NULL REFERENCES customers (id) ON DELETE CASCADE,
+  is_primary  boolean NOT NULL DEFAULT false,
+  postal_code text CHECK (postal_code ~ '^[0-9]{8}$'),
+  street      text NOT NULL CHECK (btrim(street) <> ''),
+  number      text,
+  complement  text,
+  district    text,
+  city        text NOT NULL CHECK (btrim(city) <> ''),
+  state       text NOT NULL CHECK (state IN (
+                'AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA',
+                'PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO')),
+  ibge_code   text CHECK (ibge_code ~ '^[0-9]{7}$'),
+  reference   text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX clientes_enderecos_cliente ON clientes_enderecos (cliente_id);
-CREATE UNIQUE INDEX clientes_enderecos_um_principal ON clientes_enderecos (cliente_id) WHERE principal;
-CREATE TRIGGER clientes_enderecos_atualizado_em BEFORE UPDATE ON clientes_enderecos
-  FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
+CREATE INDEX customer_addresses_customer ON customer_addresses (customer_id);
+CREATE UNIQUE INDEX customer_addresses_one_primary ON customer_addresses (customer_id) WHERE is_primary;
+CREATE TRIGGER customer_addresses_updated_at BEFORE UPDATE ON customer_addresses
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- ---------------------------------------------------------------------------------------------
 -- Loja e formas de pagamento
 -- ---------------------------------------------------------------------------------------------
 
 -- Uma linha só, com os dados que saem na notinha de balcão.
-CREATE TABLE loja (
-  id              smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  nome_fantasia   text NOT NULL,
-  razao_social    text,
-  cnpj            text CHECK (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'),
-  endereco        text,
-  telefone        text,
-  whatsapp        text,
-  rodape_notinha  text,
-  formato_notinha text NOT NULL DEFAULT '80mm' CHECK (formato_notinha IN ('80mm', 'a4')),
-  atualizado_em   timestamptz NOT NULL DEFAULT now()
+CREATE TABLE store (
+  id             smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  trade_name     text NOT NULL,
+  legal_name     text,
+  cnpj           text CHECK (cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'),
+  address        text,
+  phone          text,
+  whatsapp       text,
+  receipt_footer text,
+  receipt_format text NOT NULL DEFAULT '80mm' CHECK (receipt_format IN ('80mm', 'a4')),
+  updated_at     timestamptz NOT NULL DEFAULT now()
 );
-CREATE TRIGGER loja_atualizado_em BEFORE UPDATE ON loja
-  FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
-INSERT INTO loja (nome_fantasia) VALUES ('Minha loja');
+CREATE TRIGGER store_updated_at BEFORE UPDATE ON store
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+INSERT INTO store (trade_name) VALUES ('Minha loja');
 
-CREATE TABLE formas_pagamento (
-  codigo          text PRIMARY KEY,
-  nome            text NOT NULL,
-  taxa_percentual numeric(5,2) NOT NULL DEFAULT 0 CHECK (taxa_percentual BETWEEN 0 AND 100),
-  ativo           boolean NOT NULL DEFAULT true
+CREATE TABLE payment_methods (
+  code        text PRIMARY KEY,
+  name        text NOT NULL,
+  fee_percent numeric(5,2) NOT NULL DEFAULT 0 CHECK (fee_percent BETWEEN 0 AND 100),
+  active      boolean NOT NULL DEFAULT true
 );
-INSERT INTO formas_pagamento (codigo, nome) VALUES
-  ('dinheiro', 'Dinheiro'),
+INSERT INTO payment_methods (code, name) VALUES
+  ('cash', 'Dinheiro'),
   ('pix', 'Pix'),
-  ('debito', 'Cartão de débito'),
-  ('credito', 'Cartão de crédito');
+  ('debit', 'Cartão de débito'),
+  ('credit', 'Cartão de crédito');
 
 -- ---------------------------------------------------------------------------------------------
 -- Pedidos (venda no balcão)
 -- ---------------------------------------------------------------------------------------------
 
-CREATE SEQUENCE pedidos_numero_seq;
+CREATE SEQUENCE orders_number_seq;
 
-CREATE TABLE pedidos (
-  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  numero              bigint NOT NULL UNIQUE DEFAULT nextval('pedidos_numero_seq'),
-  canal               text NOT NULL DEFAULT 'balcao' CHECK (canal IN ('balcao')),
-  status              text NOT NULL DEFAULT 'aberto' CHECK (status IN ('aberto', 'finalizado', 'cancelado')),
-  cliente_id          bigint REFERENCES clientes (id),
-  usuario_id          bigint NOT NULL REFERENCES usuarios (id),
-  subtotal            numeric(12,2) NOT NULL DEFAULT 0 CHECK (subtotal >= 0),
-  desconto            numeric(12,2) NOT NULL DEFAULT 0 CHECK (desconto >= 0),
-  total               numeric(12,2) NOT NULL DEFAULT 0 CHECK (total >= 0),
-  observacoes         text,
-  forcado             boolean NOT NULL DEFAULT false,
-  motivo_forcado      text,
-  criado_em           timestamptz NOT NULL DEFAULT now(),
-  atualizado_em       timestamptz NOT NULL DEFAULT now(),
-  finalizado_em       timestamptz,
-  cancelado_em        timestamptz,
-  cancelado_por       bigint REFERENCES usuarios (id),
-  motivo_cancelamento text,
-  CHECK (total = subtotal - desconto),
-  CHECK (NOT forcado OR btrim(coalesce(motivo_forcado, '')) <> ''),
-  CHECK (status <> 'finalizado' OR finalizado_em IS NOT NULL),
-  CHECK (status <> 'cancelado' OR (cancelado_em IS NOT NULL AND cancelado_por IS NOT NULL))
+CREATE TABLE orders (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  number        bigint NOT NULL UNIQUE DEFAULT nextval('orders_number_seq'),
+  channel       text NOT NULL DEFAULT 'counter' CHECK (channel IN ('counter')),
+  status        text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'completed', 'canceled')),
+  customer_id   bigint REFERENCES customers (id),
+  user_id       bigint NOT NULL REFERENCES users (id),
+  subtotal      numeric(12,2) NOT NULL DEFAULT 0 CHECK (subtotal >= 0),
+  discount      numeric(12,2) NOT NULL DEFAULT 0 CHECK (discount >= 0),
+  total         numeric(12,2) NOT NULL DEFAULT 0 CHECK (total >= 0),
+  notes         text,
+  forced        boolean NOT NULL DEFAULT false,
+  forced_reason text,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  completed_at  timestamptz,
+  canceled_at   timestamptz,
+  canceled_by   bigint REFERENCES users (id),
+  cancel_reason text,
+  CHECK (total = subtotal - discount),
+  CHECK (NOT forced OR btrim(coalesce(forced_reason, '')) <> ''),
+  CHECK (status <> 'completed' OR completed_at IS NOT NULL),
+  CHECK (status <> 'canceled' OR (canceled_at IS NOT NULL AND canceled_by IS NOT NULL))
 );
-ALTER SEQUENCE pedidos_numero_seq OWNED BY pedidos.numero;
-CREATE INDEX pedidos_status ON pedidos (status, criado_em);
-CREATE INDEX pedidos_cliente ON pedidos (cliente_id);
-CREATE INDEX pedidos_finalizado_em ON pedidos (finalizado_em) WHERE status = 'finalizado';
-CREATE TRIGGER pedidos_atualizado_em BEFORE UPDATE ON pedidos
-  FOR EACH ROW EXECUTE FUNCTION definir_atualizado_em();
+ALTER SEQUENCE orders_number_seq OWNED BY orders.number;
+CREATE INDEX orders_status ON orders (status, created_at);
+CREATE INDEX orders_customer ON orders (customer_id);
+CREATE INDEX orders_completed_at ON orders (completed_at) WHERE status = 'completed';
+CREATE TRIGGER orders_updated_at BEFORE UPDATE ON orders
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- Pedido finalizado nunca é editado: só pode ser cancelado. Pedido cancelado não muda mais.
-CREATE FUNCTION proteger_pedido() RETURNS trigger
+CREATE FUNCTION protect_order() RETURNS trigger
   LANGUAGE plpgsql AS $$
 BEGIN
-  IF OLD.status = 'cancelado' THEN
-    RAISE EXCEPTION 'Pedido % está cancelado e não pode ser alterado', OLD.numero;
+  IF OLD.status = 'canceled' THEN
+    RAISE EXCEPTION 'Pedido % está cancelado e não pode ser alterado', OLD.number;
   END IF;
-  IF OLD.status = 'finalizado' AND (
-       NEW.status <> 'cancelado'
-       OR (NEW.cliente_id, NEW.usuario_id, NEW.subtotal, NEW.desconto, NEW.total)
-          IS DISTINCT FROM (OLD.cliente_id, OLD.usuario_id, OLD.subtotal, OLD.desconto, OLD.total)
+  IF OLD.status = 'completed' AND (
+       NEW.status <> 'canceled'
+       OR (NEW.customer_id, NEW.user_id, NEW.subtotal, NEW.discount, NEW.total)
+          IS DISTINCT FROM (OLD.customer_id, OLD.user_id, OLD.subtotal, OLD.discount, OLD.total)
      ) THEN
-    RAISE EXCEPTION 'Pedido % está finalizado: para corrigir, cancele e faça outro', OLD.numero;
+    RAISE EXCEPTION 'Pedido % está finalizado: para corrigir, cancele e faça outro', OLD.number;
   END IF;
   RETURN NEW;
 END $$;
-CREATE TRIGGER pedidos_protegidos BEFORE UPDATE ON pedidos
-  FOR EACH ROW EXECUTE FUNCTION proteger_pedido();
+CREATE TRIGGER orders_protected BEFORE UPDATE ON orders
+  FOR EACH ROW EXECUTE FUNCTION protect_order();
 
-CREATE TABLE pedido_itens (
-  id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  pedido_id        bigint NOT NULL REFERENCES pedidos (id),
-  produto_id       bigint NOT NULL REFERENCES produtos (id),
-  quantidade       numeric(12,3) NOT NULL CHECK (quantidade > 0),
+CREATE TABLE order_items (
+  id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  order_id           bigint NOT NULL REFERENCES orders (id),
+  product_id         bigint NOT NULL REFERENCES products (id),
+  quantity           numeric(12,3) NOT NULL CHECK (quantity > 0),
   -- Cópias do produto no momento da venda: mudar o produto depois não altera vendas passadas.
-  preco_unitario   numeric(12,2) NOT NULL CHECK (preco_unitario >= 0),
-  custo_unitario   numeric(12,2) CHECK (custo_unitario >= 0),
-  desconto         numeric(12,2) NOT NULL DEFAULT 0 CHECK (desconto >= 0),
-  -- total = quantidade × preco_unitario − desconto (o desconto do próprio item)
-  total            numeric(12,2) NOT NULL CHECK (total >= 0),
+  unit_price         numeric(12,2) NOT NULL CHECK (unit_price >= 0),
+  unit_cost          numeric(12,2) CHECK (unit_cost >= 0),
+  discount           numeric(12,2) NOT NULL DEFAULT 0 CHECK (discount >= 0),
+  -- total = quantity × unit_price − discount (o desconto do próprio item)
+  total              numeric(12,2) NOT NULL CHECK (total >= 0),
   -- Parte do desconto do pedido que cabe a este item, para a margem por item.
-  desconto_rateado numeric(12,2) NOT NULL DEFAULT 0 CHECK (desconto_rateado >= 0),
-  UNIQUE (pedido_id, produto_id),
-  CHECK (desconto_rateado <= total)
+  allocated_discount numeric(12,2) NOT NULL DEFAULT 0 CHECK (allocated_discount >= 0),
+  UNIQUE (order_id, product_id),
+  CHECK (allocated_discount <= total)
 );
-CREATE INDEX pedido_itens_produto ON pedido_itens (produto_id);
+CREATE INDEX order_items_product ON order_items (product_id);
 
-CREATE TABLE pedido_pagamentos (
+CREATE TABLE order_payments (
   id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  pedido_id       bigint NOT NULL REFERENCES pedidos (id),
-  forma           text NOT NULL REFERENCES formas_pagamento (codigo),
-  valor           numeric(12,2) NOT NULL CHECK (valor > 0),
-  taxa_percentual numeric(5,2) NOT NULL DEFAULT 0 CHECK (taxa_percentual BETWEEN 0 AND 100),
-  valor_recebido  numeric(12,2),
-  troco           numeric(12,2),
-  CHECK (forma = 'dinheiro' OR (valor_recebido IS NULL AND troco IS NULL)),
-  CHECK (valor_recebido IS NULL OR (valor_recebido >= valor AND troco = valor_recebido - valor))
+  order_id        bigint NOT NULL REFERENCES orders (id),
+  method          text NOT NULL REFERENCES payment_methods (code),
+  amount          numeric(12,2) NOT NULL CHECK (amount > 0),
+  fee_percent     numeric(5,2) NOT NULL DEFAULT 0 CHECK (fee_percent BETWEEN 0 AND 100),
+  amount_received numeric(12,2),
+  change          numeric(12,2),
+  CHECK (method = 'cash' OR (amount_received IS NULL AND change IS NULL)),
+  CHECK (amount_received IS NULL OR (amount_received >= amount AND change = amount_received - amount))
 );
-CREATE INDEX pedido_pagamentos_pedido ON pedido_pagamentos (pedido_id);
+CREATE INDEX order_payments_order ON order_payments (order_id);
 
 -- Margem de cada item, sobre as cópias gravadas no pedido. Fonte única para o detalhe do pedido
 -- e para o relatório de margem. A taxa é a média das taxas dos pagamentos, ponderada pelo valor.
-CREATE VIEW pedido_itens_margem AS
-WITH taxas AS (
-  SELECT pedido_id, sum(valor * taxa_percentual) / nullif(sum(valor), 0) AS taxa_media
-    FROM pedido_pagamentos
-   GROUP BY pedido_id
+CREATE VIEW order_item_margins AS
+WITH fees AS (
+  SELECT order_id, sum(amount * fee_percent) / nullif(sum(amount), 0) AS avg_fee
+    FROM order_payments
+   GROUP BY order_id
 ), base AS (
-  SELECT i.id AS item_id, i.pedido_id, i.produto_id, i.quantidade,
-         i.total - i.desconto_rateado                                              AS receita,
-         round(i.quantidade * coalesce(i.custo_unitario, 0), 2)                    AS custo,
-         round((i.total - i.desconto_rateado) * coalesce(t.taxa_media, 0) / 100, 2) AS taxa,
-         i.custo_unitario IS NULL                                                  AS sem_custo
-    FROM pedido_itens i
-    LEFT JOIN taxas t USING (pedido_id)
+  SELECT i.id AS item_id, i.order_id, i.product_id, i.quantity,
+         i.total - i.allocated_discount                                          AS revenue,
+         round(i.quantity * coalesce(i.unit_cost, 0), 2)                         AS cost,
+         round((i.total - i.allocated_discount) * coalesce(f.avg_fee, 0) / 100, 2) AS fee,
+         i.unit_cost IS NULL                                                     AS missing_cost
+    FROM order_items i
+    LEFT JOIN fees f USING (order_id)
 )
-SELECT base.*, receita - custo - taxa AS margem FROM base;
+SELECT base.*, revenue - cost - fee AS margin FROM base;
 
 -- Itens e pagamentos só mudam enquanto o pedido está aberto.
-CREATE FUNCTION exigir_pedido_aberto() RETURNS trigger
+CREATE FUNCTION require_open_order() RETURNS trigger
   LANGUAGE plpgsql AS $$
 DECLARE
   v_status text;
 BEGIN
-  SELECT status INTO v_status FROM pedidos
-   WHERE id = CASE WHEN TG_OP = 'DELETE' THEN OLD.pedido_id ELSE NEW.pedido_id END;
-  IF v_status <> 'aberto' THEN
+  SELECT status INTO v_status FROM orders
+   WHERE id = CASE WHEN TG_OP = 'DELETE' THEN OLD.order_id ELSE NEW.order_id END;
+  IF v_status <> 'open' THEN
     RAISE EXCEPTION 'Pedido não está aberto (status %): itens e pagamentos não podem mudar', v_status;
   END IF;
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END $$;
-CREATE TRIGGER pedido_itens_so_aberto BEFORE INSERT OR UPDATE OR DELETE ON pedido_itens
-  FOR EACH ROW EXECUTE FUNCTION exigir_pedido_aberto();
-CREATE TRIGGER pedido_pagamentos_so_aberto BEFORE INSERT OR UPDATE OR DELETE ON pedido_pagamentos
-  FOR EACH ROW EXECUTE FUNCTION exigir_pedido_aberto();
+CREATE TRIGGER order_items_only_open BEFORE INSERT OR UPDATE OR DELETE ON order_items
+  FOR EACH ROW EXECUTE FUNCTION require_open_order();
+CREATE TRIGGER order_payments_only_open BEFORE INSERT OR UPDATE OR DELETE ON order_payments
+  FOR EACH ROW EXECUTE FUNCTION require_open_order();
 
 -- ---------------------------------------------------------------------------------------------
 -- Inventário
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE inventarios (
-  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  descricao     text,
-  status        text NOT NULL DEFAULT 'aberto' CHECK (status IN ('aberto', 'fechado', 'cancelado')),
-  aberto_por    bigint NOT NULL REFERENCES usuarios (id),
-  aberto_em     timestamptz NOT NULL DEFAULT now(),
-  fechado_por   bigint REFERENCES usuarios (id),
-  fechado_em    timestamptz,
-  cancelado_por bigint REFERENCES usuarios (id),
-  cancelado_em  timestamptz,
-  CHECK (status <> 'fechado' OR (fechado_por IS NOT NULL AND fechado_em IS NOT NULL)),
-  CHECK (status <> 'cancelado' OR (cancelado_por IS NOT NULL AND cancelado_em IS NOT NULL))
+CREATE TABLE inventories (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  description text,
+  status      text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed', 'canceled')),
+  opened_by   bigint NOT NULL REFERENCES users (id),
+  opened_at   timestamptz NOT NULL DEFAULT now(),
+  closed_by   bigint REFERENCES users (id),
+  closed_at   timestamptz,
+  canceled_by bigint REFERENCES users (id),
+  canceled_at timestamptz,
+  CHECK (status <> 'closed' OR (closed_by IS NOT NULL AND closed_at IS NOT NULL)),
+  CHECK (status <> 'canceled' OR (canceled_by IS NOT NULL AND canceled_at IS NOT NULL))
 );
 -- Só um inventário aberto por vez.
-CREATE UNIQUE INDEX inventarios_um_aberto ON inventarios ((true)) WHERE status = 'aberto';
+CREATE UNIQUE INDEX inventories_one_open ON inventories ((true)) WHERE status = 'open';
 
--- Recontar sobrescreve: a chave é (inventario, produto).
-CREATE TABLE inventario_itens (
-  inventario_id bigint NOT NULL REFERENCES inventarios (id),
-  produto_id    bigint NOT NULL REFERENCES produtos (id),
-  quantidade    numeric(12,3) NOT NULL CHECK (quantidade >= 0),
-  setor         text,
-  usuario_id    bigint NOT NULL REFERENCES usuarios (id),
-  contado_em    timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (inventario_id, produto_id)
+-- Recontar sobrescreve: a chave é (inventário, produto).
+CREATE TABLE inventory_items (
+  inventory_id bigint NOT NULL REFERENCES inventories (id),
+  product_id   bigint NOT NULL REFERENCES products (id),
+  quantity     numeric(12,3) NOT NULL CHECK (quantity >= 0),
+  section      text,
+  user_id      bigint NOT NULL REFERENCES users (id),
+  counted_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (inventory_id, product_id)
 );
 
 -- ---------------------------------------------------------------------------------------------
 -- Importação (staging em 2 passos)
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE importacoes (
-  id               bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  origem           text NOT NULL CHECK (origem IN ('contagem', 'produtos', 'clientes')),
-  status           text NOT NULL DEFAULT 'validada' CHECK (status IN ('validada', 'aplicada')),
-  arquivo_nome     text,
-  codificacao      text CHECK (codificacao IN ('utf-8', 'latin1')),
-  separador        text CHECK (separador IN (';', ',')),
-  inventario_id    bigint REFERENCES inventarios (id),
-  total_linhas     integer NOT NULL DEFAULT 0,
-  linhas_ok        integer NOT NULL DEFAULT 0,
-  linhas_erro      integer NOT NULL DEFAULT 0,
-  linhas_ignoradas integer NOT NULL DEFAULT 0,
-  usuario_id       bigint NOT NULL REFERENCES usuarios (id),
-  criado_em        timestamptz NOT NULL DEFAULT now(),
-  aplicado_por     bigint REFERENCES usuarios (id),
-  aplicado_em      timestamptz,
-  CHECK (origem <> 'contagem' OR inventario_id IS NOT NULL),
-  CHECK (status <> 'aplicada' OR (aplicado_por IS NOT NULL AND aplicado_em IS NOT NULL))
+CREATE TABLE imports (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source       text NOT NULL CHECK (source IN ('count', 'products', 'customers')),
+  status       text NOT NULL DEFAULT 'validated' CHECK (status IN ('validated', 'applied')),
+  file_name    text,
+  encoding     text CHECK (encoding IN ('utf-8', 'latin1')),
+  delimiter    text CHECK (delimiter IN (';', ',')),
+  inventory_id bigint REFERENCES inventories (id),
+  total_rows   integer NOT NULL DEFAULT 0,
+  ok_rows      integer NOT NULL DEFAULT 0,
+  error_rows   integer NOT NULL DEFAULT 0,
+  skipped_rows integer NOT NULL DEFAULT 0,
+  user_id      bigint NOT NULL REFERENCES users (id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  applied_by   bigint REFERENCES users (id),
+  applied_at   timestamptz,
+  CHECK (source <> 'count' OR inventory_id IS NOT NULL),
+  CHECK (status <> 'applied' OR (applied_by IS NOT NULL AND applied_at IS NOT NULL))
 );
 
-CREATE TABLE importacao_linhas (
-  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  importacao_id   bigint NOT NULL REFERENCES importacoes (id) ON DELETE CASCADE,
-  numero          integer NOT NULL,
-  status          text NOT NULL CHECK (status IN ('ok', 'erro', 'ignorada')),
-  dados_originais jsonb NOT NULL,
-  dados           jsonb,
-  erros           jsonb,
-  UNIQUE (importacao_id, numero)
+CREATE TABLE import_rows (
+  id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  import_id bigint NOT NULL REFERENCES imports (id) ON DELETE CASCADE,
+  number    integer NOT NULL,
+  status    text NOT NULL CHECK (status IN ('ok', 'error', 'skipped')),
+  raw_data  jsonb NOT NULL,
+  data      jsonb,
+  errors    jsonb,
+  UNIQUE (import_id, number)
 );
-CREATE INDEX importacao_linhas_status ON importacao_linhas (importacao_id, status);
+CREATE INDEX import_rows_status ON import_rows (import_id, status);
 
 -- ---------------------------------------------------------------------------------------------
 -- Estoque: movimentações são a fonte única da verdade
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE movimentacoes_estoque (
-  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  produto_id    bigint NOT NULL REFERENCES produtos (id),
-  tipo          text NOT NULL CHECK (tipo IN (
-                  'entrada', 'saida', 'ajuste', 'inventario', 'importacao', 'venda', 'cancelamento_venda')),
+CREATE TABLE stock_movements (
+  id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  product_id   bigint NOT NULL REFERENCES products (id),
+  type         text NOT NULL CHECK (type IN (
+                 'in', 'out', 'adjustment', 'inventory', 'import', 'sale', 'sale_cancel')),
   -- Positivo entra, negativo sai.
-  quantidade    numeric(12,3) NOT NULL CHECK (quantidade <> 0),
-  motivo        text,
-  forcado       boolean NOT NULL DEFAULT false,
-  usuario_id    bigint NOT NULL REFERENCES usuarios (id),
-  pedido_id     bigint REFERENCES pedidos (id),
-  inventario_id bigint REFERENCES inventarios (id),
-  importacao_id bigint REFERENCES importacoes (id),
-  criado_em     timestamptz NOT NULL DEFAULT now(),
-  CHECK (tipo NOT IN ('venda', 'cancelamento_venda') OR pedido_id IS NOT NULL),
-  CHECK (tipo <> 'venda' OR quantidade < 0),
-  CHECK (tipo <> 'cancelamento_venda' OR quantidade > 0),
-  CHECK (tipo <> 'entrada' OR quantidade > 0),
-  CHECK (tipo <> 'saida' OR quantidade < 0),
-  CHECK (tipo <> 'inventario' OR inventario_id IS NOT NULL),
-  CHECK (tipo <> 'importacao' OR importacao_id IS NOT NULL),
-  CHECK ((tipo <> 'ajuste' AND NOT forcado) OR btrim(coalesce(motivo, '')) <> '')
+  quantity     numeric(12,3) NOT NULL CHECK (quantity <> 0),
+  reason       text,
+  forced       boolean NOT NULL DEFAULT false,
+  user_id      bigint NOT NULL REFERENCES users (id),
+  order_id     bigint REFERENCES orders (id),
+  inventory_id bigint REFERENCES inventories (id),
+  import_id    bigint REFERENCES imports (id),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CHECK (type NOT IN ('sale', 'sale_cancel') OR order_id IS NOT NULL),
+  CHECK (type <> 'sale' OR quantity < 0),
+  CHECK (type <> 'sale_cancel' OR quantity > 0),
+  CHECK (type <> 'in' OR quantity > 0),
+  CHECK (type <> 'out' OR quantity < 0),
+  CHECK (type <> 'inventory' OR inventory_id IS NOT NULL),
+  CHECK (type <> 'import' OR import_id IS NOT NULL),
+  CHECK ((type <> 'adjustment' AND NOT forced) OR btrim(coalesce(reason, '')) <> '')
 );
-CREATE INDEX movimentacoes_produto ON movimentacoes_estoque (produto_id, criado_em);
-CREATE INDEX movimentacoes_pedido ON movimentacoes_estoque (pedido_id) WHERE pedido_id IS NOT NULL;
+CREATE INDEX stock_movements_product ON stock_movements (product_id, created_at);
+CREATE INDEX stock_movements_order ON stock_movements (order_id) WHERE order_id IS NOT NULL;
 
-CREATE FUNCTION bloquear_alteracao_movimentacao() RETURNS trigger
+CREATE FUNCTION block_movement_change() RETURNS trigger
   LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION 'movimentacoes_estoque é imutável: para corrigir, lance um ajuste';
+  RAISE EXCEPTION 'stock_movements é imutável: para corrigir, lance um ajuste';
 END $$;
-CREATE TRIGGER movimentacoes_imutaveis BEFORE UPDATE OR DELETE ON movimentacoes_estoque
-  FOR EACH ROW EXECUTE FUNCTION bloquear_alteracao_movimentacao();
-CREATE TRIGGER movimentacoes_sem_truncate BEFORE TRUNCATE ON movimentacoes_estoque
-  FOR EACH STATEMENT EXECUTE FUNCTION bloquear_alteracao_movimentacao();
+CREATE TRIGGER stock_movements_immutable BEFORE UPDATE OR DELETE ON stock_movements
+  FOR EACH ROW EXECUTE FUNCTION block_movement_change();
+CREATE TRIGGER stock_movements_no_truncate BEFORE TRUNCATE ON stock_movements
+  FOR EACH STATEMENT EXECUTE FUNCTION block_movement_change();
 
-CREATE VIEW estoque_saldos AS
-SELECT p.id                                                         AS produto_id,
-       coalesce(sum(m.quantidade), 0)::numeric(12,3)                AS saldo,
-       p.estoque_reserva_balcao                                     AS reserva_balcao,
-       greatest(coalesce(sum(m.quantidade), 0) - p.estoque_reserva_balcao, 0)::numeric(12,3)
-                                                                    AS disponivel_online
-  FROM produtos p
-  LEFT JOIN movimentacoes_estoque m ON m.produto_id = p.id
+CREATE VIEW stock_levels AS
+SELECT p.id                                                   AS product_id,
+       coalesce(sum(m.quantity), 0)::numeric(12,3)            AS stock,
+       p.counter_reserve                                      AS counter_reserve,
+       greatest(coalesce(sum(m.quantity), 0) - p.counter_reserve, 0)::numeric(12,3)
+                                                              AS available_online
+  FROM products p
+  LEFT JOIN stock_movements m ON m.product_id = p.id
  GROUP BY p.id;

@@ -1,9 +1,0 @@
-Código;Descrição;Cód. Barras;Unid.;Preço Venda;Custo;Estoque;Grupo;NCM;Obs interna
-1001;Cimento CP-II 50kg;7891234567895;SC;38,90;29,50;120;Cimento e Argamassa;25232910;ok
-1002;"Tubo PVC soldável 25mm; barra 6m";;BR;21,40;15,10;35,5;Hidráulica;;
-1003;Areia média;;M3;140,00;;12,250;Agregados;;
-
-1004;Tinta acrílica 18L;7891234567890;UN;289,90;;4;Pintura;;EAN digitado errado
-1001;Cimento repetido;;SC;1;;1;;;
-;;;;10;;;;;sem código e sem nome
-1005;Prego 17x21;;KG;24,90;18,00;-3;Ferragens;;estoque negativo no ERP

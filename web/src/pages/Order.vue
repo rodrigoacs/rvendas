@@ -1,0 +1,174 @@
+<script setup>
+import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { api } from '../api/client.js';
+import AppDialog from '../components/AppDialog.vue';
+import FormField from '../components/FormField.vue';
+import LoadState from '../components/LoadState.vue';
+import { addressLine } from '../composables/address.js';
+import { ORDER_STATUS, dateTime, document, money, quantity as qty } from '../composables/format.js';
+import { useLoader } from '../composables/useLoader.js';
+import { useSession } from '../composables/useSession.js';
+
+const route = useRoute();
+const { isAdmin } = useSession();
+const id = route.params.id;
+const order = useLoader(() => api.get(`/orders/${id}`));
+
+const canCancel = computed(() => {
+  const s = order.data.value?.status;
+  return s === 'open' || (s === 'completed' && isAdmin.value);
+});
+const canceling = ref(false);
+const reason = ref('');
+const error = ref(null);
+
+async function cancel() {
+  error.value = null;
+  try {
+    order.data.value = await api.post(`/orders/${id}/cancel`, { reason: reason.value || undefined });
+    canceling.value = false;
+  } catch (e) {
+    error.value = e.fields?.reason ?? e.message;
+  }
+}
+
+const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_id === item.id);
+</script>
+
+<template>
+  <RouterLink :to="{ name: 'orders' }" class="back">Vendas</RouterLink>
+  <LoadState :loading="order.loading.value && !order.data.value" :error="order.error.value" @retry="order.reload">
+    <template v-if="order.data.value">
+      <div v-if="route.query.completed && order.data.value.status === 'completed'" class="notice ok" role="status">
+        Venda finalizada. O estoque já foi baixado.
+      </div>
+      <div class="page-header">
+        <h1>Venda nº {{ order.data.value.number }} <span class="badge" :class="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</span></h1>
+        <div class="actions">
+          <button v-if="canCancel" type="button" class="danger" @click="canceling = true">Cancelar venda</button>
+          <RouterLink :to="{ name: 'receipt', params: { id }, query: { format: 'a4' } }" class="button" target="_blank">Notinha A4</RouterLink>
+          <RouterLink
+            :to="{ name: 'receipt', params: { id }, query: { format: '80mm' } }"
+            class="button"
+            :class="{ primary: order.data.value.status !== 'open' }"
+            target="_blank"
+          >Notinha 80mm</RouterLink>
+          <RouterLink v-if="order.data.value.status === 'open'" :to="{ name: 'sale-order', params: { id } }" class="button primary">Continuar a venda</RouterLink>
+        </div>
+      </div>
+
+      <section class="block">
+        <dl class="facts">
+          <div>
+            <dt>Cliente</dt>
+            <dd>
+              <RouterLink v-if="order.data.value.customer?.id" :to="{ name: 'customer', params: { id: order.data.value.customer.id } }">{{ order.data.value.customer.name }}</RouterLink>
+              <template v-else>{{ order.data.value.customer?.name ?? 'Consumidor final' }}</template>
+              <template v-if="order.data.value.customer?.address"><br /><small>{{ addressLine(order.data.value.customer.address) }}</small></template>
+              <template v-if="order.data.value.customer?.document"><br /><small class="muted num">{{ document(order.data.value.customer.document) }}</small></template>
+            </dd>
+          </div>
+          <div><dt>Vendedor</dt><dd>{{ order.data.value.seller }}</dd></div>
+          <div><dt>Loja</dt><dd>{{ order.data.value.branch.name }}</dd></div>
+          <div><dt>Começada</dt><dd>{{ dateTime(order.data.value.created_at) }}</dd></div>
+          <div v-if="order.data.value.completed_at"><dt>Finalizada</dt><dd>{{ dateTime(order.data.value.completed_at) }}</dd></div>
+          <div v-if="order.data.value.status === 'canceled'">
+            <dt>Cancelada</dt>
+            <dd>{{ dateTime(order.data.value.canceled_at) }} por {{ order.data.value.canceled_by_name }}<br /><small class="muted">{{ order.data.value.cancel_reason }}</small></dd>
+          </div>
+          <div v-if="order.data.value.forced"><dt>Vendida sem estoque</dt><dd>{{ order.data.value.forced_reason }}</dd></div>
+        </dl>
+      </section>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Produto</th><th class="right">Qtd.</th><th class="right wide-only">Preço</th><th class="right">Desconto</th><th class="right">Total</th>
+              <template v-if="order.data.value.margin"><th class="right wide-only">Custo</th><th class="right">Margem</th></template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in order.data.value.items" :key="item.id">
+              <td>{{ item.name }}<br /><small class="muted">{{ item.sku }}</small></td>
+              <td class="right">{{ qty(item.quantity, item.unit) }}</td>
+              <td class="right wide-only">{{ money(item.unit_price) }}</td>
+              <td class="right">{{ Number(item.discount) ? money(item.discount) : '' }}</td>
+              <td class="right">{{ money(item.total) }}</td>
+              <template v-if="order.data.value.margin">
+                <td class="right wide-only">{{ itemMargin(item)?.missing_cost ? 'sem custo' : money(itemMargin(item)?.cost) }}</td>
+                <td class="right" :class="{ 'negative-value': itemMargin(item)?.margin < 0 }">{{ money(itemMargin(item)?.margin) }}</td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid summary">
+        <section class="block">
+          <h2>Totais</h2>
+          <dl class="values">
+            <dt>Subtotal</dt><dd>{{ money(order.data.value.subtotal) }}</dd>
+            <dt>Desconto na venda</dt><dd>{{ money(order.data.value.discount) }}</dd>
+            <dt class="total">Total</dt><dd class="total">{{ money(order.data.value.total) }}</dd>
+          </dl>
+        </section>
+        <section v-if="order.data.value.payments.length" class="block">
+          <h2>Pagamentos</h2>
+          <dl class="values">
+            <template v-for="p in order.data.value.payments" :key="p.id">
+              <dt>{{ p.method_name }}</dt>
+              <dd>{{ money(p.amount) }}</dd>
+              <template v-if="Number(p.change)">
+                <dt class="sub">Recebido</dt><dd>{{ money(p.amount_received) }}</dd>
+                <dt class="sub">Troco</dt><dd>{{ money(p.change) }}</dd>
+              </template>
+            </template>
+          </dl>
+        </section>
+        <section v-if="order.data.value.margin" class="block">
+          <h2>Margem</h2>
+          <dl class="values">
+            <dt>Receita</dt><dd>{{ money(order.data.value.margin.revenue) }}</dd>
+            <dt>Custo</dt><dd>{{ money(order.data.value.margin.cost) }}</dd>
+            <dt>Taxas de cartão</dt><dd>{{ money(order.data.value.margin.fee) }}</dd>
+            <dt class="total">Margem</dt>
+            <dd class="total" :class="{ 'negative-value': order.data.value.margin.margin < 0 }">
+              {{ money(order.data.value.margin.margin) }}
+              <template v-if="order.data.value.margin.margin_percent !== null"> ({{ order.data.value.margin.margin_percent.toLocaleString('pt-BR') }}%)</template>
+            </dd>
+          </dl>
+          <p v-if="order.data.value.margin.missing_cost" class="notice warning">Há item sem custo cadastrado: a margem real é menor do que a mostrada.</p>
+        </section>
+      </div>
+
+      <AppDialog :open="canceling" title="Cancelar esta venda?" @close="canceling = false">
+        <form @submit.prevent="cancel">
+          <p v-if="order.data.value.status === 'completed'">Os produtos voltam para o estoque. O cancelamento fica registrado com o seu nome.</p>
+          <p v-else>A venda ainda não foi finalizada, então o estoque não muda.</p>
+          <FormField v-slot="f" :label="order.data.value.status === 'completed' ? 'Motivo' : 'Motivo (opcional)'" :error="error">
+            <input :id="f.id" v-model="reason" :required="order.data.value.status === 'completed'" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+          </FormField>
+          <div class="dialog-footer">
+            <button type="button" @click="canceling = false">Voltar</button>
+            <button type="submit" class="danger">Cancelar a venda</button>
+          </div>
+        </form>
+      </AppDialog>
+    </template>
+  </LoadState>
+</template>
+
+<style scoped>
+.values .sub {
+  padding-left: var(--space-3);
+  color: var(--text-muted);
+}
+.summary {
+  align-items: start;
+}
+.summary h2 {
+  font-size: 1rem;
+}
+</style>

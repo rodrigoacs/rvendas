@@ -1,21 +1,21 @@
-function obrigatoria(nome) {
-  const valor = process.env[nome];
-  if (!valor) throw new Error(`Variável de ambiente ${nome} não definida`);
-  return valor;
+function required(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`Variável de ambiente ${name} não definida`);
+  return value;
 }
 
-function numero(nome, padrao) {
-  const valor = process.env[nome];
-  if (valor === undefined || valor === '') return padrao;
-  const n = Number(valor);
-  if (!Number.isFinite(n)) throw new Error(`Variável de ambiente ${nome} não é um número: ${valor}`);
+function number(name, fallback) {
+  const value = process.env[name];
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isFinite(n)) throw new Error(`Variável de ambiente ${name} não é um número: ${value}`);
   return n;
 }
 
 export const config = {
-  porta: numero('PORT', 3000),
-  databaseUrl: obrigatoria('DATABASE_URL'),
-  sessaoHoras: numero('SESSAO_HORAS', 12),
+  port: number('PORT', 3000),
+  databaseUrl: required('DATABASE_URL'),
+  sessionHours: number('SESSION_HOURS', 12),
   cookieSecure: process.env.COOKIE_SECURE === 'true',
-  descontoMaxOperador: numero('DESCONTO_MAX_OPERADOR', 5),
+  operatorMaxDiscount: number('OPERATOR_MAX_DISCOUNT', 5),
 };

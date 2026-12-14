@@ -1,15 +1,15 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 import { router } from './router.js';
-import { aoNaoAutenticado } from './api/cliente.js';
-import { useSessao } from './composables/useSessao.js';
-import './estilo.css';
+import { onUnauthenticated } from './api/client.js';
+import { useSession } from './composables/useSession.js';
+import './style.css';
 
 // Sessão expirou no meio do uso: volta ao login e depois para onde estava.
-aoNaoAutenticado(() => {
-  useSessao().esquecer();
-  const atual = router.currentRoute.value;
-  if (atual.name !== 'login') router.push({ name: 'login', query: { voltar: atual.fullPath } });
+onUnauthenticated(() => {
+  useSession().forget();
+  const current = router.currentRoute.value;
+  if (current.name !== 'login') router.push({ name: 'login', query: { back: current.fullPath } });
 });
 
 createApp(App).use(router).mount('#app');

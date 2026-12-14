@@ -1,11 +1,11 @@
 import { pool } from '../src/db/pool.js';
-import { aplicarMigracoes } from '../src/db/migracoes.js';
+import { applyMigrations } from '../src/db/migrations.js';
 
 try {
-  const novas = await aplicarMigracoes(pool, { log: console.log });
-  console.log(novas.length ? `${novas.length} migration(s) aplicada(s).` : 'Banco já está atualizado.');
-} catch (erro) {
-  console.error(erro.message);
+  const applied = await applyMigrations(pool, { log: console.log });
+  console.log(applied.length ? `${applied.length} migration(s) aplicada(s).` : 'Banco já está atualizado.');
+} catch (error) {
+  console.error(error.message);
   process.exitCode = 1;
 } finally {
   await pool.end();

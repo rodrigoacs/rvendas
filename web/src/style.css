@@ -1,0 +1,583 @@
+/*
+ * RVendas, back-office, seguindo a Human Interface Guidelines da Apple:
+ * - Deferência: o cromo (barra do topo, menu) fica neutro e recua; a cor vai para o conteúdo e a ação.
+ * - Cores semânticas do sistema (fundo agrupado, rótulo, rótulo secundário, separador). Só tema
+ *   claro, por decisão do produto, mesmo com o sistema em modo escuro.
+ * - Uma cor de destaque (tint) para tudo que é tocável: links, botões, item atual, foco.
+ * - Fonte do sistema (SF no Apple, Segoe no Windows) e escala de tipos da HIG: corpo 17px no toque
+ *   (iOS), mais denso com mouse (macOS); títulos grandes em negrito.
+ * - Alvos de 44pt no toque. Cantos contínuos: 10px em grupos, 8px em controles.
+ * Contrastes conferidos (WCAG AA): texto suave/branco 5,2:1, texto suave/fundo 4,7:1,
+ * destaque/branco 5,8:1, branco/destaque 5,8:1, erro/fundo-erro 4,7:1, ok/fundo-ok 4,8:1,
+ * borda de campo/fundo 3,7:1.
+ */
+:root {
+  color-scheme: light;
+  --tint: #0062cc;
+  --tint-hover: #0051a8;
+  --tint-light: #e5effc;
+  --button-bg: #0062cc;
+  --button-bg-hover: #0051a8;
+  --on-button: #ffffff;
+  --yellow-light: #fff4d6;
+  --yellow-border: #c99400;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --table-header: #f9f9fb;
+  --glass: rgb(249 249 251 / 0.82);
+  --text: #1c1c1e;
+  --text-muted: #6c6c70;
+  --border: #7c7c80;
+  --border-light: #d1d1d6;
+  --error: #d70015;
+  --error-bg: #ffebec;
+  --ok: #1d7a34;
+  --ok-bg: #e7f5ea;
+  --scrim: rgb(0 0 0 / 0.4);
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+
+  --radius: 10px;
+  --radius-control: 8px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  /* Altura de botão e campo: 44px em qualquer tela, o balcão pede controles grandes. */
+  --target: 44px;
+  --toolbar-height: 3.25rem;
+
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+/* Escala da HIG: Large Title, Title 2, Headline. */
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0 0 var(--space-3);
+}
+h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+a {
+  color: var(--tint);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 1px;
+}
+
+/* Retorno de toque curto, como nos controles nativos. */
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  .button,
+  input,
+  select,
+  textarea {
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+}
+
+/* ---------- Botões ---------- */
+
+button,
+.button {
+  font: inherit;
+  font-weight: 600;
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--tint);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+button:hover,
+.button:hover {
+  background: var(--tint-light);
+}
+button:active,
+.button:active {
+  background: var(--border-light);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* A ação principal da tela: botão preenchido da HIG, um por tela, na ponta direita da barra. */
+.primary {
+  background: var(--button-bg);
+  border-color: var(--button-bg);
+  color: var(--on-button);
+}
+.primary:hover {
+  background: var(--button-bg-hover);
+  border-color: var(--button-bg-hover);
+}
+.primary:active {
+  background: var(--button-bg);
+  filter: brightness(0.9);
+}
+
+.danger {
+  border-color: var(--error);
+  color: var(--error);
+}
+.danger:hover {
+  background: var(--error-bg);
+  border-color: var(--error);
+}
+
+.link {
+  border: none;
+  background: none;
+  padding: 0 var(--space-1);
+  color: var(--tint);
+  font-weight: 400;
+  text-decoration: underline;
+}
+.link:hover,
+.link:active {
+  background: none;
+  color: var(--tint-hover);
+}
+
+/* ---------- Formulários ---------- */
+
+label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+}
+::placeholder {
+  color: var(--text-muted);
+}
+input:disabled,
+select:disabled {
+  background: var(--bg);
+  cursor: not-allowed;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.4rem;
+  height: 1.4rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--tint);
+  cursor: pointer;
+}
+input[type='file'] {
+  padding: var(--space-1);
+}
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
+  border: 2px solid var(--error);
+}
+textarea {
+  min-height: 4.5rem;
+  padding: var(--space-2);
+}
+select {
+  cursor: pointer;
+}
+
+.field {
+  margin-bottom: var(--space-3);
+}
+.field .error {
+  color: var(--error);
+  font-size: 0.9rem;
+  margin: var(--space-1) 0 0;
+}
+.field .hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin: var(--space-1) 0 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  font-weight: 400;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* Campos lado a lado que viram coluna única no celular. */
+.grid {
+  display: grid;
+  gap: 0 var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Seção de formulário: título em cima, campos embaixo. */
+fieldset.section {
+  border: none;
+  border-top: 1px solid var(--border-light);
+  margin: 0;
+  padding: var(--space-3) 0 0;
+}
+fieldset.section:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+fieldset.section > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 700;
+}
+fieldset.section > legend + * {
+  clear: both;
+}
+
+/* Rodapé de formulário: Cancelar e Salvar à direita, presos no pé da tela enquanto o form rola. */
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin: var(--space-3) calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+  background: var(--table-header);
+  border-top: 1px solid var(--border-light);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+/* Rodapé de diálogo: mesma ordem, sem prender. */
+.dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* ---------- Blocos ---------- */
+
+.block {
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+/* Topo de toda tela: volta, título e ações. A ação principal fica na ponta direita. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.page-header h1,
+.page-header h2 {
+  margin: 0;
+}
+.page-header h1 .badge {
+  vertical-align: middle;
+  margin-left: var(--space-1);
+}
+/* Ação destrutiva fica longe das outras, do lado esquerdo do grupo. */
+.page-header .danger {
+  margin-right: var(--space-3);
+}
+/* Como o botão de voltar do iOS: chevron e destino, na cor de destaque. */
+.back {
+  display: inline-block;
+  font-size: 0.95rem;
+  margin-bottom: var(--space-1);
+  color: var(--tint);
+  text-decoration: none;
+}
+.back:hover {
+  text-decoration: underline;
+}
+.back::before {
+  content: '‹ ';
+}
+
+/* Ficha de dados: rótulo em cima, valor embaixo, em colunas. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.facts div {
+  min-width: 0;
+}
+.facts dt {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.facts .wide {
+  grid-column: 1 / -1;
+}
+
+/* Lista de valores com rótulo à esquerda e número à direita (totais, pagamentos). */
+.values {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.values dd {
+  margin: 0;
+  text-align: right;
+}
+.values .total {
+  border-top: 1px solid var(--border-light);
+  padding-top: var(--space-1);
+  font-weight: 700;
+}
+
+/* Filtros: uma faixa acima da tabela, colada nela. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: flex-end;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.filters .field {
+  margin: 0;
+  flex: 1 1 10rem;
+}
+.filters .field.search {
+  flex: 3 1 16rem;
+}
+.filters .check {
+  flex: 0 0 auto;
+}
+.filters + * .table-scroll,
+.filters + .table-scroll {
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* ---------- Tabelas ---------- */
+
+/* Tabela larga rola dentro do bloco, nunca a página inteira. */
+.table-scroll {
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-2);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  text-align: left;
+  padding: var(--space-1) var(--space-3);
+  height: var(--target);
+  border-bottom: 1px solid var(--border-light);
+  vertical-align: middle;
+}
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--table-header);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+td.right,
+th.right {
+  text-align: right;
+}
+td input,
+td select {
+  min-height: 2rem;
+}
+tr.clickable {
+  cursor: pointer;
+}
+/* A linha inteira abre o registro; o link fica só para o teclado e não pinta a tabela de azul. */
+tr.clickable a {
+  color: inherit;
+  text-decoration: none;
+}
+tr.clickable:hover a {
+  text-decoration: underline;
+}
+tr.clickable:hover {
+  background: var(--tint-light);
+}
+tr.clickable:active {
+  background: var(--border-light);
+}
+td .badge {
+  margin-left: var(--space-1);
+}
+
+@media (max-width: 700px) {
+  .wide-only {
+    display: none;
+  }
+}
+
+/* ---------- Avisos e selos ---------- */
+
+.notice {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-3);
+  border: 1px solid;
+}
+.notice p:last-child {
+  margin-bottom: 0;
+}
+.notice.error {
+  background: var(--error-bg);
+  border-color: var(--error);
+  color: var(--error);
+}
+.notice.ok {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.notice.warning {
+  background: var(--yellow-light);
+  border-color: var(--yellow-border);
+  color: var(--text);
+}
+
+/* Selo só para estado real (status do pedido, falta dado de envio). O texto diz o estado, a cor reforça.
+   As classes de estado são os próprios valores de status da API. */
+.badge {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.badge.open,
+.badge.validated {
+  color: var(--tint);
+}
+.badge.completed,
+.badge.closed,
+.badge.applied {
+  color: var(--ok);
+}
+.badge.canceled,
+.badge.negative {
+  color: var(--error);
+}
+.badge.missing {
+  color: var(--text);
+  background: var(--yellow-light);
+  border-color: var(--yellow-border);
+}
+
+.negative-value {
+  color: var(--error);
+}

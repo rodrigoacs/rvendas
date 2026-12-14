@@ -1,0 +1,302 @@
+import { config } from '../../config.js';
+import { inTransaction, pool } from '../../db/pool.js';
+import { conflict, forbidden, invalidData, notFound } from '../../lib/errors.js';
+import { fromCents, toCents } from '../../lib/numbers.js';
+import { pagedResponse, parsePagination } from '../../lib/pagination.js';
+import { createValidator, validateList } from '../../lib/validation.js';
+import { find as findCustomer } from '../customers/repository.js';
+import { findById as findProduct } from '../products/repository.js';
+import { insertMovement, lockWithStock } from '../stock/repository.js';
+import { listMethods } from '../store/repository.js';
+import * as repo from './repository.js';
+
+const STATUS_LABELS = { open: 'aberto', completed: 'finalizado', canceled: 'cancelado' };
+const isAdmin = (user) => user.role === 'admin';
+
+/** Soma receita, custo, taxa e margem de várias linhas (itens ou pedidos) em centavos. */
+function summarizeMargin(rows) {
+  const sum = (field) => fromCents(rows.reduce((t, r) => t + toCents(r[field]), 0));
+  const revenue = sum('revenue');
+  const margin = sum('margin');
+  return {
+    revenue,
+    cost: sum('cost'),
+    fee: sum('fee'),
+    margin,
+    margin_percent: revenue ? Math.round((margin / revenue) * 1000) / 10 : null,
+    missing_cost: rows.some((r) => r.missing_cost),
+  };
+}
+
+/** O operador só enxerga os pedidos da loja dele; o admin, os de todas. */
+async function findVisible(db, id, user, options) {
+  const order = await repo.find(db, id, options);
+  if (!order || (!isAdmin(user) && order.branch_id !== user.branch_id)) throw notFound('Pedido não encontrado');
+  return order;
+}
+
+/** Pedido completo. O operador não recebe custo nem margem. */
+async function detail(db, id, user) {
+  const order = await findVisible(db, id, user);
+  const items = await repo.items(db, id);
+  const full = {
+    ...order,
+    customer: await repo.orderCustomer(db, order.customer_id),
+    items,
+    payments: await repo.payments(db, id),
+  };
+  if (!isAdmin(user)) {
+    return { ...full, items: items.map(({ unit_cost, allocated_discount, ...item }) => item) };
+  }
+  const itemMargins = await repo.itemMargins(db, id);
+  return { ...full, margin: { ...summarizeMargin(itemMargins), items: itemMargins } };
+}
+
+/** Trava o pedido e garante que ainda dá para mexer nele. */
+async function lockOpen(db, id, user) {
+  const order = await findVisible(db, id, user, { lock: true });
+  if (order.status !== 'open') throw conflict(`O pedido nº ${order.number} está ${STATUS_LABELS[order.status]} e não pode mudar`);
+  return order;
+}
+
+/**
+ * Recalcula totais e o rateio do desconto do pedido, tudo em centavos, e confere o limite de
+ * desconto do operador. Chamar depois de qualquer mudança em itens ou no desconto.
+ */
+async function recalculate(db, orderId, user, newDiscount) {
+  const order = await repo.find(db, orderId);
+  const items = (await repo.items(db, orderId)).map((i) => {
+    const gross = Math.round((Math.round(i.quantity * 1000) * toCents(i.unit_price)) / 1000);
+    return { id: i.id, sku: i.sku, gross, total: gross - toCents(i.discount) };
+  });
+
+  const errors = {};
+  for (const i of items) if (i.total < 0) errors[`items.${i.id}.discount`] = `Desconto maior que o valor de ${i.sku}`;
+  const subtotal = items.reduce((t, i) => t + i.total, 0);
+  const orderDiscount = toCents(newDiscount ?? order.discount);
+  if (orderDiscount > subtotal) errors.discount = 'Desconto maior que o subtotal';
+  if (Object.keys(errors).length) throw invalidData(errors);
+
+  const gross = items.reduce((t, i) => t + i.gross, 0);
+  const totalDiscount = gross - subtotal + orderDiscount;
+  if (!isAdmin(user) && totalDiscount * 100 > gross * config.operatorMaxDiscount) {
+    throw forbidden(`O desconto passa de ${config.operatorMaxDiscount}% do valor: só o admin pode dar.`);
+  }
+
+  // Rateio proporcional ao total de cada item; os centavos que sobram do arredondamento vão
+  // para o maior item, para a soma bater exatamente com o desconto do pedido.
+  const allocation = items.map((i) => (subtotal ? Math.floor((orderDiscount * i.total) / subtotal) : 0));
+  if (items.length) {
+    const largest = items.reduce((m, i, k) => (i.total > items[m].total ? k : m), 0);
+    allocation[largest] += orderDiscount - allocation.reduce((t, a) => t + a, 0);
+  }
+  for (const [k, i] of items.entries()) {
+    await repo.updateItem(db, i.id, { total: fromCents(i.total), allocated_discount: fromCents(allocation[k]) });
+  }
+  await repo.saveTotals(db, orderId, { subtotal: fromCents(subtotal), discount: fromCents(orderDiscount), total: fromCents(subtotal - orderDiscount) });
+}
+
+/**
+ * Roda `fn` com o pedido travado e aberto, recalcula e devolve o pedido atualizado.
+ * O desconto do pedido não é gravado por `fn`: o CHECK total = subtotal − discount exige que os
+ * três mudem juntos, no recálculo.
+ */
+function change(id, user, fn, newDiscount) {
+  return inTransaction(async (db) => {
+    const order = await lockOpen(db, id, user);
+    await fn(db, order);
+    await recalculate(db, id, user, newDiscount);
+    return detail(db, id, user);
+  });
+}
+
+async function requireValidCustomer(db, customerId) {
+  if (!customerId) return;
+  const customer = await findCustomer(db, customerId);
+  if (!customer || !customer.active) throw invalidData({ customer_id: 'Cliente não encontrado ou inativo' });
+}
+
+function validateHeader(body) {
+  const v = createValidator(body, { partial: true });
+  v.id('customer_id');
+  v.decimal('discount', { min: 0, places: 2, max: 9_999_999_999 });
+  v.text('notes', { max: 1000 });
+  return v.finish();
+}
+
+function validateItem(body, { partial }) {
+  const v = createValidator(body, { partial });
+  if (!partial) v.id('product_id', { required: true });
+  v.decimal('quantity', { required: true, greaterThan: 0, places: 3, max: 999_999 });
+  v.decimal('discount', { min: 0, places: 2, max: 9_999_999_999 });
+  return v.finish();
+}
+
+export async function list(query, user) {
+  const page = parsePagination(query);
+  const branchId = isAdmin(user) ? Number(query.branch_id) || undefined : user.branch_id;
+  return pagedResponse(await repo.list(pool, { ...query, branch_id: branchId }, page), page);
+}
+
+export const find = (id, user) => detail(pool, id, user);
+
+export async function open(body, user) {
+  const data = validateHeader(body);
+  return inTransaction(async (db) => {
+    await requireValidCustomer(db, data.customer_id);
+    const blank = data.customer_id == null && data.notes == null;
+    const id =
+      (blank ? await repo.findBlankOpen(db, user.id) : undefined) ??
+      (await repo.create(db, { userId: user.id, customerId: data.customer_id ?? null, notes: data.notes ?? null }));
+    return detail(db, id, user);
+  });
+}
+
+export function update(id, body, user) {
+  const data = validateHeader(body);
+  const { discount, ...header } = data;
+  return change(
+    id,
+    user,
+    async (db) => {
+      await requireValidCustomer(db, header.customer_id);
+      await repo.updateHeader(db, id, header);
+    },
+    discount === null ? 0 : discount,
+  );
+}
+
+/** O mesmo produto adicionado de novo soma na linha que já existe. */
+export function addItem(id, body, user) {
+  const data = validateItem(body, { partial: false });
+  return change(id, user, async (db) => {
+    const existing = (await repo.items(db, id)).find((i) => Number(i.product_id) === data.product_id);
+    if (existing) {
+      return repo.updateItem(db, existing.id, { quantity: existing.quantity + data.quantity, discount: data.discount });
+    }
+    const product = await findProduct(db, data.product_id);
+    if (!product || !product.active) throw invalidData({ product_id: 'Produto não encontrado ou inativo' });
+    if (product.price === null) throw invalidData({ product_id: `${product.sku} está sem preço` });
+    await repo.insertItem(db, { orderId: id, product, quantity: data.quantity, discount: data.discount ?? 0 });
+  });
+}
+
+async function requireItem(db, orderId, itemId) {
+  const item = (await repo.items(db, orderId)).find((i) => String(i.id) === String(itemId));
+  if (!item) throw notFound('Item não encontrado neste pedido');
+  return item;
+}
+
+export function updateItem(id, itemId, body, user) {
+  const data = validateItem(body, { partial: true });
+  return change(id, user, async (db) => {
+    await requireItem(db, id, itemId);
+    await repo.updateItem(db, itemId, { ...data, ...(data.discount === null && { discount: 0 }) });
+  });
+}
+
+export function removeItem(id, itemId, user) {
+  return change(id, user, async (db) => {
+    await requireItem(db, id, itemId);
+    await repo.removeItem(db, itemId);
+  });
+}
+
+function validateCompletion(body, user, methods) {
+  const v = createValidator(body);
+  v.boolean('force', { fallback: false });
+  v.text('reason', { max: 500 });
+  const { force, reason } = v.finish();
+  if (force && !isAdmin(user)) throw forbidden('Só o admin pode vender sem estoque');
+  if (force && !reason) throw invalidData({ reason: 'Obrigatório para vender sem estoque' });
+
+  const active = new Map(methods.filter((m) => m.active).map((m) => [m.code, m]));
+  const payments = validateList(body?.payments, 'payments', (p) => {
+    const pv = createValidator(p);
+    pv.option('method', [...active.keys()], { required: true, labels: [...active.values()].map((m) => m.name) });
+    pv.decimal('amount', { required: true, greaterThan: 0, places: 2, max: 9_999_999_999 });
+    pv.decimal('amount_received', { min: 0, places: 2, max: 9_999_999_999 });
+    const data = pv.finish();
+    if (data.amount_received != null) {
+      if (data.method !== 'cash') pv.error('amount_received', 'Só vale para dinheiro');
+      else if (toCents(data.amount_received) < toCents(data.amount)) pv.error('amount_received', 'Menor que o valor pago');
+      pv.finish();
+    }
+    return { ...data, fee_percent: active.get(data.method).fee_percent };
+  });
+  return { force, reason, payments };
+}
+
+export async function complete(id, body, user) {
+  const { force, reason, payments } = validateCompletion(body, user, await listMethods(pool));
+  return inTransaction(async (db) => {
+    const order = await lockOpen(db, id, user);
+    const items = await repo.items(db, id);
+    if (!items.length) throw invalidData({ items: 'O pedido não tem itens' });
+
+    const paid = payments.reduce((t, p) => t + toCents(p.amount), 0);
+    if (paid !== toCents(order.total)) {
+      throw invalidData({ payments: `Os pagamentos somam ${fromCents(paid).toFixed(2)} e o total é ${order.total.toFixed(2)}` });
+    }
+
+    const products = await lockWithStock(db, items.map((i) => Number(i.product_id)));
+    const short = items.filter((i) => products.get(Number(i.product_id)).stock < i.quantity);
+    if (short.length && !force) {
+      throw conflict(
+        'Estoque insuficiente para finalizar',
+        Object.fromEntries(short.map((i) => [i.sku, `Há ${products.get(Number(i.product_id)).stock}, o pedido tem ${i.quantity}`])),
+      );
+    }
+
+    for (const p of payments) {
+      const changeDue = p.amount_received != null ? fromCents(toCents(p.amount_received) - toCents(p.amount)) : null;
+      await repo.insertPayment(db, id, { ...p, change: changeDue });
+    }
+    for (const i of items) {
+      const forced = short.includes(i);
+      await insertMovement(db, {
+        product_id: i.product_id, type: 'sale', quantity: -i.quantity, order_id: id,
+        user_id: user.id, forced, reason: forced ? reason : null,
+      });
+    }
+    await repo.complete(db, id, { forced: short.length > 0, reason: short.length ? reason : null });
+    return detail(db, id, user);
+  });
+}
+
+/** Pedido aberto: qualquer vendedor cancela. Finalizado: só o admin, com motivo, e o estoque volta. */
+export async function cancel(id, body, user) {
+  const v = createValidator(body);
+  const reason = v.text('reason', { max: 500 });
+  v.finish();
+  return inTransaction(async (db) => {
+    const order = await findVisible(db, id, user, { lock: true });
+    if (order.status === 'canceled') throw conflict(`O pedido nº ${order.number} já está cancelado`);
+    if (order.status === 'completed') {
+      if (!isAdmin(user)) throw forbidden('Só o admin cancela venda finalizada');
+      if (!reason) throw invalidData({ reason: 'Obrigatório para cancelar venda finalizada' });
+      const items = await repo.items(db, id);
+      await lockWithStock(db, items.map((i) => Number(i.product_id)));
+      for (const i of items) {
+        await insertMovement(db, {
+          product_id: i.product_id, type: 'sale_cancel', quantity: i.quantity, order_id: id,
+          user_id: user.id, reason,
+        });
+      }
+    }
+    await repo.cancel(db, id, { userId: user.id, reason: reason ?? null });
+    return detail(db, id, user);
+  });
+}
+
+/** Pedidos finalizados no período, cada um com a sua margem, e o total. Padrão: mês corrente. */
+export async function marginReport(query) {
+  const v = createValidator(query);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const from = v.date('from', { fallback: `${today.slice(0, 8)}01` });
+  const to = v.date('to', { fallback: today });
+  const branchId = v.id('branch_id') ?? null;
+  v.finish();
+  const orders = (await repo.marginByOrder(pool, from, to, branchId)).map((o) => ({ ...o, ...summarizeMargin([o]) }));
+  return { from, to, branch_id: branchId, total: { ...summarizeMargin(orders), orders: orders.length }, orders };
+}

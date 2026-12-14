@@ -1,0 +1,82 @@
+<script setup>
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { api } from '../api/client.js';
+import LoadState from '../components/LoadState.vue';
+import Pagination from '../components/Pagination.vue';
+import { addressLine } from '../composables/address.js';
+import { document, phone } from '../composables/format.js';
+import { useLoader } from '../composables/useLoader.js';
+
+const router = useRouter();
+const q = ref('');
+const page = ref(1);
+const list = useLoader(
+  () => api.get(`/customers?${new URLSearchParams({ ...(q.value.trim() && { q: q.value.trim() }), page: page.value })}`),
+  { watchSource: () => [q.value, page.value], delay: 250 },
+);
+</script>
+
+<template>
+  <div class="page-header">
+    <h1>Clientes</h1>
+    <RouterLink :to="{ name: 'customer-new' }" class="button primary">Cadastrar cliente</RouterLink>
+  </div>
+  <form class="filters" role="search" @submit.prevent>
+    <div class="field search">
+      <label for="customer-search">Buscar</label>
+      <input id="customer-search" v-model="q" type="search" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" @input="page = 1" />
+    </div>
+  </form>
+  <LoadState
+    :loading="list.loading.value && !list.data.value"
+    :error="list.error.value"
+    :empty="list.data.value?.total === 0"
+    :empty-message="q ? `Nenhum cliente encontrado para &quot;${q}&quot;.` : 'Nenhum cliente cadastrado ainda. Cadastre aqui ou na própria venda.'"
+    @retry="list.reload"
+  >
+    <!-- Linhas de altura única e área fixa com rolagem: a paginação não muda de lugar. -->
+    <div class="table-scroll customers-table">
+      <table>
+        <thead><tr><th>Nome</th><th class="col-address">Endereço</th><th class="wide-only col-contact">Contato</th></tr></thead>
+        <tbody>
+          <tr v-for="c in list.data.value?.items" :key="c.id" class="clickable" @click="router.push({ name: 'customer', params: { id: c.id } })">
+            <td :title="c.trade_name ? `${c.name} · ${c.trade_name}` : c.name">
+              <RouterLink :to="{ name: 'customer', params: { id: c.id } }" @click.stop>{{ c.name }}</RouterLink>
+              <span v-if="!c.active" class="badge canceled">inativo</span>
+              <small v-if="c.trade_name" class="muted"> · {{ c.trade_name }}</small>
+              <template v-if="c.document"><br /><small class="muted num">{{ document(c.document) }}</small></template>
+            </td>
+            <td :class="{ muted: !c.address }" :title="addressLine(c.address) || undefined">{{ addressLine(c.address) || 'Sem endereço' }}</td>
+            <td class="wide-only" :title="c.email || undefined">
+              {{ phone(c.mobile || c.phone) }}<small v-if="c.email" class="muted"> · {{ c.email }}</small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
+  </LoadState>
+</template>
+
+<style scoped>
+.customers-table {
+  height: min(36rem, 65dvh);
+  overflow-y: auto;
+}
+.customers-table table {
+  table-layout: fixed;
+}
+.customers-table td {
+  height: 3rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.col-address {
+  width: 40%;
+}
+.col-contact {
+  width: 25%;
+}
+</style>

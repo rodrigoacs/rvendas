@@ -1,0 +1,46 @@
+// Cliente único da API. Toda chamada passa por aqui: manda o cookie de sessão, fala JSON e
+// transforma erros no formato { error: { code, message, fields } } em ApiError.
+
+export class ApiError extends Error {
+  constructor(status, { code, message, fields } = {}) {
+    super(message ?? `Erro ${status}`);
+    this.status = status;
+    this.code = code ?? 'unknown_error';
+    this.fields = fields; // só existe quando a API aponta campos; as telas usam isso para escolher onde mostrar o erro
+  }
+}
+
+let handleUnauthenticated = () => {};
+export function onUnauthenticated(fn) {
+  handleUnauthenticated = fn;
+}
+
+async function request(method, path, body) {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      credentials: 'include',
+      headers: body === undefined ? {} : { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, { code: 'no_connection', message: 'Sem conexão com o servidor' });
+  }
+
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+
+  // /auth/* trata o 401 na própria tela (senha errada, checagem de sessão na abertura).
+  if (response.status === 401 && !path.startsWith('/auth/')) handleUnauthenticated();
+  if (!response.ok) throw new ApiError(response.status, data?.error);
+  return data;
+}
+
+export const api = {
+  get: (path) => request('GET', path),
+  post: (path, body) => request('POST', path, body),
+  put: (path, body) => request('PUT', path, body),
+  patch: (path, body) => request('PATCH', path, body),
+  delete: (path) => request('DELETE', path),
+};

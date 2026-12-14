@@ -1,145 +1,145 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { iniciarApp } from '../test-apoio/app.js';
+import { startApp } from '../test-support/app.js';
 
 let ctx;
 before(async () => {
-  ctx = await iniciarApp();
+  ctx = await startApp();
 });
-after(() => ctx.encerrar());
+after(() => ctx.stop());
 
-const login = (usuario, senha) => ctx.requisitar('/api/auth/login', { metodo: 'POST', corpo: { login: usuario, senha } });
-const eu = (cookie) => ctx.requisitar('/api/auth/eu', { headers: cookie ? { cookie } : {} });
+const login = (user, password) => ctx.request('/api/auth/login', { method: 'POST', body: { login: user, password } });
+const me = (cookie) => ctx.request('/api/auth/me', { headers: cookie ? { cookie } : {} });
 
 describe('login', () => {
   it('cria a sessão com o cookie certo e não devolve o hash da senha', async () => {
-    const u = await ctx.criarUsuario();
-    const r = await login(u.login.toUpperCase(), u.senha);
+    const u = await ctx.createUser();
+    const r = await login(u.login.toUpperCase(), u.password);
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.corpo.usuario).sort(), ['id', 'login', 'nome', 'papel']);
+    assert.deepEqual(Object.keys(r.body.user).sort(), ['branch_id', 'branch_name', 'id', 'login', 'name', 'role']);
 
     const cookie = r.headers.get('set-cookie');
-    assert.match(cookie, /^rv_sessao=[\w-]{43};/);
-    for (const parte of ['Path=/', 'Max-Age=43200', 'HttpOnly', 'SameSite=Lax']) assert.ok(cookie.includes(parte), parte);
+    assert.match(cookie, /^rv_session=[\w-]{43};/);
+    for (const part of ['Path=/', 'Max-Age=43200', 'HttpOnly', 'SameSite=Lax']) assert.ok(cookie.includes(part), part);
     assert.ok(!cookie.includes('Secure'));
 
     // No banco fica o sha256 do token, nunca o token.
     const token = cookie.split(';')[0].split('=')[1];
-    const { rows } = await ctx.pool.query('SELECT token_hash FROM sessoes WHERE usuario_id = $1', [u.id]);
+    const { rows } = await ctx.pool.query('SELECT token_hash FROM sessions WHERE user_id = $1', [u.id]);
     assert.notEqual(rows[0].token_hash.toString(), token);
 
-    assert.equal((await eu(cookie.split(';')[0])).corpo.usuario.id, u.id);
+    assert.equal((await me(cookie.split(';')[0])).body.user.id, u.id);
   });
 
   it('recusa senha errada, login inexistente e usuário inativo com a mesma mensagem', async () => {
-    const ativo = await ctx.criarUsuario();
-    const inativo = await ctx.criarUsuario({ ativo: false });
-    const respostas = [await login(ativo.login, 'errada123'), await login('ninguem', 'qualquer1'), await login(inativo.login, inativo.senha)];
-    for (const r of respostas) {
+    const active = await ctx.createUser();
+    const inactive = await ctx.createUser({ active: false });
+    const responses = [await login(active.login, 'errada123'), await login('ninguem', 'qualquer1'), await login(inactive.login, inactive.password)];
+    for (const r of responses) {
       assert.equal(r.status, 401);
-      assert.equal(r.corpo.erro.mensagem, 'Usuário ou senha incorretos');
+      assert.equal(r.body.error.message, 'Usuário ou senha incorretos');
     }
   });
 
   it('valida os campos', async () => {
-    const r = await ctx.requisitar('/api/auth/login', { metodo: 'POST', corpo: { senha: '' } });
+    const r = await ctx.request('/api/auth/login', { method: 'POST', body: { password: '' } });
     assert.equal(r.status, 422);
-    assert.deepEqual(Object.keys(r.corpo.erro.campos).sort(), ['login', 'senha']);
+    assert.deepEqual(Object.keys(r.body.error.fields).sort(), ['login', 'password']);
   });
 
   it('bloqueia na 6ª tentativa em 15 minutos, mesmo com a senha certa', async () => {
-    const u = await ctx.criarUsuario();
+    const u = await ctx.createUser();
     for (let i = 0; i < 5; i++) assert.equal((await login(u.login, 'errada123')).status, 401);
-    const r = await login(u.login, u.senha);
+    const r = await login(u.login, u.password);
     assert.equal(r.status, 429);
-    assert.equal(r.corpo.erro.codigo, 'muitas_tentativas');
+    assert.equal(r.body.error.code, 'too_many_attempts');
   });
 });
 
 describe('sessão', () => {
   it('sem cookie ou com cookie inválido dá 401', async () => {
-    assert.equal((await eu()).status, 401);
-    assert.equal((await eu('rv_sessao=inventado')).status, 401);
+    assert.equal((await me()).status, 401);
+    assert.equal((await me('rv_session=inventado')).status, 401);
   });
 
   it('sessão expirada dá 401', async () => {
-    const s = await ctx.entrarComo('operador');
-    await ctx.pool.query(`UPDATE sessoes SET expira_em = now() - interval '1 minute' WHERE usuario_id = $1`, [s.id]);
-    assert.equal((await s.requisitar('/api/auth/eu')).status, 401);
+    const s = await ctx.loginAs('operator');
+    await ctx.pool.query(`UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE user_id = $1`, [s.id]);
+    assert.equal((await s.request('/api/auth/me')).status, 401);
   });
 
   it('logout apaga a sessão', async () => {
-    const s = await ctx.entrarComo('operador');
-    const r = await s.requisitar('/api/auth/logout', { metodo: 'POST' });
+    const s = await ctx.loginAs('operator');
+    const r = await s.request('/api/auth/logout', { method: 'POST' });
     assert.equal(r.status, 204);
-    assert.match(r.headers.get('set-cookie'), /rv_sessao=; Path=\/; Max-Age=0/);
-    assert.equal((await s.requisitar('/api/auth/eu')).status, 401);
+    assert.match(r.headers.get('set-cookie'), /rv_session=; Path=\/; Max-Age=0/);
+    assert.equal((await s.request('/api/auth/me')).status, 401);
   });
 });
 
 describe('usuários', () => {
   it('só admin acessa', async () => {
-    const operador = await ctx.entrarComo('operador');
-    assert.equal((await operador.requisitar('/api/usuarios')).status, 403);
+    const operator = await ctx.loginAs('operator');
+    assert.equal((await operator.request('/api/users')).status, 403);
   });
 
   it('admin cria, lista e não pode repetir login', async () => {
-    const admin = await ctx.entrarComo('admin');
-    const corpo = { nome: 'Joana Caixa', login: 'joana', senha: 'senha-segura', papel: 'operador' };
-    const criado = await admin.requisitar('/api/usuarios', { metodo: 'POST', corpo });
-    assert.equal(criado.status, 201);
-    assert.equal(criado.corpo.senha_hash, undefined);
-    assert.equal((await login(corpo.login, corpo.senha)).status, 200);
+    const admin = await ctx.loginAs('admin');
+    const body = { name: 'Joana Caixa', login: 'joana', password: 'senha-segura', role: 'operator' };
+    const created = await admin.request('/api/users', { method: 'POST', body });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.password_hash, undefined);
+    assert.equal((await login(body.login, body.password)).status, 200);
 
-    const lista = await admin.requisitar('/api/usuarios?q=joana');
-    assert.equal(lista.corpo.total, 1);
-    assert.equal(lista.corpo.por_pagina, 50);
+    const list = await admin.request('/api/users?q=joana');
+    assert.equal(list.body.total, 1);
+    assert.equal(list.body.per_page, 50);
 
-    const repetido = await admin.requisitar('/api/usuarios', { metodo: 'POST', corpo });
-    assert.equal(repetido.status, 409);
-    assert.deepEqual(repetido.corpo.erro.campos, { login: 'Já está em uso' });
+    const repeated = await admin.request('/api/users', { method: 'POST', body });
+    assert.equal(repeated.status, 409);
+    assert.deepEqual(repeated.body.error.fields, { login: 'Já está em uso' });
   });
 
   it('valida senha curta e papel inexistente', async () => {
-    const admin = await ctx.entrarComo('admin');
-    const r = await admin.requisitar('/api/usuarios', {
-      metodo: 'POST',
-      corpo: { nome: 'X', login: 'xis', senha: 'curta', papel: 'gerente' },
+    const admin = await ctx.loginAs('admin');
+    const r = await admin.request('/api/users', {
+      method: 'POST',
+      body: { name: 'X', login: 'xis', password: 'curta', role: 'gerente' },
     });
     assert.equal(r.status, 422);
-    assert.deepEqual(Object.keys(r.corpo.erro.campos).sort(), ['papel', 'senha']);
+    assert.deepEqual(Object.keys(r.body.error.fields).sort(), ['password', 'role']);
   });
 
   it('admin não desativa a si mesmo nem perde o próprio papel', async () => {
-    const admin = await ctx.entrarComo('admin');
-    for (const corpo of [{ ativo: false }, { papel: 'operador' }]) {
-      const r = await admin.requisitar(`/api/usuarios/${admin.id}`, { metodo: 'PATCH', corpo });
+    const admin = await ctx.loginAs('admin');
+    for (const body of [{ active: false }, { role: 'operator' }]) {
+      const r = await admin.request(`/api/users/${admin.id}`, { method: 'PATCH', body });
       assert.equal(r.status, 422);
     }
   });
 
   it('desativar ou trocar a senha derruba as sessões do usuário', async () => {
-    const admin = await ctx.entrarComo('admin');
-    const op1 = await ctx.entrarComo('operador');
-    const op2 = await ctx.entrarComo('operador');
+    const admin = await ctx.loginAs('admin');
+    const op1 = await ctx.loginAs('operator');
+    const op2 = await ctx.loginAs('operator');
 
-    await admin.requisitar(`/api/usuarios/${op1.id}`, { metodo: 'PATCH', corpo: { ativo: false } });
-    assert.equal((await op1.requisitar('/api/auth/eu')).status, 401);
+    await admin.request(`/api/users/${op1.id}`, { method: 'PATCH', body: { active: false } });
+    assert.equal((await op1.request('/api/auth/me')).status, 401);
 
-    await admin.requisitar(`/api/usuarios/${op2.id}`, { metodo: 'PATCH', corpo: { senha: 'nova-senha-1' } });
-    assert.equal((await op2.requisitar('/api/auth/eu')).status, 401);
+    await admin.request(`/api/users/${op2.id}`, { method: 'PATCH', body: { password: 'nova-senha-1' } });
+    assert.equal((await op2.request('/api/auth/me')).status, 401);
     assert.equal((await login(op2.login, 'nova-senha-1')).status, 200);
   });
 
   it('trocar a própria senha mantém a sessão atual', async () => {
-    const admin = await ctx.entrarComo('admin');
-    await admin.requisitar(`/api/usuarios/${admin.id}`, { metodo: 'PATCH', corpo: { senha: 'outra-senha' } });
-    assert.equal((await admin.requisitar('/api/auth/eu')).status, 200);
+    const admin = await ctx.loginAs('admin');
+    await admin.request(`/api/users/${admin.id}`, { method: 'PATCH', body: { password: 'outra-senha' } });
+    assert.equal((await admin.request('/api/auth/me')).status, 200);
   });
 
   it('id inexistente dá 404 e id inválido dá 400', async () => {
-    const admin = await ctx.entrarComo('admin');
-    assert.equal((await admin.requisitar('/api/usuarios/999999')).status, 404);
-    assert.equal((await admin.requisitar('/api/usuarios/abc')).status, 400);
+    const admin = await ctx.loginAs('admin');
+    assert.equal((await admin.request('/api/users/999999')).status, 404);
+    assert.equal((await admin.request('/api/users/abc')).status, 400);
   });
 });

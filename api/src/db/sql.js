@@ -3,81 +3,81 @@
 
 /**
  * Acumula condições de WHERE com parâmetros numerados automaticamente.
- *   const f = criarFiltros();
- *   f.add('p.categoria_id = ?', id);
- *   f.add('(p.nome ILIKE ? OR p.sku = ?)', termo, sku);
+ *   const f = createFilters();
+ *   f.add('p.category_id = ?', id);
+ *   f.add('(p.name ILIKE ? OR p.sku = ?)', term, sku);
  *   db.query(`SELECT ... ${f.where}`, f.params)
  */
-export function criarFiltros(paramsIniciais = []) {
-  const condicoes = [];
-  const params = [...paramsIniciais];
+export function createFilters(initialParams = []) {
+  const conditions = [];
+  const params = [...initialParams];
   return {
     params,
     /** Adiciona um parâmetro e devolve o seu marcador ($n), para usar fora do WHERE. */
-    param(valor) {
-      params.push(valor);
+    param(value) {
+      params.push(value);
       return `$${params.length}`;
     },
-    add(condicao, ...valores) {
-      let sql = condicao;
-      for (const valor of valores) {
-        params.push(valor);
+    add(condition, ...values) {
+      let sql = condition;
+      for (const value of values) {
+        params.push(value);
         sql = sql.replace('?', `$${params.length}`);
       }
-      condicoes.push(sql);
+      conditions.push(sql);
     },
     get where() {
-      return condicoes.length ? `WHERE ${condicoes.join(' AND ')}` : '';
+      return conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     },
   };
 }
 
 /**
- * Roda uma consulta paginada. `ordem` refere-se às colunas da consulta base.
- * Devolve { itens, total }.
+ * Roda uma consulta paginada. `order` refere-se às colunas da consulta base.
+ * Devolve { items, total }.
  */
-export async function consultarPagina(db, { sql, params = [], ordem }, { limite, deslocamento }) {
+export async function queryPage(db, { sql, params = [], order }, { limit, offset }) {
   const n = params.length;
   const { rows } = await db.query(
-    `SELECT x.*, count(*) OVER () AS total__ FROM (${sql}) x ORDER BY ${ordem} LIMIT $${n + 1} OFFSET $${n + 2}`,
-    [...params, limite, deslocamento],
+    `SELECT x.*, count(*) OVER () AS total__ FROM (${sql}) x ORDER BY ${order} LIMIT $${n + 1} OFFSET $${n + 2}`,
+    [...params, limit, offset],
   );
   let total = rows[0]?.total__ ?? 0;
-  if (!rows.length && deslocamento > 0) {
+  if (!rows.length && offset > 0) {
     total = (await db.query(`SELECT count(*) AS total FROM (${sql}) x`, params)).rows[0].total;
   }
-  return { itens: rows.map(({ total__, ...resto }) => resto), total };
+  return { items: rows.map(({ total__, ...rest }) => rest), total };
 }
 
-/** Só as chaves de `dados` que estão em `colunas` e não são undefined. */
-function filtrarColunas(dados, colunas) {
-  return Object.keys(dados).filter((c) => colunas.includes(c) && dados[c] !== undefined);
+/** Só as chaves de `data` que estão em `columns` e não são undefined. */
+function pickColumns(data, columns) {
+  return Object.keys(data).filter((c) => columns.includes(c) && data[c] !== undefined);
 }
 
-/** INSERT com as colunas permitidas presentes em `dados`. Devolve a linha inserida. */
-export async function inserir(db, tabela, dados, colunas) {
-  const nomes = filtrarColunas(dados, colunas);
-  const marcadores = nomes.map((_, i) => `$${i + 1}`);
+/** INSERT com as colunas permitidas presentes em `data`. Devolve a linha inserida. */
+export async function insert(db, table, data, columns) {
+  const names = pickColumns(data, columns);
+  const placeholders = names.map((_, i) => `$${i + 1}`);
   const { rows } = await db.query(
-    `INSERT INTO ${tabela} (${nomes.join(', ')}) VALUES (${marcadores.join(', ')}) RETURNING *`,
-    nomes.map((c) => dados[c]),
+    `INSERT INTO ${table} (${names.join(', ')}) VALUES (${placeholders.join(', ')}) RETURNING *`,
+    names.map((c) => data[c]),
   );
   return rows[0];
 }
 
 /**
- * UPDATE por id com as colunas permitidas presentes em `dados`.
+ * UPDATE por id com as colunas permitidas presentes em `data`.
  * Devolve a linha atualizada, ou undefined se o id não existe.
  */
-export async function atualizarPorId(db, tabela, id, dados, colunas) {
-  const nomes = filtrarColunas(dados, colunas);
-  if (!nomes.length) {
-    return (await db.query(`SELECT * FROM ${tabela} WHERE id = $1`, [id])).rows[0];
+export async function updateById(db, table, id, data, columns) {
+  const names = pickColumns(data, columns);
+  if (!names.length) {
+    return (await db.query(`SELECT * FROM ${table} WHERE id = $1`, [id])).rows[0];
   }
-  const sets = nomes.map((c, i) => `${c} = $${i + 2}`);
+  const sets = names.map((c, i) => `${c} = $${i + 2}`);
   const { rows } = await db.query(
-    `UPDATE ${tabela} SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
-    [id, ...nomes.map((c) => dados[c])],
+    `UPDATE ${table} SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+    [id, ...names.map((c) => data[c])],
   );
   return rows[0];
 }

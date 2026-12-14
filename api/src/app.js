@@ -1,18 +1,17 @@
 import express from 'express';
-import { autenticar } from './middlewares/autenticar.js';
-import { exigirPapel } from './middlewares/exigirPapel.js';
-import { rotasAuth } from './modulos/auth/rotas.js';
-import { rotasCategorias } from './modulos/categorias/rotas.js';
-import { rotasClientes } from './modulos/clientes/rotas.js';
-import { rotasEstoque } from './modulos/estoque/rotas.js';
-import { rotasImportacoes } from './modulos/importacoes/rotas.js';
-import { rotasInventarios } from './modulos/inventarios/rotas.js';
-import { rotasFormasPagamento, rotasLoja } from './modulos/loja/rotas.js';
-import { rotasPedidos, rotasRelatorios } from './modulos/pedidos/rotas.js';
-import { rotasProdutos } from './modulos/produtos/rotas.js';
-import { rotasSaude } from './modulos/saude/rotas.js';
-import { rotasUsuarios } from './modulos/usuarios/rotas.js';
-import { rotaNaoEncontrada, tratarErros } from './middlewares/tratarErros.js';
+import { authenticate } from './middlewares/authenticate.js';
+import { requireRole } from './middlewares/requireRole.js';
+import { authRoutes } from './modules/auth/routes.js';
+import { categoryRoutes } from './modules/categories/routes.js';
+import { customerRoutes } from './modules/customers/routes.js';
+import { healthRoutes } from './modules/health/routes.js';
+import { inventoryRoutes } from './modules/inventories/routes.js';
+import { orderRoutes, reportRoutes } from './modules/orders/routes.js';
+import { productRoutes } from './modules/products/routes.js';
+import { stockRoutes } from './modules/stock/routes.js';
+import { branchRoutes, paymentMethodRoutes, storeRoutes } from './modules/store/routes.js';
+import { userRoutes } from './modules/users/routes.js';
+import { errorHandler, routeNotFound } from './middlewares/errorHandler.js';
 
 export const app = express();
 
@@ -22,19 +21,19 @@ app.disable('x-powered-by');
 
 app.use(express.json({ limit: '1mb' }));
 
-app.use('/api/saude', rotasSaude);
-app.use('/api/auth', rotasAuth);
-app.use('/api/usuarios', autenticar, exigirPapel('admin'), rotasUsuarios);
-app.use('/api/categorias', autenticar, rotasCategorias);
-app.use('/api/produtos', autenticar, rotasProdutos);
-app.use('/api/estoque', autenticar, rotasEstoque);
-app.use('/api/inventarios', autenticar, rotasInventarios);
-app.use('/api/clientes', autenticar, rotasClientes);
-app.use('/api/loja', autenticar, rotasLoja);
-app.use('/api/formas-pagamento', autenticar, rotasFormasPagamento);
-app.use('/api/pedidos', autenticar, rotasPedidos);
-app.use('/api/relatorios', autenticar, exigirPapel('admin'), rotasRelatorios);
-app.use('/api/importacoes', autenticar, exigirPapel('admin'), rotasImportacoes);
+app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/users', authenticate, requireRole('admin'), userRoutes);
+app.use('/api/categories', authenticate, categoryRoutes);
+app.use('/api/products', authenticate, productRoutes);
+app.use('/api/stock', authenticate, stockRoutes);
+app.use('/api/inventories', authenticate, inventoryRoutes);
+app.use('/api/customers', authenticate, customerRoutes);
+app.use('/api/store', authenticate, storeRoutes);
+app.use('/api/branches', authenticate, branchRoutes);
+app.use('/api/payment-methods', authenticate, paymentMethodRoutes);
+app.use('/api/orders', authenticate, orderRoutes);
+app.use('/api/reports', authenticate, requireRole('admin'), reportRoutes);
 
-app.use(rotaNaoEncontrada);
-app.use(tratarErros);
+app.use(routeNotFound);
+app.use(errorHandler);

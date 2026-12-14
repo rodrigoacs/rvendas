@@ -1,0 +1,75 @@
+<script setup>
+import { ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { api } from '../api/client.js';
+import AppDialog from '../components/AppDialog.vue';
+import LoadState from '../components/LoadState.vue';
+import Pagination from '../components/Pagination.vue';
+import { INVENTORY_STATUS, dateTime } from '../composables/format.js';
+import { useLoader } from '../composables/useLoader.js';
+import { useSession } from '../composables/useSession.js';
+
+const router = useRouter();
+const { isAdmin } = useSession();
+const page = ref(1);
+const list = useLoader(() => api.get(`/inventories?page=${page.value}`), { watchSource: () => page.value });
+const opening = ref(false);
+const description = ref('');
+const error = ref('');
+
+async function open() {
+  error.value = '';
+  try {
+    const inv = await api.post('/inventories', { description: description.value || null });
+    router.push({ name: 'inventory', params: { id: inv.id } });
+  } catch (x) {
+    error.value = x.message;
+  }
+}
+const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
+</script>
+
+<template>
+  <div class="page-header">
+    <h1>Inventários</h1>
+    <button v-if="isAdmin && list.data.value && !hasOpen()" type="button" class="primary" @click="(error = ''), (opening = true)">Abrir inventário</button>
+  </div>
+  <LoadState
+    :loading="list.loading.value && !list.data.value"
+    :error="list.error.value"
+    :empty="list.data.value?.total === 0"
+    :empty-message="isAdmin ? 'Nenhum inventário ainda. Use Abrir inventário; a equipe conta pela tela Contagem.' : 'Nenhum inventário ainda. O administrador abre e a equipe conta pela tela Contagem.'"
+    @retry="list.reload"
+  >
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Nº</th><th>Descrição</th><th>Situação</th><th class="right">Itens contados</th><th class="wide-only">Aberto em</th></tr></thead>
+        <tbody>
+          <tr v-for="i in list.data.value?.items" :key="i.id" class="clickable" @click="router.push({ name: 'inventory', params: { id: i.id } })">
+            <td><RouterLink :to="{ name: 'inventory', params: { id: i.id } }" @click.stop>{{ i.id }}</RouterLink></td>
+            <td>{{ i.description }}</td>
+            <td><span class="badge" :class="i.status">{{ INVENTORY_STATUS[i.status] }}</span></td>
+            <td class="right">{{ i.items }}</td>
+            <td class="wide-only">{{ dateTime(i.opened_at) }} por {{ i.opened_by_name }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
+  </LoadState>
+
+  <AppDialog :open="opening" title="Abrir inventário" @close="opening = false">
+    <form @submit.prevent="open">
+      <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+      <p>A equipe conta pela tela Contagem. O estoque só muda quando você fechar o inventário.</p>
+      <div class="field">
+        <label for="inv-desc">Descrição (opcional)</label>
+        <input id="inv-desc" v-model="description" placeholder="Ex.: Inventário geral de dezembro" autocomplete="off" />
+      </div>
+      <div class="dialog-footer">
+        <button type="button" @click="opening = false">Cancelar</button>
+        <button type="submit" class="primary">Abrir inventário</button>
+      </div>
+    </form>
+  </AppDialog>
+</template>

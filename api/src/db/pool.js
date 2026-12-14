@@ -13,16 +13,16 @@ export const pool = new pg.Pool({ connectionString: config.databaseUrl });
  * Roda `fn(client)` numa transação. Faz COMMIT se `fn` terminar e ROLLBACK se lançar erro.
  * Os repositórios recebem `db` (o pool ou o client da transação) para rodarem dentro dela.
  */
-export async function emTransacao(fn) {
+export async function inTransaction(fn) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const resultado = await fn(client);
+    const result = await fn(client);
     await client.query('COMMIT');
-    return resultado;
-  } catch (erro) {
+    return result;
+  } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
-    throw erro;
+    throw error;
   } finally {
     client.release();
   }

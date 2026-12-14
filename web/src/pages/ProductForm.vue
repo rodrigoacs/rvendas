@@ -1,0 +1,163 @@
+<script setup>
+import { ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { api } from '../api/client.js';
+import AppDialog from '../components/AppDialog.vue';
+import FormField from '../components/FormField.vue';
+import LoadState from '../components/LoadState.vue';
+import { fieldError as e } from '../composables/format.js';
+import { useLoader } from '../composables/useLoader.js';
+
+const route = useRoute();
+const router = useRouter();
+const id = route.params.id;
+const FIELDS = ['name', 'sku', 'ean', 'brand', 'category_id', 'unit', 'ncm', 'price', 'cost', 'description',
+  'weight_kg', 'height_cm', 'width_cm', 'length_cm', 'counter_reserve', 'sell_online', 'active'];
+
+const form = ref({ unit: 'UN', sell_online: false, active: true });
+const categories = useLoader(() => api.get('/categories'));
+const loader = useLoader(async () => {
+  const p = await api.get(`/products/${id}`);
+  form.value = Object.fromEntries(FIELDS.map((k) => [k, p[k] ?? '']));
+  return p;
+}, { immediate: !!id });
+
+const error = ref(null);
+const saving = ref(false);
+async function save() {
+  saving.value = true;
+  error.value = null;
+  try {
+    const body = Object.fromEntries(Object.entries(form.value).map(([k, v]) => [k, v === '' ? null : v]));
+    const p = id ? await api.patch(`/products/${id}`, body) : await api.post('/products', body);
+    router.push({ name: 'product', params: { id: p.id } });
+  } catch (x) {
+    error.value = x;
+  } finally {
+    saving.value = false;
+  }
+}
+
+const creatingCategory = ref(false);
+const newCategory = ref('');
+const categoryError = ref('');
+async function createCategory() {
+  categoryError.value = '';
+  try {
+    const c = await api.post('/categories', { name: newCategory.value });
+    await categories.reload();
+    form.value.category_id = c.id;
+    newCategory.value = '';
+    creatingCategory.value = false;
+  } catch (x) {
+    categoryError.value = x.fields?.name ?? x.message;
+  }
+}
+</script>
+
+<template>
+  <RouterLink :to="id ? { name: 'product', params: { id } } : { name: 'products' }" class="back">{{ id ? 'Voltar ao produto' : 'Produtos' }}</RouterLink>
+  <h1>{{ id ? `Editar ${loader.data.value?.name ?? 'produto'}` : 'Cadastrar produto' }}</h1>
+  <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
+    <form class="block form" novalidate @submit.prevent="save">
+      <p v-if="error" class="notice error" role="alert">{{ error.fields ? 'Confira os campos marcados.' : error.message }}</p>
+
+      <fieldset class="section">
+        <legend>Identificação</legend>
+        <div>
+          <FormField v-slot="f" label="Nome" :error="e(error, 'name')">
+            <input :id="f.id" v-model="form.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+          </FormField>
+          <div class="grid">
+            <FormField v-slot="f" label="SKU" :error="e(error, 'sku')" hint="Código interno da loja.">
+              <input :id="f.id" v-model="form.sku" autocapitalize="characters" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            </FormField>
+            <FormField v-slot="f" label="Código de barras (EAN)" :error="e(error, 'ean')">
+              <input :id="f.id" v-model="form.ean" inputmode="numeric" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            </FormField>
+            <FormField v-slot="f" label="Unidade" :error="e(error, 'unit')" hint="UN, KG, M, M2, SC...">
+              <input :id="f.id" v-model="form.unit" autocapitalize="characters" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            </FormField>
+          </div>
+          <div class="grid">
+            <FormField v-slot="f" label="Categoria" :error="e(error, 'category_id')">
+              <div class="with-button">
+                <select :id="f.id" v-model="form.category_id">
+                  <option value="">Sem categoria</option>
+                  <option v-for="cat in categories.data.value" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                </select>
+                <button type="button" @click="(categoryError = ''), (creatingCategory = true)">Nova</button>
+              </div>
+            </FormField>
+            <FormField v-slot="f" label="Marca"><input :id="f.id" v-model="form.brand" /></FormField>
+            <FormField v-slot="f" label="NCM" :error="e(error, 'ncm')"><input :id="f.id" v-model="form.ncm" inputmode="numeric" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+          </div>
+          <FormField v-slot="f" label="Descrição"><textarea :id="f.id" v-model="form.description" /></FormField>
+        </div>
+      </fieldset>
+
+      <fieldset class="section">
+        <legend>Preço e estoque</legend>
+        <div>
+          <div class="grid">
+            <FormField v-slot="f" label="Preço de venda (R$)" :error="e(error, 'price')" hint="Sem preço, o produto não entra na venda.">
+              <input :id="f.id" v-model="form.price" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            </FormField>
+            <FormField v-slot="f" label="Custo (R$)" :error="e(error, 'cost')" hint="Só o administrador vê. Usado na margem.">
+              <input :id="f.id" v-model="form.cost" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            </FormField>
+            <FormField v-slot="f" label="Reserva do balcão" :error="e(error, 'counter_reserve')" hint="Quantidade que nunca vai para a venda online.">
+              <input :id="f.id" v-model="form.counter_reserve" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            </FormField>
+          </div>
+          <p class="muted">O estoque não muda aqui: use Entrada e saída ou o inventário.</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="section">
+        <legend>Envio (venda online)</legend>
+        <div>
+          <label class="check"><input v-model="form.sell_online" type="checkbox" /> Vender online (exige preço, peso e as três medidas)</label>
+          <div class="grid">
+            <FormField v-slot="f" label="Peso (kg)" :error="e(error, 'weight_kg')"><input :id="f.id" v-model="form.weight_kg" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+            <FormField v-slot="f" label="Altura (cm)" :error="e(error, 'height_cm')"><input :id="f.id" v-model="form.height_cm" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+            <FormField v-slot="f" label="Largura (cm)" :error="e(error, 'width_cm')"><input :id="f.id" v-model="form.width_cm" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+            <FormField v-slot="f" label="Comprimento (cm)" :error="e(error, 'length_cm')"><input :id="f.id" v-model="form.length_cm" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset v-if="id" class="section">
+        <legend>Situação</legend>
+        <label class="check"><input v-model="form.active" type="checkbox" /> Produto ativo (inativo some da venda e da contagem)</label>
+      </fieldset>
+
+      <div class="action-bar">
+        <RouterLink :to="id ? { name: 'product', params: { id } } : { name: 'products' }" class="button">Cancelar</RouterLink>
+        <button type="submit" class="primary" :disabled="saving">{{ saving ? 'Salvando...' : 'Salvar produto' }}</button>
+      </div>
+    </form>
+  </LoadState>
+
+  <AppDialog :open="creatingCategory" title="Nova categoria" @close="creatingCategory = false">
+    <form novalidate @submit.prevent="newCategory.trim() && createCategory()">
+      <FormField v-slot="f" label="Nome da categoria" :error="categoryError || undefined">
+        <input :id="f.id" v-model="newCategory" autocomplete="off" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+      </FormField>
+      <div class="dialog-footer">
+        <button type="button" @click="creatingCategory = false">Voltar</button>
+        <button type="submit" class="primary" :disabled="!newCategory.trim()">Criar e usar</button>
+      </div>
+    </form>
+  </AppDialog>
+</template>
+
+<style scoped>
+.form {
+  max-width: 64rem;
+}
+.with-button {
+  display: flex;
+  gap: var(--space-2);
+}
+</style>
