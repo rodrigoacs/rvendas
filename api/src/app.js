@@ -3,6 +3,7 @@ import { autenticar } from './middlewares/autenticar.js';
 import { exigirPapel } from './middlewares/exigirPapel.js';
 import { rotasAuth } from './modulos/auth/rotas.js';
 import { rotasCategorias } from './modulos/categorias/rotas.js';
+import { rotasEstoque } from './modulos/estoque/rotas.js';
 import { rotasProdutos } from './modulos/produtos/rotas.js';
 import { rotasSaude } from './modulos/saude/rotas.js';
 import { rotasUsuarios } from './modulos/usuarios/rotas.js';
@@ -21,6 +22,7 @@ app.use('/api/auth', rotasAuth);
 app.use('/api/usuarios', autenticar, exigirPapel('admin'), rotasUsuarios);
 app.use('/api/categorias', autenticar, rotasCategorias);
 app.use('/api/produtos', autenticar, rotasProdutos);
+app.use('/api/estoque', autenticar, rotasEstoque);
 
 app.use(rotaNaoEncontrada);
 app.use(tratarErros);

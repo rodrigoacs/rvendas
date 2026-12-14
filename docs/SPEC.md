@@ -219,12 +219,11 @@ Listagens paginadas com `?pagina=1&por_pagina=50`, que retornam `{ itens, total,
 | PATCH | /api/usuarios/:id | admin | Editar, ativar/desativar, trocar senha |
 | GET/POST | /api/categorias | logado / admin | Listar / criar |
 | PATCH/DELETE | /api/categorias/:id | admin | Editar / remover (se vazia) |
-| GET | /api/produtos | logado | Busca `?q=` (nome trigram, sku, ean), filtros `categoria_id`, `vender_online`, `sem_dados_envio=true` |
+| GET | /api/produtos | logado | Busca `?q=` (nome trigram, sku, ean), filtros `categoria_id`, `vender_online`, `sem_dados_envio=true`, `abaixo_de=` (saldo menor que). Cada item traz `saldo` e `disponivel_online` |
 | GET | /api/produtos/:id | logado | Detalhe com saldo |
 | GET | /api/produtos/codigo/:codigo | logado | Busca exata por EAN ou SKU (para a contagem e a venda) |
 | POST | /api/produtos | admin | Criar |
 | PATCH | /api/produtos/:id | admin | Editar |
-| GET | /api/estoque/saldos | logado | Saldos com filtros, `?abaixo_de=` |
 | GET | /api/estoque/movimentacoes | logado | Histórico, `?produto_id=`, `?pedido_id=` |
 | POST | /api/estoque/movimentacoes | operador+ | Lançar entrada ou saída; `ajuste` só admin |
 | GET/POST | /api/inventarios | logado / admin | Listar / abrir |
