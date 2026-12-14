@@ -1,0 +1,51 @@
+# Produção na VPS. O nginx de proxy reverso da VPS está na rede externa `proxy` e encaminha
+# para o serviço `web` (alias rvendas-web, porta 80). O `web` repassa /api para o `api`.
+# A API e o Postgres ficam só na rede interna.
+#
+# Requer um .env ao lado deste arquivo (veja .env.example) e o api/.env de produção.
+name: rvendas
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rvendas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: rvendas
+    volumes:
+      - rvendas-db:/var/lib/postgresql/data
+    networks: [interna]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rvendas"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    env_file: ./api/.env
+    environment:
+      DATABASE_URL: postgres://rvendas:${POSTGRES_PASSWORD}@db:5432/rvendas
+      COOKIE_SECURE: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [interna]
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on: [api]
+    networks:
+      interna:
+      proxy:
+        aliases: [rvendas-web]
+
+volumes:
+  rvendas-db:
+
+networks:
+  interna:
+  proxy:
+    external: true

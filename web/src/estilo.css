@@ -1,0 +1,17 @@
+:root {
+  --texto: #1d1d1b;
+  --texto-suave: #5c5c58;
+  --fundo: #fafaf7;
+  font-family: system-ui, sans-serif;
+  color: var(--texto);
+  background: var(--fundo);
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}

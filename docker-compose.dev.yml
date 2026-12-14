@@ -1,0 +1,22 @@
+# Só o Postgres, para desenvolvimento e testes na máquina local.
+# docker compose -f docker-compose.dev.yml up -d
+name: rvendas-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rvendas
+      POSTGRES_PASSWORD: rvendas
+      POSTGRES_DB: rvendas
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - rvendas-dev-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rvendas"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  rvendas-dev-db:
