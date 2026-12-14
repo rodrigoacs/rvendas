@@ -36,6 +36,7 @@ const margemDoItem = (item) => pedido.dados.value.margem?.itens.find((m) => m.it
 </script>
 
 <template>
+  <RouterLink :to="{ name: 'pedidos' }" class="voltar">Vendas</RouterLink>
   <Estado :carregando="pedido.carregando.value && !pedido.dados.value" :erro="pedido.erro.value" @tentar-de-novo="pedido.recarregar">
     <template v-if="pedido.dados.value">
       <div v-if="route.query.finalizado && pedido.dados.value.status === 'finalizado'" class="aviso ok" role="status">
@@ -44,21 +45,38 @@ const margemDoItem = (item) => pedido.dados.value.margem?.itens.find((m) => m.it
       <div class="cabecalho-pagina">
         <h1>Venda nº {{ pedido.dados.value.numero }} <span class="selo" :class="pedido.dados.value.status">{{ pedido.dados.value.status }}</span></h1>
         <div class="acoes">
-          <RouterLink v-if="pedido.dados.value.status === 'aberto'" :to="{ name: 'venda-pedido', params: { id } }" class="botao primario">Continuar a venda</RouterLink>
-          <RouterLink :to="{ name: 'notinha', params: { id }, query: { formato: '80mm' } }" class="botao" :class="{ primario: route.query.finalizado }" target="_blank">Notinha 80mm</RouterLink>
-          <RouterLink :to="{ name: 'notinha', params: { id }, query: { formato: 'a4' } }" class="botao" target="_blank">Notinha A4</RouterLink>
           <button v-if="podeCancelar" type="button" class="perigo" @click="cancelando = true">Cancelar venda</button>
+          <RouterLink :to="{ name: 'notinha', params: { id }, query: { formato: 'a4' } }" class="botao" target="_blank">Notinha A4</RouterLink>
+          <RouterLink
+            :to="{ name: 'notinha', params: { id }, query: { formato: '80mm' } }"
+            class="botao"
+            :class="{ primario: pedido.dados.value.status !== 'aberto' }"
+            target="_blank"
+          >Notinha 80mm</RouterLink>
+          <RouterLink v-if="pedido.dados.value.status === 'aberto'" :to="{ name: 'venda-pedido', params: { id } }" class="botao primario">Continuar a venda</RouterLink>
         </div>
       </div>
 
-      <div class="bloco grade">
-        <p><strong>Cliente</strong><br />{{ pedido.dados.value.cliente?.nome ?? 'Consumidor final' }}<br /><span class="suave">{{ documento(pedido.dados.value.cliente?.documento) }}</span></p>
-        <p><strong>Vendedor</strong><br />{{ pedido.dados.value.vendedor }}</p>
-        <p><strong>Começada</strong><br />{{ dataEHora(pedido.dados.value.criado_em) }}</p>
-        <p v-if="pedido.dados.value.finalizado_em"><strong>Finalizada</strong><br />{{ dataEHora(pedido.dados.value.finalizado_em) }}</p>
-        <p v-if="pedido.dados.value.status === 'cancelado'"><strong>Cancelada</strong><br />{{ dataEHora(pedido.dados.value.cancelado_em) }} por {{ pedido.dados.value.cancelado_por_nome }}<br /><span class="suave">{{ pedido.dados.value.motivo_cancelamento }}</span></p>
-        <p v-if="pedido.dados.value.forcado"><strong>Vendida sem saldo</strong><br />{{ pedido.dados.value.motivo_forcado }}</p>
-      </div>
+      <section class="bloco">
+        <dl class="ficha">
+          <div>
+            <dt>Cliente</dt>
+            <dd>
+              <RouterLink v-if="pedido.dados.value.cliente?.id" :to="{ name: 'cliente', params: { id: pedido.dados.value.cliente.id } }">{{ pedido.dados.value.cliente.nome }}</RouterLink>
+              <template v-else>{{ pedido.dados.value.cliente?.nome ?? 'Consumidor final' }}</template>
+              <br v-if="pedido.dados.value.cliente?.documento" /><small class="suave">{{ documento(pedido.dados.value.cliente?.documento) }}</small>
+            </dd>
+          </div>
+          <div><dt>Vendedor</dt><dd>{{ pedido.dados.value.vendedor }}</dd></div>
+          <div><dt>Começada</dt><dd>{{ dataEHora(pedido.dados.value.criado_em) }}</dd></div>
+          <div v-if="pedido.dados.value.finalizado_em"><dt>Finalizada</dt><dd>{{ dataEHora(pedido.dados.value.finalizado_em) }}</dd></div>
+          <div v-if="pedido.dados.value.status === 'cancelado'">
+            <dt>Cancelada</dt>
+            <dd>{{ dataEHora(pedido.dados.value.cancelado_em) }} por {{ pedido.dados.value.cancelado_por_nome }}<br /><small class="suave">{{ pedido.dados.value.motivo_cancelamento }}</small></dd>
+          </div>
+          <div v-if="pedido.dados.value.forcado"><dt>Vendida sem saldo</dt><dd>{{ pedido.dados.value.motivo_forcado }}</dd></div>
+        </dl>
+      </section>
 
       <div class="tabela-rolavel">
         <table>
@@ -84,18 +102,18 @@ const margemDoItem = (item) => pedido.dados.value.margem?.itens.find((m) => m.it
         </table>
       </div>
 
-      <div class="grade">
+      <div class="grade resumo">
         <section class="bloco">
           <h2>Totais</h2>
-          <dl class="numero lista-valores">
+          <dl class="valores">
             <dt>Subtotal</dt><dd>{{ dinheiro(pedido.dados.value.subtotal) }}</dd>
             <dt>Desconto na venda</dt><dd>{{ dinheiro(pedido.dados.value.desconto) }}</dd>
-            <dt><strong>Total</strong></dt><dd><strong>{{ dinheiro(pedido.dados.value.total) }}</strong></dd>
+            <dt class="total">Total</dt><dd class="total">{{ dinheiro(pedido.dados.value.total) }}</dd>
           </dl>
         </section>
         <section v-if="pedido.dados.value.pagamentos.length" class="bloco">
           <h2>Pagamentos</h2>
-          <dl class="numero lista-valores">
+          <dl class="valores">
             <template v-for="p in pedido.dados.value.pagamentos" :key="p.id">
               <dt>{{ p.forma_nome }}<template v-if="p.troco"> (recebido {{ dinheiro(p.valor_recebido) }}, troco {{ dinheiro(p.troco) }})</template></dt>
               <dd>{{ dinheiro(p.valor) }}</dd>
@@ -104,13 +122,13 @@ const margemDoItem = (item) => pedido.dados.value.margem?.itens.find((m) => m.it
         </section>
         <section v-if="pedido.dados.value.margem" class="bloco">
           <h2>Margem</h2>
-          <dl class="numero lista-valores">
+          <dl class="valores">
             <dt>Receita</dt><dd>{{ dinheiro(pedido.dados.value.margem.receita) }}</dd>
             <dt>Custo</dt><dd>{{ dinheiro(pedido.dados.value.margem.custo) }}</dd>
             <dt>Taxas de cartão</dt><dd>{{ dinheiro(pedido.dados.value.margem.taxa) }}</dd>
-            <dt><strong>Margem</strong></dt>
-            <dd :class="{ 'valor-negativo': pedido.dados.value.margem.margem < 0 }">
-              <strong>{{ dinheiro(pedido.dados.value.margem.margem) }}</strong>
+            <dt class="total">Margem</dt>
+            <dd class="total" :class="{ 'valor-negativo': pedido.dados.value.margem.margem < 0 }">
+              {{ dinheiro(pedido.dados.value.margem.margem) }}
               <template v-if="pedido.dados.value.margem.margem_percentual !== null"> ({{ pedido.dados.value.margem.margem_percentual.toLocaleString('pt-BR') }}%)</template>
             </dd>
           </dl>
@@ -125,7 +143,10 @@ const margemDoItem = (item) => pedido.dados.value.margem?.itens.find((m) => m.it
           <Campo v-slot="c" :rotulo="pedido.dados.value.status === 'finalizado' ? 'Motivo' : 'Motivo (opcional)'" :erro="erro">
             <input :id="c.id" v-model="motivo" :required="pedido.dados.value.status === 'finalizado'" :aria-invalid="c.invalido" :aria-describedby="c.descrito" />
           </Campo>
-          <button type="submit" class="perigo">Cancelar a venda</button>
+          <div class="rodape-dialogo">
+            <button type="button" @click="cancelando = false">Voltar</button>
+            <button type="submit" class="perigo">Cancelar a venda</button>
+          </div>
         </form>
       </Dialogo>
     </template>
@@ -133,21 +154,10 @@ const margemDoItem = (item) => pedido.dados.value.margem?.itens.find((m) => m.it
 </template>
 
 <style scoped>
-.grade p {
-  margin: 0 0 var(--espaco-2);
+.resumo {
+  align-items: start;
 }
-.lista-valores {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--espaco-1) var(--espaco-3);
-  margin: 0;
-}
-.lista-valores dd {
-  margin: 0;
-  text-align: right;
-}
-h1 .selo {
-  vertical-align: middle;
-  font-size: 0.9rem;
+.resumo h2 {
+  font-size: 1rem;
 }
 </style>

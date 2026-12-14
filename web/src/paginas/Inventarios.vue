@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/cliente.js';
+import Dialogo from '../componentes/Dialogo.vue';
 import Estado from '../componentes/Estado.vue';
 import Paginacao from '../componentes/Paginacao.vue';
 import { dataEHora } from '../composables/formatar.js';
@@ -12,6 +13,7 @@ const router = useRouter();
 const { ehAdmin } = useSessao();
 const pagina = ref(1);
 const lista = useCarga(() => api.get(`/inventarios?pagina=${pagina.value}`), { observar: () => pagina.value });
+const abrindo = ref(false);
 const descricao = ref('');
 const erro = ref('');
 
@@ -28,20 +30,15 @@ const temAberto = () => lista.dados.value?.itens.some((i) => i.status === 'abert
 </script>
 
 <template>
-  <h1>Inventários</h1>
-  <form v-if="ehAdmin && lista.dados.value && !temAberto()" class="bloco abrir" @submit.prevent="abrir">
-    <div class="campo">
-      <label for="inv-desc">Descrição do novo inventário</label>
-      <input id="inv-desc" v-model="descricao" placeholder="Ex.: Inventário geral de dezembro" />
-    </div>
-    <button type="submit" class="primario">Abrir inventário</button>
-  </form>
-  <p v-if="erro" class="aviso erro" role="alert">{{ erro }}</p>
+  <div class="cabecalho-pagina">
+    <h1>Inventários</h1>
+    <button v-if="ehAdmin && lista.dados.value && !temAberto()" type="button" class="primario" @click="(erro = ''), (abrindo = true)">Abrir inventário</button>
+  </div>
   <Estado
     :carregando="lista.carregando.value && !lista.dados.value"
     :erro="lista.erro.value"
     :vazio="lista.dados.value?.total === 0"
-    :mensagem-vazio="ehAdmin ? 'Nenhum inventário ainda. Abra o primeiro acima; a equipe conta pela tela Contagem.' : 'Nenhum inventário ainda. O administrador abre e a equipe conta pela tela Contagem.'"
+    :mensagem-vazio="ehAdmin ? 'Nenhum inventário ainda. Use Abrir inventário; a equipe conta pela tela Contagem.' : 'Nenhum inventário ainda. O administrador abre e a equipe conta pela tela Contagem.'"
     @tentar-de-novo="lista.recarregar"
   >
     <div class="tabela-rolavel">
@@ -60,19 +57,19 @@ const temAberto = () => lista.dados.value?.itens.some((i) => i.status === 'abert
     </div>
     <Paginacao :pagina="lista.dados.value?.pagina" :por-pagina="lista.dados.value?.por_pagina" :total="lista.dados.value?.total" @ir="(p) => (pagina = p)" />
   </Estado>
-</template>
 
-<style scoped>
-.abrir {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--espaco-2);
-  align-items: flex-end;
-}
-.abrir .campo {
-  flex: 1 1 16rem;
-}
-.abrir button {
-  margin-bottom: var(--espaco-3);
-}
-</style>
+  <Dialogo :aberto="abrindo" titulo="Abrir inventário" @fechar="abrindo = false">
+    <form @submit.prevent="abrir">
+      <p v-if="erro" class="aviso erro" role="alert">{{ erro }}</p>
+      <p>A equipe conta pela tela Contagem. O estoque só muda quando você fechar o inventário.</p>
+      <div class="campo">
+        <label for="inv-desc">Descrição (opcional)</label>
+        <input id="inv-desc" v-model="descricao" placeholder="Ex.: Inventário geral de dezembro" autocomplete="off" />
+      </div>
+      <div class="rodape-dialogo">
+        <button type="button" @click="abrindo = false">Cancelar</button>
+        <button type="submit" class="primario">Abrir inventário</button>
+      </div>
+    </form>
+  </Dialogo>
+</template>

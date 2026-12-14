@@ -8,7 +8,7 @@ import { useSessao } from '../composables/useSessao.js';
 const { entrar } = useSessao();
 const router = useRouter();
 const route = useRoute();
-const email = ref('');
+const login = ref('');
 const senha = ref('');
 const erro = ref(null);
 const enviando = ref(false);
@@ -17,7 +17,7 @@ async function enviar() {
   enviando.value = true;
   erro.value = null;
   try {
-    await entrar(email.value, senha.value);
+    await entrar(login.value, senha.value);
     router.replace(typeof route.query.voltar === 'string' && route.query.voltar.startsWith('/') ? route.query.voltar : { name: 'venda' });
   } catch (e) {
     erro.value = e;
@@ -37,8 +37,8 @@ async function enviar() {
       <div v-if="erro && !erro.campos" class="aviso erro" role="alert">
         {{ erro.status === 0 ? 'Sem conexão com o servidor.' : erro.message }}
       </div>
-      <Campo v-slot="c" rotulo="E-mail" :erro="erroDoCampo(erro, 'email')">
-        <input :id="c.id" v-model="email" type="email" autocomplete="username" required autofocus :aria-invalid="c.invalido" :aria-describedby="c.descrito" />
+      <Campo v-slot="c" rotulo="Usuário" :erro="erroDoCampo(erro, 'login')">
+        <input :id="c.id" v-model="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus :aria-invalid="c.invalido" :aria-describedby="c.descrito" />
       </Campo>
       <Campo v-slot="c" rotulo="Senha" :erro="erroDoCampo(erro, 'senha')">
         <input :id="c.id" v-model="senha" type="password" autocomplete="current-password" required :aria-invalid="c.invalido" :aria-describedby="c.descrito" />

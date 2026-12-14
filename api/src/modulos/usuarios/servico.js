@@ -9,7 +9,12 @@ import * as repo from './repositorio.js';
 function validar(corpo, { parcial }) {
   const v = criarValidador(corpo, { parcial });
   v.texto('nome', { obrigatorio: true, max: 120 });
-  v.email('email', { obrigatorio: true });
+  v.texto('login', {
+    obrigatorio: true,
+    minusculas: true,
+    formato: /^[a-z0-9._-]{3,40}$/,
+    mensagemFormato: 'Use de 3 a 40 letras sem acento, números, ponto, hífen ou _',
+  });
   v.opcao('papel', ['admin', 'operador'], { obrigatorio: true });
   if (parcial) v.booleano('ativo', { obrigatorio: true });
   // Senha não passa por v.texto: espaços no começo e no fim fazem parte dela.

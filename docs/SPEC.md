@@ -30,7 +30,7 @@ enquanto o rvendas é construído.
 | `admin`    | Tudo: usuários, produtos, custos, ajustes de estoque, fechar inventário, aplicar importação, cancelar venda, ver margem, exportar e anonimizar cliente |
 | `operador` | Consultar produtos e saldos, lançar contagem, lançar entradas e saídas, cadastrar e editar clientes, vender no balcão (com desconto até o limite) |
 
-O primeiro admin é criado pelo `scripts/criar-admin.js`, que é interativo e pede nome, e-mail e senha.
+O primeiro admin é criado pelo `scripts/criar-admin.js`, que é interativo e pede nome, login e senha.
 
 **O operador nunca vê custo nem margem.** A API omite esses campos nas respostas para quem não é admin.
 
@@ -202,7 +202,7 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - O middleware `autenticar` lê o cookie, busca a sessão válida e põe `req.usuario`.
 - O middleware `exigirPapel('admin')` protege as rotas de admin.
 - `POST /api/auth/logout` apaga a sessão.
-- Limitar o login a 5 tentativas a cada 15 minutos por IP e e-mail, em memória.
+- Limitar o login a 5 tentativas a cada 15 minutos por IP e login, em memória.
 - Uma limpeza de sessões expiradas roda na subida da app e a cada hora.
 
 ## 6. API

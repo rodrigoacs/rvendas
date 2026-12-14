@@ -21,7 +21,7 @@ const lista = useCarga(
     <h1>Vendas</h1>
     <RouterLink :to="{ name: 'venda' }" class="botao primario">Nova venda</RouterLink>
   </div>
-  <form class="filtros" @submit.prevent>
+  <form class="filtros" role="search" @submit.prevent>
     <div class="campo"><label for="f-numero">Nº da venda</label><input id="f-numero" v-model="filtros.numero" inputmode="numeric" @input="pagina = 1" /></div>
     <div class="campo">
       <label for="f-status">Situação</label>

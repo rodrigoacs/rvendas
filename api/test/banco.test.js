@@ -12,7 +12,7 @@ const umValor = async (sql, params) => Object.values((await ctx.pool.query(sql, 
 before(async () => {
   ctx = await iniciarApp();
   usuarioId = await umValor(
-    `INSERT INTO usuarios (nome, email, senha_hash, papel) VALUES ('Teste', 'teste@rvendas.com', 'x', 'admin')
+    `INSERT INTO usuarios (nome, login, senha_hash, papel) VALUES ('Teste', 'teste', 'x', 'admin')
      RETURNING id`,
   );
   produtoId = await umValor(
@@ -30,11 +30,11 @@ const movimentar = (tipo, quantidade, extra = {}) =>
   );
 
 describe('migrations', () => {
-  it('registram 001_init.sql e não reaplicam nada na segunda vez', async () => {
+  it('registram todas as migrations e não reaplicam nada na segunda vez', async () => {
     const { aplicarMigracoes } = await import('../src/db/migracoes.js');
     assert.deepEqual(await aplicarMigracoes(ctx.pool), []);
     const nomes = (await ctx.pool.query('SELECT nome FROM schema_migrations')).rows.map((r) => r.nome);
-    assert.deepEqual(nomes, ['001_init.sql']);
+    assert.deepEqual(nomes, ['001_init.sql', '002_login_usuario.sql']);
   });
 
   it('cadastram a loja e as formas de pagamento', async () => {

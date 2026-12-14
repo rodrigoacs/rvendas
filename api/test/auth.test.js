@@ -8,15 +8,15 @@ before(async () => {
 });
 after(() => ctx.encerrar());
 
-const login = (email, senha) => ctx.requisitar('/api/auth/login', { metodo: 'POST', corpo: { email, senha } });
+const login = (usuario, senha) => ctx.requisitar('/api/auth/login', { metodo: 'POST', corpo: { login: usuario, senha } });
 const eu = (cookie) => ctx.requisitar('/api/auth/eu', { headers: cookie ? { cookie } : {} });
 
 describe('login', () => {
   it('cria a sessão com o cookie certo e não devolve o hash da senha', async () => {
     const u = await ctx.criarUsuario();
-    const r = await login(u.email.toUpperCase(), u.senha);
+    const r = await login(u.login.toUpperCase(), u.senha);
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.corpo.usuario).sort(), ['email', 'id', 'nome', 'papel']);
+    assert.deepEqual(Object.keys(r.corpo.usuario).sort(), ['id', 'login', 'nome', 'papel']);
 
     const cookie = r.headers.get('set-cookie');
     assert.match(cookie, /^rv_sessao=[\w-]{43};/);
@@ -31,26 +31,26 @@ describe('login', () => {
     assert.equal((await eu(cookie.split(';')[0])).corpo.usuario.id, u.id);
   });
 
-  it('recusa senha errada, e-mail inexistente e usuário inativo com a mesma mensagem', async () => {
+  it('recusa senha errada, login inexistente e usuário inativo com a mesma mensagem', async () => {
     const ativo = await ctx.criarUsuario();
     const inativo = await ctx.criarUsuario({ ativo: false });
-    const respostas = [await login(ativo.email, 'errada123'), await login('ninguem@teste.com', 'qualquer1'), await login(inativo.email, inativo.senha)];
+    const respostas = [await login(ativo.login, 'errada123'), await login('ninguem', 'qualquer1'), await login(inativo.login, inativo.senha)];
     for (const r of respostas) {
       assert.equal(r.status, 401);
-      assert.equal(r.corpo.erro.mensagem, 'E-mail ou senha incorretos');
+      assert.equal(r.corpo.erro.mensagem, 'Usuário ou senha incorretos');
     }
   });
 
   it('valida os campos', async () => {
-    const r = await ctx.requisitar('/api/auth/login', { metodo: 'POST', corpo: { email: 'x' } });
+    const r = await ctx.requisitar('/api/auth/login', { metodo: 'POST', corpo: { senha: '' } });
     assert.equal(r.status, 422);
-    assert.deepEqual(Object.keys(r.corpo.erro.campos).sort(), ['email', 'senha']);
+    assert.deepEqual(Object.keys(r.corpo.erro.campos).sort(), ['login', 'senha']);
   });
 
   it('bloqueia na 6ª tentativa em 15 minutos, mesmo com a senha certa', async () => {
     const u = await ctx.criarUsuario();
-    for (let i = 0; i < 5; i++) assert.equal((await login(u.email, 'errada123')).status, 401);
-    const r = await login(u.email, u.senha);
+    for (let i = 0; i < 5; i++) assert.equal((await login(u.login, 'errada123')).status, 401);
+    const r = await login(u.login, u.senha);
     assert.equal(r.status, 429);
     assert.equal(r.corpo.erro.codigo, 'muitas_tentativas');
   });
@@ -83,13 +83,13 @@ describe('usuários', () => {
     assert.equal((await operador.requisitar('/api/usuarios')).status, 403);
   });
 
-  it('admin cria, lista e não pode repetir e-mail', async () => {
+  it('admin cria, lista e não pode repetir login', async () => {
     const admin = await ctx.entrarComo('admin');
-    const corpo = { nome: 'Joana Caixa', email: 'joana@realmaterial.com', senha: 'senha-segura', papel: 'operador' };
+    const corpo = { nome: 'Joana Caixa', login: 'joana', senha: 'senha-segura', papel: 'operador' };
     const criado = await admin.requisitar('/api/usuarios', { metodo: 'POST', corpo });
     assert.equal(criado.status, 201);
     assert.equal(criado.corpo.senha_hash, undefined);
-    assert.equal((await login(corpo.email, corpo.senha)).status, 200);
+    assert.equal((await login(corpo.login, corpo.senha)).status, 200);
 
     const lista = await admin.requisitar('/api/usuarios?q=joana');
     assert.equal(lista.corpo.total, 1);
@@ -97,14 +97,14 @@ describe('usuários', () => {
 
     const repetido = await admin.requisitar('/api/usuarios', { metodo: 'POST', corpo });
     assert.equal(repetido.status, 409);
-    assert.deepEqual(repetido.corpo.erro.campos, { email: 'Já está em uso' });
+    assert.deepEqual(repetido.corpo.erro.campos, { login: 'Já está em uso' });
   });
 
   it('valida senha curta e papel inexistente', async () => {
     const admin = await ctx.entrarComo('admin');
     const r = await admin.requisitar('/api/usuarios', {
       metodo: 'POST',
-      corpo: { nome: 'X', email: 'x@teste.com', senha: 'curta', papel: 'gerente' },
+      corpo: { nome: 'X', login: 'xis', senha: 'curta', papel: 'gerente' },
     });
     assert.equal(r.status, 422);
     assert.deepEqual(Object.keys(r.corpo.erro.campos).sort(), ['papel', 'senha']);
@@ -128,7 +128,7 @@ describe('usuários', () => {
 
     await admin.requisitar(`/api/usuarios/${op2.id}`, { metodo: 'PATCH', corpo: { senha: 'nova-senha-1' } });
     assert.equal((await op2.requisitar('/api/auth/eu')).status, 401);
-    assert.equal((await login(op2.email, 'nova-senha-1')).status, 200);
+    assert.equal((await login(op2.login, 'nova-senha-1')).status, 200);
   });
 
   it('trocar a própria senha mantém a sessão atual', async () => {

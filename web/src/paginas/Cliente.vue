@@ -64,30 +64,29 @@ async function anonimizar() {
 </script>
 
 <template>
+  <RouterLink :to="{ name: 'clientes' }" class="voltar">Clientes</RouterLink>
   <Estado :carregando="cliente.carregando.value && !cliente.dados.value" :erro="cliente.erro.value" @tentar-de-novo="cliente.recarregar">
     <template v-if="cliente.dados.value">
       <div class="cabecalho-pagina">
         <h1>{{ cliente.dados.value.nome }} <span v-if="!cliente.dados.value.ativo" class="selo cancelado">inativo</span></h1>
-        <div v-if="!cliente.dados.value.anonimizado_em" class="acoes">
-          <RouterLink :to="{ name: 'cliente-editar', params: { id } }" class="botao primario">Editar dados</RouterLink>
-          <a v-if="ehAdmin" :href="`/api/clientes/${id}/exportar`" class="botao" download>Exportar dados (LGPD)</a>
-          <button v-if="ehAdmin" type="button" class="perigo" @click="(confirmacao = ''), (anonimizando = true)">Anonimizar</button>
-        </div>
+        <RouterLink v-if="!cliente.dados.value.anonimizado_em" :to="{ name: 'cliente-editar', params: { id } }" class="botao primario">Editar dados</RouterLink>
       </div>
       <p v-if="aviso" class="aviso erro" role="alert">{{ aviso }}</p>
       <p v-if="cliente.dados.value.anonimizado_em" class="aviso atencao">
         Cliente anonimizado em {{ dataEHora(cliente.dados.value.anonimizado_em) }}. Os dados pessoais foram apagados; as vendas continuam no histórico.
       </p>
 
-      <section class="bloco grade dados">
-        <p><strong>{{ cliente.dados.value.tipo === 'PF' ? 'CPF' : 'CNPJ' }}</strong><br />{{ documento(cliente.dados.value.documento) || 'não informado' }}</p>
-        <p v-if="cliente.dados.value.nome_fantasia"><strong>Nome fantasia</strong><br />{{ cliente.dados.value.nome_fantasia }}</p>
-        <p v-if="cliente.dados.value.inscricao_estadual"><strong>Inscrição estadual</strong><br />{{ cliente.dados.value.inscricao_estadual }}</p>
-        <p><strong>Celular</strong><br />{{ telefone(cliente.dados.value.celular) || 'não informado' }}</p>
-        <p v-if="cliente.dados.value.telefone"><strong>Telefone</strong><br />{{ telefone(cliente.dados.value.telefone) }}</p>
-        <p><strong>E-mail</strong><br />{{ cliente.dados.value.email || 'não informado' }}</p>
-        <p><strong>Ofertas</strong><br />{{ cliente.dados.value.aceita_marketing ? `Autorizou em ${dataEHora(cliente.dados.value.aceita_marketing_em)}` : 'Não autorizou' }}</p>
-        <p v-if="cliente.dados.value.observacoes" class="largo"><strong>Observações</strong><br />{{ cliente.dados.value.observacoes }}</p>
+      <section class="bloco">
+        <dl class="ficha">
+          <div><dt>{{ cliente.dados.value.tipo === 'PF' ? 'CPF' : 'CNPJ' }}</dt><dd>{{ documento(cliente.dados.value.documento) || 'não informado' }}</dd></div>
+          <div v-if="cliente.dados.value.nome_fantasia"><dt>Nome fantasia</dt><dd>{{ cliente.dados.value.nome_fantasia }}</dd></div>
+          <div v-if="cliente.dados.value.inscricao_estadual"><dt>Inscrição estadual</dt><dd>{{ cliente.dados.value.inscricao_estadual }}</dd></div>
+          <div><dt>Celular</dt><dd>{{ telefone(cliente.dados.value.celular) || 'não informado' }}</dd></div>
+          <div v-if="cliente.dados.value.telefone"><dt>Telefone</dt><dd>{{ telefone(cliente.dados.value.telefone) }}</dd></div>
+          <div><dt>E-mail</dt><dd>{{ cliente.dados.value.email || 'não informado' }}</dd></div>
+          <div><dt>Ofertas</dt><dd>{{ cliente.dados.value.aceita_marketing ? `Autorizou em ${dataEHora(cliente.dados.value.aceita_marketing_em)}` : 'Não autorizou' }}</dd></div>
+          <div v-if="cliente.dados.value.observacoes" class="largo"><dt>Observações</dt><dd>{{ cliente.dados.value.observacoes }}</dd></div>
+        </dl>
       </section>
 
       <section>
@@ -95,24 +94,32 @@ async function anonimizar() {
           <h2>Endereços</h2>
           <button v-if="!cliente.dados.value.anonimizado_em" type="button" @click="editarEndereco()">Adicionar endereço</button>
         </div>
-        <p v-if="!cliente.dados.value.enderecos.length" class="suave">Nenhum endereço. Adicione um para sair na notinha de entrega.</p>
-        <div v-for="end in cliente.dados.value.enderecos" :key="end.id" class="bloco endereco">
-          <p>
-            <span v-if="end.principal" class="selo aberto">principal</span>
-            {{ end.logradouro }}<template v-if="end.numero">, {{ end.numero }}</template><template v-if="end.complemento"> ({{ end.complemento }})</template><br />
-            {{ [end.bairro, `${end.cidade}/${end.uf}`, cep(end.cep)].filter(Boolean).join(' · ') }}
-            <template v-if="end.referencia"><br /><span class="suave">Referência: {{ end.referencia }}</span></template>
-          </p>
-          <div class="acoes">
-            <button type="button" class="link" @click="editarEndereco(end)">Editar</button>
-            <button type="button" class="link" @click="removerEndereco(end)">Remover</button>
-          </div>
+        <p v-if="!cliente.dados.value.enderecos.length" class="bloco suave">Nenhum endereço. Adicione um para sair na notinha de entrega.</p>
+        <div v-else class="tabela-rolavel">
+          <table>
+            <thead><tr><th>Endereço</th><th class="so-largo">Bairro e cidade</th><th class="so-largo">CEP</th><th><span class="visualmente-oculto">Ações</span></th></tr></thead>
+            <tbody>
+              <tr v-for="end in cliente.dados.value.enderecos" :key="end.id">
+                <td>
+                  {{ end.logradouro }}<template v-if="end.numero">, {{ end.numero }}</template><template v-if="end.complemento"> ({{ end.complemento }})</template>
+                  <span v-if="end.principal" class="selo aberto">principal</span>
+                  <template v-if="end.referencia"><br /><small class="suave">Referência: {{ end.referencia }}</small></template>
+                </td>
+                <td class="so-largo">{{ [end.bairro, `${end.cidade}/${end.uf}`].filter(Boolean).join(' · ') }}</td>
+                <td class="so-largo numero">{{ cep(end.cep) }}</td>
+                <td class="direita">
+                  <button type="button" class="link" :aria-label="`Editar ${end.logradouro}`" @click="editarEndereco(end)">Editar</button>
+                  <button type="button" class="link" :aria-label="`Remover ${end.logradouro}`" @click="removerEndereco(end)">Remover</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
       <section>
         <h2>Últimas compras</h2>
-        <p v-if="!cliente.dados.value.ultimos_pedidos.length" class="suave">Este cliente ainda não comprou.</p>
+        <p v-if="!cliente.dados.value.ultimos_pedidos.length" class="bloco suave">Este cliente ainda não comprou.</p>
         <div v-else class="tabela-rolavel">
           <table>
             <thead><tr><th>Nº</th><th>Data</th><th>Situação</th><th class="direita">Total</th></tr></thead>
@@ -128,39 +135,53 @@ async function anonimizar() {
         </div>
       </section>
 
+      <!-- Ações raras e definitivas ficam longe do Editar. -->
+      <section v-if="ehAdmin && !cliente.dados.value.anonimizado_em" class="bloco lgpd">
+        <h2>Dados pessoais (LGPD)</h2>
+        <p class="suave">Quando o cliente pede uma cópia dos dados dele, exporte. Quando pede a exclusão, anonimize: apaga os dados pessoais e mantém as vendas.</p>
+        <div class="acoes">
+          <a :href="`/api/clientes/${id}/exportar`" class="botao" download>Exportar dados</a>
+          <button type="button" class="perigo" @click="(confirmacao = ''), (anonimizando = true)">Anonimizar cliente</button>
+        </div>
+      </section>
+
       <Dialogo :aberto="!!endereco" :titulo="endereco?.id ? 'Editar endereço' : 'Adicionar endereço'" @fechar="endereco = null">
         <form v-if="endereco" novalidate @submit.prevent="salvarEndereco">
           <p v-if="erroEnd && !erroEnd.campos" class="aviso erro" role="alert">{{ erroEnd.message }}</p>
+          <div class="grade">
+            <Campo v-slot="c" rotulo="CEP" :erro="e(erroEnd, 'cep')"><input :id="c.id" v-model="endereco.cep" inputmode="numeric" :aria-invalid="c.invalido" :aria-describedby="c.descrito" /></Campo>
+            <Campo v-slot="c" rotulo="Cidade" :erro="e(erroEnd, 'cidade')"><input :id="c.id" v-model="endereco.cidade" :aria-invalid="c.invalido" :aria-describedby="c.descrito" /></Campo>
+            <Campo v-slot="c" rotulo="UF" :erro="e(erroEnd, 'uf')">
+              <select :id="c.id" v-model="endereco.uf"><option v-for="uf in UFS" :key="uf">{{ uf }}</option></select>
+            </Campo>
+          </div>
           <Campo v-slot="c" rotulo="Rua / avenida" :erro="e(erroEnd, 'logradouro')">
             <input :id="c.id" v-model="endereco.logradouro" :aria-invalid="c.invalido" :aria-describedby="c.descrito" />
           </Campo>
           <div class="grade">
             <Campo v-slot="c" rotulo="Número" :erro="e(erroEnd, 'numero')"><input :id="c.id" v-model="endereco.numero" /></Campo>
             <Campo v-slot="c" rotulo="Complemento"><input :id="c.id" v-model="endereco.complemento" /></Campo>
-          </div>
-          <div class="grade">
             <Campo v-slot="c" rotulo="Bairro"><input :id="c.id" v-model="endereco.bairro" /></Campo>
-            <Campo v-slot="c" rotulo="CEP" :erro="e(erroEnd, 'cep')"><input :id="c.id" v-model="endereco.cep" inputmode="numeric" :aria-invalid="c.invalido" :aria-describedby="c.descrito" /></Campo>
-          </div>
-          <div class="grade">
-            <Campo v-slot="c" rotulo="Cidade" :erro="e(erroEnd, 'cidade')"><input :id="c.id" v-model="endereco.cidade" :aria-invalid="c.invalido" :aria-describedby="c.descrito" /></Campo>
-            <Campo v-slot="c" rotulo="UF" :erro="e(erroEnd, 'uf')">
-              <select :id="c.id" v-model="endereco.uf"><option v-for="uf in UFS" :key="uf">{{ uf }}</option></select>
-            </Campo>
           </div>
           <Campo v-slot="c" rotulo="Ponto de referência"><input :id="c.id" v-model="endereco.referencia" /></Campo>
           <label class="marcar"><input v-model="endereco.principal" type="checkbox" /> Endereço principal</label>
-          <button type="submit" class="primario">Salvar endereço</button>
+          <div class="rodape-dialogo">
+            <button type="button" @click="endereco = null">Cancelar</button>
+            <button type="submit" class="primario">Salvar endereço</button>
+          </div>
         </form>
       </Dialogo>
 
       <Dialogo :aberto="anonimizando" titulo="Anonimizar cliente" @fechar="anonimizando = false">
         <form @submit.prevent="anonimizar">
-          <p>Apaga nome, documento, contatos e endereços de forma definitiva. As vendas continuam no histórico, sem os dados pessoais. Use quando o cliente pedir a exclusão (LGPD).</p>
+          <p>Apaga nome, documento, contatos e endereços de forma definitiva. As vendas continuam no histórico, sem os dados pessoais.</p>
           <Campo v-slot="c" :rotulo="`Para confirmar, digite o nome: ${cliente.dados.value.nome}`">
             <input :id="c.id" v-model="confirmacao" autocomplete="off" />
           </Campo>
-          <button type="submit" class="perigo" :disabled="confirmacao.trim() !== cliente.dados.value.nome.trim()">Anonimizar para sempre</button>
+          <div class="rodape-dialogo">
+            <button type="button" @click="anonimizando = false">Voltar</button>
+            <button type="submit" class="perigo" :disabled="confirmacao.trim() !== cliente.dados.value.nome.trim()">Anonimizar para sempre</button>
+          </div>
         </form>
       </Dialogo>
     </template>
@@ -168,19 +189,7 @@ async function anonimizar() {
 </template>
 
 <style scoped>
-.dados p {
-  margin: 0 0 var(--espaco-2);
-}
-.dados .largo {
-  grid-column: 1 / -1;
-}
-.endereco {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--espaco-2);
-}
-.endereco p {
-  margin: 0;
+.lgpd {
+  margin-top: var(--espaco-4);
 }
 </style>

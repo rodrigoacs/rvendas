@@ -33,7 +33,6 @@ async function sairDaConta() {
 <template>
   <div class="app" @keydown.esc="menuAberto && fecharMenu()">
     <header class="topo">
-      <RouterLink :to="{ name: 'venda' }" class="marca">Real Material</RouterLink>
       <button
         ref="botaoMenu"
         type="button"
@@ -44,6 +43,11 @@ async function sairDaConta() {
       >
         {{ menuAberto ? 'Fechar' : 'Menu' }}
       </button>
+      <RouterLink :to="{ name: 'venda' }" class="marca">Real Material</RouterLink>
+      <div class="conta">
+        <span class="quem">{{ usuario?.nome }} <span class="papel">· {{ usuario?.papel === 'admin' ? 'Administrador' : 'Operador' }}</span></span>
+        <button type="button" class="botao-topo" @click="sairDaConta">Sair</button>
+      </div>
     </header>
 
     <nav id="navegacao" class="nav" :class="{ aberta: menuAberto }" aria-label="Principal">
@@ -52,10 +56,6 @@ async function sairDaConta() {
         <RouterLink v-for="[nome, texto] in grupo.links" :key="nome" :to="{ name: nome }" class="item">
           {{ texto }}
         </RouterLink>
-      </div>
-      <div class="conta">
-        <p class="suave">{{ usuario?.nome }}<br /><small>{{ usuario?.papel === 'admin' ? 'Administrador' : 'Operador' }}</small></p>
-        <button type="button" @click="sairDaConta">Sair</button>
       </div>
     </nav>
 
@@ -77,13 +77,13 @@ async function sairDaConta() {
 .topo {
   grid-column: 1 / -1;
   background: var(--azul);
-  border-bottom: 4px solid var(--amarelo);
+  border-bottom: 3px solid var(--amarelo);
   color: #fff;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--espaco-3);
   padding: 0 var(--espaco-3);
-  min-height: 56px;
+  min-height: 3.25rem;
   position: sticky;
   top: 0;
   z-index: 10;
@@ -94,46 +94,63 @@ async function sairDaConta() {
 .marca {
   color: #fff;
   font-weight: 800;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   text-decoration: none;
-  padding: var(--espaco-2) 0;
+  padding: var(--espaco-1) 0;
 }
-.botao-menu {
+.conta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+.quem {
+  font-size: 0.9rem;
+}
+.papel {
+  opacity: 0.85;
+}
+.botao-menu,
+.botao-topo {
   background: transparent;
   color: #fff;
-  border-color: #fff;
+  border-color: rgb(255 255 255 / 0.7);
 }
-.botao-menu:hover {
+.botao-menu:hover,
+.botao-topo:hover,
+.botao-menu:active,
+.botao-topo:active {
   background: var(--azul-hover);
+  border-color: #fff;
 }
 
 .nav {
   display: none;
   background: var(--superficie);
   border-bottom: 1px solid var(--borda-leve);
-  padding: var(--espaco-2) var(--espaco-3) var(--espaco-3);
+  padding: var(--espaco-2) var(--espaco-2) var(--espaco-3);
 }
 .nav.aberta {
   display: block;
 }
-.grupo {
-  margin-bottom: var(--espaco-2);
+.grupo + .grupo {
+  margin-top: var(--espaco-2);
 }
 .titulo-grupo {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: var(--texto-suave);
-  margin: var(--espaco-2) 0 var(--espaco-1);
+  margin: var(--espaco-2) var(--espaco-2) var(--espaco-1);
 }
 .item {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 var(--espaco-3);
+  min-height: var(--alvo);
+  padding: 0 var(--espaco-2);
   border-radius: var(--raio);
   color: var(--texto);
   text-decoration: none;
-  border-left: 4px solid transparent;
+  border-left: 3px solid transparent;
 }
 .item:hover {
   background: var(--fundo);
@@ -142,31 +159,25 @@ async function sairDaConta() {
 .item.router-link-active {
   font-weight: 700;
   border-left-color: var(--azul);
-  background: var(--fundo);
-}
-.conta {
-  border-top: 1px solid var(--borda-leve);
-  padding-top: var(--espaco-3);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--espaco-2);
-}
-.conta p {
-  margin: 0;
+  background: var(--azul-claro);
 }
 
 .conteudo {
   padding: var(--espaco-3);
   width: 100%;
-  max-width: 72rem;
   min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .quem {
+    display: none;
+  }
 }
 
 /* A partir de tablet deitado, o menu vira coluna fixa à esquerda. */
 @media (min-width: 900px) {
   .app {
-    grid-template-columns: 15rem 1fr;
+    grid-template-columns: 13rem 1fr;
   }
   .botao-menu {
     display: none;
@@ -176,12 +187,12 @@ async function sairDaConta() {
     border-bottom: none;
     border-right: 1px solid var(--borda-leve);
     position: sticky;
-    top: 60px;
-    height: calc(100dvh - 60px);
+    top: calc(3.25rem + 3px);
+    height: calc(100dvh - 3.25rem - 3px);
     overflow-y: auto;
   }
   .conteudo {
-    padding: var(--espaco-4);
+    padding: var(--espaco-3) var(--espaco-4);
   }
 }
 </style>

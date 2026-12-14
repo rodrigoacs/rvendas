@@ -22,8 +22,8 @@ export function useSessao() {
       return usuario.value;
     },
 
-    async entrar(email, senha) {
-      usuario.value = (await api.post('/auth/login', { email, senha })).usuario;
+    async entrar(login, senha) {
+      usuario.value = (await api.post('/auth/login', { login, senha })).usuario;
       verificado = true;
     },
 

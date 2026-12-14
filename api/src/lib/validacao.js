@@ -80,6 +80,7 @@ export function criarValidador(entrada, { parcial = false } = {}) {
         if (typeof v === 'object') throw new Error('Deve ser texto');
         let s = String(v).trim();
         if (opcoes.maiusculas) s = s.toUpperCase();
+        if (opcoes.minusculas) s = s.toLowerCase();
         if (opcoes.min && s.length < opcoes.min) throw new Error(`Mínimo de ${opcoes.min} caracteres`);
         if (opcoes.max && s.length > opcoes.max) throw new Error(`Máximo de ${opcoes.max} caracteres`);
         if (opcoes.formato && !opcoes.formato.test(s)) throw new Error(opcoes.mensagemFormato ?? 'Formato inválido');

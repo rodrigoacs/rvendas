@@ -39,9 +39,9 @@ const TIPOS = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', inventari
 
 <template>
   <h1>Entrada e saída de estoque</h1>
-  <p class="suave">Chegada de mercadoria, perda, quebra ou uso interno. Venda baixa o estoque sozinha; não lance aqui.</p>
 
   <form class="bloco formulario" novalidate @submit.prevent="lancar">
+    <p class="suave">Chegada de mercadoria, perda, quebra ou uso interno. Venda baixa o estoque sozinha; não lance aqui.</p>
     <p v-if="ok" class="aviso ok" role="status">{{ ok }}</p>
     <p v-if="erro && !erro.campos" class="aviso erro" role="alert">{{ erro.message }}</p>
 
@@ -70,7 +70,9 @@ const TIPOS = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', inventari
     </div>
     <label v-if="ehAdmin && form.tipo === 'saida'" class="marcar"><input v-model="form.forcar" type="checkbox" /> Permitir saldo negativo (exige motivo)</label>
     <p v-if="e(erro, 'produto_id')" class="aviso erro">Escolha o produto.</p>
-    <button type="submit" class="primario" :disabled="!produto || form.quantidade === ''">Lançar {{ TIPOS[form.tipo].toLowerCase() }}</button>
+    <div class="barra-acoes">
+      <button type="submit" class="primario" :disabled="!produto || form.quantidade === ''">Lançar {{ TIPOS[form.tipo].toLowerCase() }}</button>
+    </div>
   </form>
 
   <h2>Últimos lançamentos da loja</h2>
@@ -101,7 +103,7 @@ const TIPOS = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', inventari
 
 <style scoped>
 .formulario {
-  max-width: 48rem;
+  max-width: 56rem;
 }
 .escolhido {
   display: flex;
@@ -122,14 +124,13 @@ const TIPOS = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', inventari
   padding: 0;
   margin: 0 0 var(--espaco-3);
 }
+.tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espaco-4);
+}
 .tipos legend {
   font-weight: 600;
-}
-input[type='radio'] {
-  width: 1.25rem;
-  height: 1.25rem;
-  min-height: 0;
-  margin: 0;
-  accent-color: var(--azul);
+  margin-bottom: var(--espaco-1);
 }
 </style>

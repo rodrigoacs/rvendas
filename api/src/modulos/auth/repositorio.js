@@ -8,7 +8,7 @@ export async function criar(db, { usuarioId, tokenHash, ip, userAgent, expiraEm 
 /** Sessão não expirada de um usuário ativo, com os dados do usuário. */
 export async function buscarValida(db, tokenHash) {
   const { rows } = await db.query(
-    `SELECT s.id AS sessao_id, u.id, u.nome, u.email, u.papel
+    `SELECT s.id AS sessao_id, u.id, u.nome, u.login, u.papel
        FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id
       WHERE s.token_hash = $1 AND s.expira_em > now() AND u.ativo`,
     [tokenHash],

@@ -138,8 +138,8 @@ watch(() => inventario.dados.value, (inv) => inv && !produto.value && focar(camp
         <label for="quantidade">Quantidade contada ({{ produto.unidade }})</label>
         <input id="quantidade" ref="campoQuantidade" v-model="quantidade" class="grande" inputmode="decimal" autocomplete="off" enterkeyhint="done" />
         <div class="acoes">
-          <button type="submit" class="primario" :disabled="ocupado || quantidade === ''">Salvar contagem</button>
           <button type="button" @click="cancelarProduto">Outro produto</button>
+          <button type="submit" class="primario" :disabled="ocupado || quantidade === ''">Salvar contagem</button>
         </div>
       </form>
 
@@ -161,7 +161,7 @@ watch(() => inventario.dados.value, (inv) => inv && !produto.value && focar(camp
 /* O setor fica preso no alto: quem conta muda de corredor e precisa ver onde está lançando. */
 .setor {
   position: sticky;
-  top: 60px;
+  top: calc(3.25rem + 3px);
   z-index: 4;
   display: flex;
   align-items: center;

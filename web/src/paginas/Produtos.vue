@@ -32,7 +32,7 @@ const lista = useCarga(() => api.get(`/produtos?${consulta()}`), { observar: () 
     <RouterLink v-if="ehAdmin" :to="{ name: 'produto-novo' }" class="botao primario">Cadastrar produto</RouterLink>
   </div>
   <form class="filtros" role="search" @submit.prevent @input="pagina = 1" @change="pagina = 1">
-    <div class="campo"><label for="p-q">Buscar</label><input id="p-q" v-model="filtros.q" type="search" placeholder="Nome, SKU ou código de barras" /></div>
+    <div class="campo busca"><label for="p-q">Buscar</label><input id="p-q" v-model="filtros.q" type="search" placeholder="Nome, SKU ou código de barras" /></div>
     <div class="campo">
       <label for="p-cat">Categoria</label>
       <select id="p-cat" v-model="filtros.categoria_id">
@@ -76,8 +76,3 @@ const lista = useCarga(() => api.get(`/produtos?${consulta()}`), { observar: () 
   </Estado>
 </template>
 
-<style scoped>
-td .selo {
-  margin-left: var(--espaco-1);
-}
-</style>

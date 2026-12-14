@@ -27,6 +27,7 @@ const resumoDados = (d) => Object.entries(d ?? {}).filter(([, v]) => v !== null 
 </script>
 
 <template>
+  <RouterLink :to="{ name: 'importacoes' }" class="voltar">Importações</RouterLink>
   <Estado :carregando="imp.carregando.value && !imp.dados.value" :erro="imp.erro.value" @tentar-de-novo="imp.recarregar">
     <template v-if="imp.dados.value">
       <div class="cabecalho-pagina">

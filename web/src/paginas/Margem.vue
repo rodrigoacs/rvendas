@@ -63,7 +63,4 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
   font-weight: 800;
   color: var(--azul);
 }
-td .selo {
-  margin-left: var(--espaco-1);
-}
 </style>

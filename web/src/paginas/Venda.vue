@@ -118,13 +118,14 @@ async function cancelar() {
 </script>
 
 <template>
+  <RouterLink :to="{ name: 'venda' }" class="voltar">Vendas em aberto</RouterLink>
   <Estado :carregando="pedido.carregando.value && !pedido.dados.value" :erro="!pedido.dados.value ? pedido.erro.value : null" @tentar-de-novo="pedido.recarregar">
     <template v-if="pedido.dados.value">
       <div class="cabecalho-pagina">
         <h1>Venda nº {{ pedido.dados.value.numero }}</h1>
         <div v-if="pedido.dados.value.status === 'aberto'" class="acoes">
-          <RouterLink :to="{ name: 'notinha', params: { id } }" class="botao" target="_blank">Imprimir orçamento</RouterLink>
           <button type="button" class="perigo" @click="cancelarAberto = true">Cancelar venda</button>
+          <RouterLink :to="{ name: 'notinha', params: { id } }" class="botao" target="_blank">Imprimir orçamento</RouterLink>
         </div>
       </div>
 
@@ -184,6 +185,11 @@ async function cancelar() {
                 </tbody>
               </table>
             </div>
+            <div class="bloco observacoes">
+              <Campo v-slot="c" rotulo="Observações (saem na notinha)">
+                <textarea :id="c.id" :value="pedido.dados.value.observacoes ?? ''" @change="alterarPedido({ observacoes: $event.target.value })" />
+              </Campo>
+            </div>
           </div>
 
           <div>
@@ -195,25 +201,25 @@ async function cancelar() {
                   <strong>{{ pedido.dados.value.cliente.nome }}</strong><br />
                   <span class="suave">{{ documento(pedido.dados.value.cliente.documento) || 'sem documento' }}</span>
                 </p>
-                <button type="button" @click="alterarPedido({ cliente_id: null })">Tirar cliente</button>
+                <button type="button" class="link" @click="alterarPedido({ cliente_id: null })">Trocar para consumidor final</button>
               </template>
               <template v-else>
                 <p class="suave">Consumidor final. Escolha um cliente se a venda precisar de nome na notinha.</p>
                 <BuscaAutocompletar rotulo="Buscar cliente" caminho="/clientes" placeholder="Nome, CPF/CNPJ ou telefone" @selecionar="(c) => alterarPedido({ cliente_id: c.id })">
                   <template #default="{ item }">{{ item.nome }} <span class="suave">{{ documento(item.documento) }}</span></template>
                 </BuscaAutocompletar>
-                <button type="button" @click="cadastroAberto = true">Cadastrar cliente</button>
+                <button type="button" class="link" @click="cadastroAberto = true">Cliente novo? Cadastrar</button>
               </template>
             </section>
 
             <!-- Totais e pagamento -->
             <section class="bloco">
               <h2>Pagamento</h2>
-              <dl class="totais numero">
+              <dl class="valores totais">
                 <dt>Subtotal</dt><dd>{{ dinheiro(pedido.dados.value.subtotal) }}</dd>
                 <dt><label for="desconto-pedido">Desconto na venda</label></dt>
                 <dd><input id="desconto-pedido" class="curto" :value="pedido.dados.value.desconto || ''" inputmode="decimal" placeholder="0,00" @change="alterarPedido({ desconto: $event.target.value || 0 })" /></dd>
-                <dt class="total">Total</dt><dd class="total">{{ dinheiro(total) }}</dd>
+                <dt class="total">Total</dt><dd class="total grande">{{ dinheiro(total) }}</dd>
               </dl>
 
               <fieldset v-for="(p, i) in pagamentos" :key="i" class="pagamento">
@@ -237,26 +243,19 @@ async function cancelar() {
               <p v-if="pagamentos.length" class="numero" :class="{ 'valor-negativo': falta < 0 }" aria-live="polite">
                 {{ falta > 0 ? `Falta pagar ${dinheiro(falta)}` : falta < 0 ? `Pagamentos passam do total em ${dinheiro(-falta)}` : 'Pagamento completo' }}
               </p>
-              <div class="acoes">
-                <button type="button" :disabled="!pedido.dados.value.itens.length" @click="adicionarPagamento">
-                  {{ pagamentos.length ? 'Outra forma de pagamento' : 'Lançar pagamento' }}
-                </button>
-                <button
-                  type="button"
-                  class="primario"
-                  :disabled="finalizando || !pedido.dados.value.itens.length || falta !== 0 || !pagamentos.length"
-                  @click="finalizar()"
-                >
-                  {{ finalizando ? 'Finalizando...' : 'Finalizar venda' }}
-                </button>
-              </div>
-              <p v-if="semSaldo && ehAdmin" class="forcar">
-                <button type="button" class="perigo" @click="forcarAberto = true">Vender mesmo sem saldo</button>
-              </p>
+              <button type="button" class="largo" :disabled="!pedido.dados.value.itens.length" @click="adicionarPagamento">
+                {{ pagamentos.length ? 'Adicionar outra forma de pagamento' : 'Lançar pagamento' }}
+              </button>
+              <button
+                type="button"
+                class="primario largo finalizar"
+                :disabled="finalizando || !pedido.dados.value.itens.length || falta !== 0 || !pagamentos.length"
+                @click="finalizar()"
+              >
+                {{ finalizando ? 'Finalizando...' : 'Finalizar venda' }}
+              </button>
+              <button v-if="semSaldo && ehAdmin" type="button" class="perigo largo forcar" @click="forcarAberto = true">Vender mesmo sem saldo</button>
 
-              <Campo v-slot="c" rotulo="Observações (saem na notinha)">
-                <textarea :id="c.id" :value="pedido.dados.value.observacoes ?? ''" @change="alterarPedido({ observacoes: $event.target.value })" />
-              </Campo>
             </section>
           </div>
         </div>
@@ -280,7 +279,10 @@ async function cancelar() {
           <Campo v-slot="c" rotulo="Celular (opcional)" :erro="erroDoCampo(erroCliente, 'celular')">
             <input :id="c.id" v-model="novoCliente.celular" type="tel" :aria-invalid="c.invalido" :aria-describedby="c.descrito" />
           </Campo>
-          <button type="submit" class="primario">Cadastrar e usar na venda</button>
+          <div class="rodape-dialogo">
+            <button type="button" @click="cadastroAberto = false">Cancelar</button>
+            <button type="submit" class="primario">Cadastrar e usar na venda</button>
+          </div>
         </form>
       </Dialogo>
 
@@ -290,15 +292,18 @@ async function cancelar() {
           <Campo v-slot="c" rotulo="Motivo">
             <input :id="c.id" v-model="motivoForcar" required />
           </Campo>
-          <button type="submit" class="perigo" :disabled="!motivoForcar.trim()">Finalizar sem saldo</button>
+          <div class="rodape-dialogo">
+            <button type="button" @click="forcarAberto = false">Voltar</button>
+            <button type="submit" class="perigo" :disabled="!motivoForcar.trim()">Finalizar sem saldo</button>
+          </div>
         </form>
       </Dialogo>
 
       <Dialogo :aberto="cancelarAberto" titulo="Cancelar esta venda?" @fechar="cancelarAberto = false">
         <p>A venda nº {{ pedido.dados.value.numero }} ainda não foi finalizada, então o estoque não muda.</p>
-        <div class="acoes">
-          <button type="button" class="perigo" @click="cancelar">Cancelar a venda</button>
+        <div class="rodape-dialogo">
           <button type="button" @click="cancelarAberto = false">Voltar</button>
+          <button type="button" class="perigo" @click="cancelar">Cancelar a venda</button>
         </div>
       </Dialogo>
     </template>
@@ -312,7 +317,7 @@ async function cancelar() {
 }
 @media (min-width: 1100px) {
   .colunas {
-    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-columns: minmax(0, 1fr) 24rem;
     align-items: start;
   }
 }
@@ -331,29 +336,20 @@ async function cancelar() {
 .botao-adicionar {
   margin-bottom: var(--espaco-3);
 }
+/* Balcão: o campo do leitor de código e o total ficam grandes de propósito. */
 #codigo {
   font-size: 1.25rem;
-  min-height: 52px;
+  min-height: 48px;
 }
 .curto {
   width: 6.5rem;
   text-align: right;
 }
 .totais {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--espaco-2);
-  align-items: center;
-  margin: 0 0 var(--espaco-3);
+  margin-bottom: var(--espaco-3);
 }
-.totais dd {
-  margin: 0;
-  text-align: right;
-}
-.totais .total {
+.totais .grande {
   font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--azul);
 }
 .totais dt label {
   font-weight: 400;
@@ -365,10 +361,18 @@ async function cancelar() {
   padding: var(--espaco-2) var(--espaco-3) 0;
   margin: 0 0 var(--espaco-2);
 }
+.largo {
+  width: 100%;
+}
+.observacoes .campo {
+  margin: 0;
+}
+.finalizar {
+  margin-top: var(--espaco-2);
+  min-height: 48px;
+  font-size: 1.1rem;
+}
 .forcar {
   margin-top: var(--espaco-2);
-}
-section .acoes {
-  margin-bottom: var(--espaco-3);
 }
 </style>

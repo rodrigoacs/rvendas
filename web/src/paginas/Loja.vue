@@ -64,7 +64,9 @@ async function salvarForma(f) {
       <Campo v-slot="c" rotulo="Rodapé da notinha" dica="Ex.: troca em até 7 dias com a notinha." :erro="e(erro, 'rodape_notinha')">
         <textarea :id="c.id" v-model="form.rodape_notinha" :aria-describedby="c.descrito" />
       </Campo>
-      <button type="submit" class="primario">Salvar dados da loja</button>
+      <div class="barra-acoes">
+        <button type="submit" class="primario">Salvar dados da loja</button>
+      </div>
     </form>
   </Estado>
 

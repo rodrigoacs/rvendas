@@ -140,3 +140,4 @@ vite.config.ts.timestamp-*
 
 # Instruções locais do Claude Code (não versionar)
 CLAUDE.md
+.claude/settings.json

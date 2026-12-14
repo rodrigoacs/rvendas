@@ -47,7 +47,9 @@ async function enviar() {
       <label for="arquivo">Arquivo CSV</label>
       <input id="arquivo" type="file" accept=".csv,text/csv,text/plain" @change="arquivo = $event.target.files[0] ?? null" />
     </div>
-    <button type="submit" class="primario" :disabled="!arquivo || enviando">{{ enviando ? 'Conferindo o arquivo...' : 'Enviar e conferir' }}</button>
+    <div class="barra-acoes">
+      <button type="submit" class="primario" :disabled="!arquivo || enviando">{{ enviando ? 'Conferindo o arquivo...' : 'Enviar e conferir' }}</button>
+    </div>
   </form>
 
   <h2>Importações anteriores</h2>
@@ -88,15 +90,6 @@ async function enviar() {
 }
 .origens legend {
   font-weight: 600;
-}
-input[type='radio'] {
-  width: 1.25rem;
-  height: 1.25rem;
-  min-height: 0;
-  margin: 0;
-  accent-color: var(--azul);
-}
-input[type='file'] {
-  padding: var(--espaco-2);
+  margin-bottom: var(--espaco-1);
 }
 </style>

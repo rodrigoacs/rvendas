@@ -30,16 +30,15 @@ async function executar() {
 </script>
 
 <template>
+  <RouterLink :to="{ name: 'inventarios' }" class="voltar">Inventários</RouterLink>
   <Estado :carregando="inv.carregando.value && !inv.dados.value" :erro="inv.erro.value" @tentar-de-novo="inv.recarregar">
     <template v-if="inv.dados.value">
       <div class="cabecalho-pagina">
         <h1>Inventário nº {{ inv.dados.value.id }} <span class="selo" :class="inv.dados.value.status">{{ inv.dados.value.status }}</span></h1>
         <div v-if="inv.dados.value.status === 'aberto'" class="acoes">
-          <RouterLink :to="{ name: 'contagem' }" class="botao">Ir para a contagem</RouterLink>
-          <template v-if="ehAdmin">
-            <button type="button" class="primario" :disabled="!inv.dados.value.itens.length" @click="confirmar = 'fechar'">Fechar e ajustar estoque</button>
-            <button type="button" class="perigo" @click="confirmar = 'cancelar'">Cancelar inventário</button>
-          </template>
+          <button v-if="ehAdmin" type="button" class="perigo" @click="confirmar = 'cancelar'">Cancelar inventário</button>
+          <RouterLink :to="{ name: 'contagem' }" class="botao" :class="{ primario: !ehAdmin }">Ir para a contagem</RouterLink>
+          <button v-if="ehAdmin" type="button" class="primario" :disabled="!inv.dados.value.itens.length" @click="confirmar = 'fechar'">Fechar e ajustar estoque</button>
         </div>
       </div>
       <p v-if="inv.dados.value.descricao">{{ inv.dados.value.descricao }}</p>
@@ -55,7 +54,9 @@ async function executar() {
         <p><strong>{{ inv.dados.value.com_diferenca }}</strong> com diferença do sistema</p>
       </div>
 
-      <label class="marcar"><input v-model="soDiferencas" type="checkbox" /> Mostrar só os que têm diferença</label>
+      <div class="filtros">
+        <label class="marcar"><input v-model="soDiferencas" type="checkbox" /> Mostrar só os que têm diferença</label>
+      </div>
       <p v-if="!linhas.length" class="bloco suave">
         {{ inv.dados.value.itens.length ? 'Nenhuma diferença: o contado bate com o sistema.' : 'Nada contado ainda. A equipe conta pela tela Contagem ou pela importação de planilha.' }}
       </p>
@@ -83,9 +84,9 @@ async function executar() {
           Lança {{ inv.dados.value.com_diferenca }} ajustes de estoque para o saldo ficar igual ao contado. Produtos não contados ficam como estão. Não dá para desfazer; para corrigir depois, lance um ajuste.
         </p>
         <p v-else>As contagens são descartadas e o estoque não muda.</p>
-        <div class="acoes">
-          <button type="button" :class="confirmar === 'fechar' ? 'primario' : 'perigo'" @click="executar">{{ confirmar === 'fechar' ? 'Fechar e ajustar' : 'Cancelar inventário' }}</button>
+        <div class="rodape-dialogo">
           <button type="button" @click="confirmar = null">Voltar</button>
+          <button type="button" :class="confirmar === 'fechar' ? 'primario' : 'perigo'" @click="executar">{{ confirmar === 'fechar' ? 'Fechar e ajustar' : 'Cancelar inventário' }}</button>
         </div>
       </Dialogo>
     </template>
@@ -102,7 +103,6 @@ async function executar() {
   margin: 0;
 }
 .resumo strong {
-  font-size: 1.35rem;
-  color: var(--azul);
+  font-size: 1.3rem;
 }
 </style>

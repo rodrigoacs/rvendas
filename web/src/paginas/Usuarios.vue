@@ -10,12 +10,12 @@ import { useSessao } from '../composables/useSessao.js';
 
 const { usuario: eu } = useSessao();
 const lista = useCarga(() => api.get('/usuarios?por_pagina=200'));
-const editando = ref(null); // { id?, nome, email, papel, ativo, senha }
+const editando = ref(null); // { id?, nome, login, papel, ativo, senha }
 const erro = ref(null);
 
 function editar(u) {
   erro.value = null;
-  editando.value = u ? { id: u.id, nome: u.nome, email: u.email, papel: u.papel, ativo: u.ativo, senha: '' } : { nome: '', email: '', papel: 'operador', senha: '' };
+  editando.value = u ? { id: u.id, nome: u.nome, login: u.login, papel: u.papel, ativo: u.ativo, senha: '' } : { nome: '', login: '', papel: 'operador', senha: '' };
 }
 
 async function salvar() {
@@ -40,11 +40,11 @@ async function salvar() {
   <Estado :carregando="lista.carregando.value && !lista.dados.value" :erro="lista.erro.value" @tentar-de-novo="lista.recarregar">
     <div class="tabela-rolavel">
       <table>
-        <thead><tr><th>Nome</th><th class="so-largo">E-mail</th><th>Papel</th><th class="so-largo">Desde</th><th><span class="visualmente-oculto">Editar</span></th></tr></thead>
+        <thead><tr><th>Nome</th><th>Usuário</th><th>Papel</th><th class="so-largo">Desde</th><th><span class="visualmente-oculto">Editar</span></th></tr></thead>
         <tbody>
           <tr v-for="u in lista.dados.value?.itens" :key="u.id">
             <td>{{ u.nome }} <span v-if="!u.ativo" class="selo cancelado">inativo</span><span v-if="u.id === eu?.id" class="suave"> (você)</span></td>
-            <td class="so-largo">{{ u.email }}</td>
+            <td>{{ u.login }}</td>
             <td>{{ u.papel === 'admin' ? 'Administrador' : 'Operador' }}</td>
             <td class="so-largo">{{ dataEHora(u.criado_em) }}</td>
             <td><button type="button" class="link" :aria-label="`Editar ${u.nome}`" @click="editar(u)">Editar</button></td>
@@ -58,7 +58,7 @@ async function salvar() {
     <form v-if="editando" novalidate @submit.prevent="salvar">
       <p v-if="erro && !erro.campos" class="aviso erro" role="alert">{{ erro.message }}</p>
       <Campo v-slot="c" rotulo="Nome" :erro="e(erro, 'nome')"><input :id="c.id" v-model="editando.nome" :aria-invalid="c.invalido" :aria-describedby="c.descrito" /></Campo>
-      <Campo v-slot="c" rotulo="E-mail (login)" :erro="e(erro, 'email')"><input :id="c.id" v-model="editando.email" type="email" autocomplete="off" :aria-invalid="c.invalido" :aria-describedby="c.descrito" /></Campo>
+      <Campo v-slot="c" rotulo="Usuário (para entrar)" :erro="e(erro, 'login')" dica="Letras sem acento, números, ponto, hífen ou _. Ex.: joana"><input :id="c.id" v-model="editando.login" autocomplete="off" autocapitalize="none" spellcheck="false" :aria-invalid="c.invalido" :aria-describedby="c.descrito" /></Campo>
       <Campo v-slot="c" rotulo="Papel">
         <select :id="c.id" v-model="editando.papel" :disabled="editando.id === eu?.id">
           <option value="operador">Operador (vende, conta, cadastra clientes)</option>
@@ -70,7 +70,10 @@ async function salvar() {
       </Campo>
       <label v-if="editando.id && editando.id !== eu?.id" class="marcar"><input v-model="editando.ativo" type="checkbox" /> Pode entrar no sistema</label>
       <p v-if="editando.id" class="suave">Trocar a senha, o papel ou desativar desconecta a pessoa de todos os aparelhos.</p>
-      <button type="submit" class="primario">Salvar usuário</button>
+      <div class="rodape-dialogo">
+        <button type="button" @click="editando = null">Cancelar</button>
+        <button type="submit" class="primario">Salvar usuário</button>
+      </div>
     </form>
   </Dialogo>
 </template>

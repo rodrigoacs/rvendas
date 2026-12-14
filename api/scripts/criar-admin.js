@@ -1,5 +1,5 @@
-// Cria um usuário admin. Interativo: pede nome, e-mail e senha (a senha não aparece na tela).
-// Também aceita as quatro linhas pela entrada padrão: nome, e-mail, senha e confirmação.
+// Cria um usuário admin. Interativo: pede nome, login e senha (a senha não aparece na tela).
+// Também aceita as quatro linhas pela entrada padrão: nome, login, senha e confirmação.
 import { createInterface } from 'node:readline';
 import { pool } from '../src/db/pool.js';
 import { criar } from '../src/modulos/usuarios/servico.js';
@@ -36,12 +36,12 @@ async function perguntarSenha(texto) {
 
 try {
   const nome = await perguntar('Nome: ');
-  const email = await perguntar('E-mail: ');
+  const login = await perguntar('Login: ');
   const senha = await perguntarSenha('Senha (mínimo 8 caracteres): ');
   if (senha !== (await perguntarSenha('Repita a senha: '))) throw new Error('As senhas não conferem');
 
-  const usuario = await criar({ nome, email, senha, papel: 'admin' });
-  console.log(`Admin criado: ${usuario.nome} <${usuario.email}> (id ${usuario.id})`);
+  const usuario = await criar({ nome, login, senha, papel: 'admin' });
+  console.log(`Admin criado: ${usuario.nome} (login ${usuario.login}, id ${usuario.id})`);
 } catch (erro) {
   const campos = erro.campos ? Object.entries(erro.campos).map(([c, m]) => `  ${c}: ${m}`).join('\n') : '';
   console.error(`Não foi possível criar o admin: ${erro.message}${campos && `\n${campos}`}`);

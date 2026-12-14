@@ -19,6 +19,7 @@ const TIPOS = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', inventari
 </script>
 
 <template>
+  <RouterLink :to="{ name: 'produtos' }" class="voltar">Produtos</RouterLink>
   <Estado :carregando="produto.carregando.value && !produto.dados.value" :erro="produto.erro.value" @tentar-de-novo="produto.recarregar">
     <template v-if="produto.dados.value">
       <div class="cabecalho-pagina">
@@ -29,22 +30,27 @@ const TIPOS = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', inventari
         </div>
       </div>
 
-      <section class="bloco grade dados">
-        <p><strong>Saldo</strong><br /><span class="destaque numero" :class="{ 'valor-negativo': produto.dados.value.saldo < 0 }">{{ qtd(produto.dados.value.saldo, produto.dados.value.unidade) }}</span></p>
-        <p><strong>Preço</strong><br /><span class="destaque numero">{{ produto.dados.value.preco === null ? 'sem preço' : dinheiro(produto.dados.value.preco) }}</span></p>
-        <p v-if="ehAdmin"><strong>Custo</strong><br /><span class="numero">{{ dinheiro(produto.dados.value.custo) || 'sem custo' }}</span></p>
-        <p><strong>SKU</strong><br />{{ produto.dados.value.sku }}</p>
-        <p><strong>Código de barras</strong><br />{{ produto.dados.value.ean || 'não tem' }}</p>
-        <p v-if="produto.dados.value.legado_codigo"><strong>Código no ERP antigo</strong><br />{{ produto.dados.value.legado_codigo }}</p>
-        <p><strong>Categoria</strong><br />{{ produto.dados.value.categoria || 'sem categoria' }}</p>
-        <p v-if="produto.dados.value.marca"><strong>Marca</strong><br />{{ produto.dados.value.marca }}</p>
-        <p v-if="produto.dados.value.ncm"><strong>NCM</strong><br />{{ produto.dados.value.ncm }}</p>
-        <p><strong>Reserva do balcão</strong><br />{{ qtd(produto.dados.value.estoque_reserva_balcao, produto.dados.value.unidade) }}</p>
-        <p><strong>Venda online</strong><br />
-          <template v-if="produto.dados.value.vender_online">Sim, disponível {{ qtd(produto.dados.value.disponivel_online, produto.dados.value.unidade) }}</template>
-          <template v-else>Não</template>
-          <span v-if="produto.dados.value.falta_dado_envio" class="selo falta">falta dado de envio</span>
-        </p>
+      <section class="bloco">
+        <dl class="ficha">
+          <div><dt>Saldo</dt><dd class="destaque numero" :class="{ 'valor-negativo': produto.dados.value.saldo < 0 }">{{ qtd(produto.dados.value.saldo, produto.dados.value.unidade) }}</dd></div>
+          <div><dt>Preço</dt><dd class="destaque numero">{{ produto.dados.value.preco === null ? 'sem preço' : dinheiro(produto.dados.value.preco) }}</dd></div>
+          <div v-if="ehAdmin"><dt>Custo</dt><dd class="numero">{{ dinheiro(produto.dados.value.custo) || 'sem custo' }}</dd></div>
+          <div><dt>SKU</dt><dd>{{ produto.dados.value.sku }}</dd></div>
+          <div><dt>Código de barras</dt><dd>{{ produto.dados.value.ean || 'não tem' }}</dd></div>
+          <div v-if="produto.dados.value.legado_codigo"><dt>Código no ERP antigo</dt><dd>{{ produto.dados.value.legado_codigo }}</dd></div>
+          <div><dt>Categoria</dt><dd>{{ produto.dados.value.categoria || 'sem categoria' }}</dd></div>
+          <div v-if="produto.dados.value.marca"><dt>Marca</dt><dd>{{ produto.dados.value.marca }}</dd></div>
+          <div v-if="produto.dados.value.ncm"><dt>NCM</dt><dd>{{ produto.dados.value.ncm }}</dd></div>
+          <div><dt>Reserva do balcão</dt><dd>{{ qtd(produto.dados.value.estoque_reserva_balcao, produto.dados.value.unidade) }}</dd></div>
+          <div>
+            <dt>Venda online</dt>
+            <dd>
+              <template v-if="produto.dados.value.vender_online">Sim, disponível {{ qtd(produto.dados.value.disponivel_online, produto.dados.value.unidade) }}</template>
+              <template v-else>Não</template>
+              <span v-if="produto.dados.value.falta_dado_envio" class="selo falta">falta dado de envio</span>
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <h2>Movimentações de estoque</h2>
@@ -80,18 +86,8 @@ const TIPOS = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', inventari
 </template>
 
 <style scoped>
-.dados p {
-  margin: 0 0 var(--espaco-2);
-}
 .destaque {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 700;
-  color: var(--azul);
-}
-.destaque.valor-negativo {
-  color: var(--erro);
-}
-td .selo {
-  margin-left: var(--espaco-1);
 }
 </style>
