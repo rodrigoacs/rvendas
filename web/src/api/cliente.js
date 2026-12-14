@@ -6,7 +6,7 @@ export class ErroApi extends Error {
     super(mensagem ?? `Erro ${status}`);
     this.status = status;
     this.codigo = codigo ?? 'erro_desconhecido';
-    this.campos = campos ?? {};
+    this.campos = campos; // só existe quando a API aponta campos; as telas usam isso para escolher onde mostrar o erro
   }
 }
 
@@ -15,14 +15,14 @@ export function aoNaoAutenticado(fn) {
   tratarNaoAutenticado = fn;
 }
 
-async function requisitar(metodo, caminho, corpo) {
+async function requisitar(metodo, caminho, corpo, { arquivo } = {}) {
   let resposta;
   try {
     resposta = await fetch(`/api${caminho}`, {
       method: metodo,
       credentials: 'include',
-      headers: corpo === undefined ? {} : { 'content-type': 'application/json' },
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      headers: arquivo ? { 'content-type': 'text/csv' } : corpo === undefined ? {} : { 'content-type': 'application/json' },
+      body: arquivo ?? (corpo === undefined ? undefined : JSON.stringify(corpo)),
     });
   } catch {
     throw new ErroApi(0, { codigo: 'sem_conexao', mensagem: 'Sem conexão com o servidor' });
@@ -31,7 +31,8 @@ async function requisitar(metodo, caminho, corpo) {
   const texto = await resposta.text();
   const dados = texto ? JSON.parse(texto) : null;
 
-  if (resposta.status === 401) tratarNaoAutenticado();
+  // /auth/* trata o 401 na própria tela (senha errada, checagem de sessão na abertura).
+  if (resposta.status === 401 && !caminho.startsWith('/auth/')) tratarNaoAutenticado();
   if (!resposta.ok) throw new ErroApi(resposta.status, dados?.erro);
   return dados;
 }
@@ -42,4 +43,6 @@ export const api = {
   put: (caminho, corpo) => requisitar('PUT', caminho, corpo),
   patch: (caminho, corpo) => requisitar('PATCH', caminho, corpo),
   delete: (caminho) => requisitar('DELETE', caminho),
+  /** Manda o arquivo cru no corpo: a API detecta a codificação (UTF-8 ou Latin-1). */
+  enviarArquivo: (caminho, arquivo) => requisitar('POST', caminho, undefined, { arquivo }),
 };

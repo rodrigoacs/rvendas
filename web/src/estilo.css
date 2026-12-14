@@ -1,8 +1,36 @@
+/*
+ * Real Material: azul escuro na estrutura, amarelo só na ação principal e no friso do cabeçalho
+ * (a faixa da fachada da loja, motivo de identidade). Fundo creme de cimento claro.
+ * Contrastes conferidos (WCAG AA): azul/amarelo 8,6:1, branco/azul 13,5:1, texto suave/fundo 6,9:1,
+ * erro/branco 6,5:1, ok/branco 6,5:1. O cinza de borda (4,3:1) nunca é usado em texto.
+ */
 :root {
-  --texto: #1d1d1b;
-  --texto-suave: #5c5c58;
-  --fundo: #fafaf7;
-  font-family: system-ui, sans-serif;
+  --azul: #0e2f56;
+  --azul-hover: #16427a;
+  --amarelo: #ffc72c;
+  --amarelo-hover: #f2b500;
+  --amarelo-claro: #fff4cc;
+  --fundo: #f4f3ef;
+  --superficie: #ffffff;
+  --texto: #18212b;
+  --texto-suave: #4a5560;
+  --borda: #767b82;
+  --borda-leve: #dcd9d1;
+  --erro: #b3261e;
+  --erro-fundo: #fdecea;
+  --ok: #1b6b3a;
+  --ok-fundo: #e6f4ea;
+
+  --raio: 6px;
+  --espaco-1: 0.25rem;
+  --espaco-2: 0.5rem;
+  --espaco-3: 1rem;
+  --espaco-4: 1.5rem;
+  --espaco-5: 2.5rem;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
   color: var(--texto);
   background: var(--fundo);
   -webkit-text-size-adjust: 100%;
@@ -14,4 +42,346 @@
 
 body {
   margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0 0 var(--espaco-3);
+}
+h1 {
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem);
+}
+h2 {
+  font-size: 1.15rem;
+}
+h3 {
+  font-size: 1rem;
+}
+
+p {
+  margin: 0 0 var(--espaco-3);
+}
+
+a {
+  color: var(--azul);
+}
+
+.numero {
+  font-variant-numeric: tabular-nums;
+}
+
+.suave {
+  color: var(--texto-suave);
+}
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Foco sempre visível: azul no claro; dentro do cabeçalho azul, amarelo. */
+:focus-visible {
+  outline: 3px solid var(--azul);
+  outline-offset: 2px;
+}
+
+/* ---------- Botões ---------- */
+
+button,
+.botao {
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: var(--espaco-2) var(--espaco-3);
+  border-radius: var(--raio);
+  border: 2px solid var(--azul);
+  background: var(--superficie);
+  color: var(--azul);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-2);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+button:hover,
+.botao:hover {
+  background: var(--amarelo-claro);
+}
+button:active,
+.botao:active {
+  transform: translateY(1px);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+/* A ação principal da tela: a única coisa amarela fora do cabeçalho. */
+.primario {
+  background: var(--amarelo);
+  border-color: var(--amarelo);
+  color: var(--azul);
+}
+.primario:hover {
+  background: var(--amarelo-hover);
+  border-color: var(--amarelo-hover);
+}
+
+.perigo {
+  border-color: var(--erro);
+  color: var(--erro);
+}
+.perigo:hover {
+  background: var(--erro-fundo);
+}
+
+.link {
+  border: none;
+  background: none;
+  padding: var(--espaco-2);
+  text-decoration: underline;
+  min-height: 44px;
+}
+.link:hover {
+  background: none;
+  color: var(--azul-hover);
+}
+
+/* ---------- Formulários ---------- */
+
+label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: var(--espaco-1);
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: 1rem; /* 16px: o iOS não dá zoom ao focar */
+  width: 100%;
+  min-height: 44px;
+  padding: var(--espaco-2) var(--espaco-3);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--texto);
+}
+input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--azul);
+  cursor: pointer;
+}
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
+  border: 2px solid var(--erro);
+}
+textarea {
+  min-height: 5rem;
+}
+select {
+  cursor: pointer;
+}
+
+.campo {
+  margin-bottom: var(--espaco-3);
+}
+.campo .erro {
+  color: var(--erro);
+  font-size: 0.9rem;
+  margin: var(--espaco-1) 0 0;
+}
+.campo .dica {
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+  margin: var(--espaco-1) 0 0;
+}
+
+.marcar {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: 44px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+/* Campos lado a lado que viram coluna única no celular. */
+.grade {
+  display: grid;
+  gap: 0 var(--espaco-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  align-items: center;
+}
+
+/* ---------- Blocos ---------- */
+
+.bloco {
+  background: var(--superficie);
+  border: 1px solid var(--borda-leve);
+  border-radius: var(--raio);
+  padding: var(--espaco-3);
+  margin-bottom: var(--espaco-3);
+}
+
+.cabecalho-pagina {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-3);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--espaco-3);
+}
+.cabecalho-pagina h1 {
+  margin: 0;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2) var(--espaco-3);
+  align-items: flex-end;
+  margin-bottom: var(--espaco-3);
+}
+.filtros .campo {
+  margin: 0;
+  flex: 1 1 12rem;
+}
+.filtros .marcar {
+  flex: 0 0 auto;
+}
+
+/* ---------- Tabelas ---------- */
+
+/* Tabela larga rola dentro do bloco, nunca a página inteira. */
+.tabela-rolavel {
+  overflow-x: auto;
+  background: var(--superficie);
+  border: 1px solid var(--borda-leve);
+  border-radius: var(--raio);
+  margin-bottom: var(--espaco-3);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  text-align: left;
+  padding: var(--espaco-2) var(--espaco-3);
+  border-bottom: 1px solid var(--borda-leve);
+  vertical-align: middle;
+}
+th {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  font-weight: 600;
+  white-space: nowrap;
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+td.direita,
+th.direita {
+  text-align: right;
+}
+tr.clicavel {
+  cursor: pointer;
+}
+tr.clicavel:hover {
+  background: var(--fundo);
+}
+
+@media (max-width: 700px) {
+  .so-largo {
+    display: none;
+  }
+}
+
+/* ---------- Avisos e selos ---------- */
+
+.aviso {
+  padding: var(--espaco-2) var(--espaco-3);
+  border-radius: var(--raio);
+  margin-bottom: var(--espaco-3);
+  border: 1px solid;
+}
+.aviso.erro {
+  background: var(--erro-fundo);
+  border-color: var(--erro);
+  color: var(--erro);
+}
+.aviso.ok {
+  background: var(--ok-fundo);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.aviso.atencao {
+  background: var(--amarelo-claro);
+  border-color: var(--amarelo-hover);
+  color: var(--azul);
+}
+
+/* Selo só para estado real (status do pedido, falta dado de envio). */
+.selo {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0 var(--espaco-2);
+  border-radius: var(--raio);
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.selo.aberto,
+.selo.validada {
+  color: var(--azul);
+}
+.selo.finalizado,
+.selo.fechado,
+.selo.aplicada {
+  color: var(--ok);
+}
+.selo.cancelado,
+.selo.negativo {
+  color: var(--erro);
+}
+.selo.falta {
+  color: var(--azul);
+  background: var(--amarelo-claro);
+  border-color: var(--amarelo-hover);
+}
+
+.valor-negativo {
+  color: var(--erro);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+  button:active,
+  .botao:active {
+    transform: none;
+  }
 }
