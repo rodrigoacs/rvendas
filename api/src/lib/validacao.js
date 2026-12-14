@@ -22,6 +22,33 @@ export function gtinValido(codigo) {
   return (10 - (soma % 10)) % 10 === verificador;
 }
 
+const todosIguais = (s) => /^(.)\1*$/.test(s);
+
+export function cpfValido(cpf) {
+  if (!/^\d{11}$/.test(cpf) || todosIguais(cpf)) return false;
+  const d = [...cpf].map(Number);
+  const dv = (n) => ((d.slice(0, n).reduce((s, x, i) => s + x * (n + 1 - i), 0) * 10) % 11) % 10;
+  return dv(9) === d[9] && dv(10) === d[10];
+}
+
+/**
+ * CNPJ numérico ou alfanumérico (Receita Federal, desde julho de 2026): 12 caracteres [0-9A-Z]
+ * e 2 dígitos verificadores. Cada caractere vale o código ASCII menos 48, então para dígitos
+ * o cálculo é o mesmo do CNPJ antigo.
+ */
+export function cnpjValido(cnpj) {
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(cnpj) || todosIguais(cnpj)) return false;
+  const v = [...cnpj].map((c) => c.charCodeAt(0) - 48);
+  const PESOS = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  // 1º dígito: 12 caracteres com os pesos 5..2,9..2. 2º dígito: 13 caracteres com 6..2,9..2.
+  const dv = (n) => {
+    const pesos = PESOS.slice(13 - n);
+    const soma = v.slice(0, n).reduce((s, x, i) => s + x * pesos[i], 0);
+    return soma % 11 < 2 ? 0 : 11 - (soma % 11);
+  };
+  return dv(12) === v[12] && dv(13) === v[13];
+}
+
 const vazio = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 const apenasDigitos = (v) => String(v).replace(/[\s.\-/()]/g, '');
 

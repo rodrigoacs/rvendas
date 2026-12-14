@@ -4,7 +4,7 @@ import { lerCookies } from '../src/lib/cookies.js';
 import { criarLimitador } from '../src/lib/limiteTentativas.js';
 import { lerDecimal } from '../src/lib/numeros.js';
 import { gerarHashSenha, verificarSenha } from '../src/lib/senha.js';
-import { criarValidador, gtinValido } from '../src/lib/validacao.js';
+import { cnpjValido, cpfValido, criarValidador, gtinValido } from '../src/lib/validacao.js';
 
 describe('cookies', () => {
   it('lê o header Cookie', () => {
@@ -70,5 +70,18 @@ describe('gtinValido', () => {
   it('confere o dígito verificador de EAN-8, EAN-13 e GTIN-14', () => {
     for (const ok of ['4006381333931', '73513537', '7891234567895', '17891234567892']) assert.equal(gtinValido(ok), true, ok);
     for (const ruim of ['4006381333932', '73513536', '1234567', '123456789012345', '78912345678a5']) assert.equal(gtinValido(ruim), false, ruim);
+  });
+});
+
+describe('CPF e CNPJ', () => {
+  it('confere os dígitos verificadores', () => {
+    for (const ok of ['52998224725', '39053344705', '11144477735']) assert.equal(cpfValido(ok), true, ok);
+    for (const ruim of ['52998224724', '11111111111', '5299822472', '5299822472a']) assert.equal(cpfValido(ruim), false, ruim);
+  });
+
+  it('aceita CNPJ numérico e alfanumérico', () => {
+    // 12.ABC.345/01DE-35 é o exemplo publicado pela Receita Federal.
+    for (const ok of ['11222333000181', '12ABC34501DE35']) assert.equal(cnpjValido(ok), true, ok);
+    for (const ruim of ['11222333000182', '12ABC34501DE36', '00000000000000', '12abc34501de35']) assert.equal(cnpjValido(ruim), false, ruim);
   });
 });

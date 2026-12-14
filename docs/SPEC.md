@@ -128,7 +128,7 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
   dígitos verificadores em `src/lib/validacao.js`. Aceite a entrada com ou sem máscara e grave sem
   a pontuação, com letras em maiúsculas.
 - O documento é opcional (cliente de balcão que só deixa nome e telefone), mas é único quando
-  informado. Cadastro duplicado retorna 409 com o `id` do cliente que já existe.
+  informado. Cadastro duplicado retorna 409 dizendo qual cliente já tem o documento.
 - PJ exige `documento`. `inscricao_estadual` aceita dígitos ou `ISENTO`.
 - CEP com 8 dígitos e UF entre as 27 siglas válidas. Ao marcar um endereço como `principal`, os
   outros do mesmo cliente deixam de ser.
