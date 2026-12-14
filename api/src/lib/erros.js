@@ -17,5 +17,6 @@ export const proibido = (mensagem = 'Você não tem permissão para esta ação'
 export const naoEncontrado = (mensagem = 'Não encontrado') =>
   new ErroApi(404, 'nao_encontrado', mensagem);
 export const conflito = (mensagem, campos) => new ErroApi(409, 'conflito', mensagem, campos);
+export const muitasTentativas = (mensagem) => new ErroApi(429, 'muitas_tentativas', mensagem);
 export const dadosInvalidos = (campos, mensagem = 'Dados inválidos') =>
   new ErroApi(422, 'dados_invalidos', mensagem, campos);

@@ -7,10 +7,17 @@ const ERROS_PG = {
   23514: [422, 'dados_invalidos', 'Dados inválidos'],
   23502: [422, 'dados_invalidos', 'Campo obrigatório não informado'],
   '22P02': [400, 'requisicao_invalida', 'Valor em formato inválido'],
+  22003: [400, 'requisicao_invalida', 'Número fora do intervalo permitido'],
 };
 
 function enviar(res, status, codigo, mensagem, campos) {
   res.status(status).json({ erro: { codigo, mensagem, ...(campos && { campos }) } });
+}
+
+// "Key (sku)=(CIM-50) already exists." → { sku: 'Já está em uso' }
+function camposDuplicados(detalhe) {
+  const coluna = /^Key \((\w+)\)=/.exec(detalhe ?? '')?.[1];
+  return coluna ? { [coluna]: 'Já está em uso' } : undefined;
 }
 
 export function rotaNaoEncontrada(req, _res, next) {
@@ -31,7 +38,9 @@ export function tratarErros(erro, req, res, _next) {
   const pg = ERROS_PG[erro.code];
   if (pg) {
     const [status, codigo, mensagem] = pg;
-    const campos = erro.constraint ? { restricao: erro.constraint } : undefined;
+    const campos =
+      (erro.code === '23505' && camposDuplicados(erro.detail)) ||
+      (erro.constraint ? { restricao: erro.constraint } : undefined);
     return enviar(res, status, codigo, mensagem, campos);
   }
   console.error(`[erro] ${req.method} ${req.originalUrl}`, erro);

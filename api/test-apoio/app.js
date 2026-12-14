@@ -52,6 +52,32 @@ export async function iniciarApp() {
     return { status: resposta.status, headers: resposta.headers, corpo: texto ? JSON.parse(texto) : null };
   }
 
+  let sequencia = 0;
+  async function criarUsuario({ papel = 'operador', senha = 'senha-de-teste', ativo = true } = {}) {
+    const { gerarHashSenha } = await import('../src/lib/senha.js');
+    const email = `${papel}${++sequencia}@teste.com`;
+    const { rows } = await pool.query(
+      'INSERT INTO usuarios (nome, email, senha_hash, papel, ativo) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [`${papel} ${sequencia}`, email, await gerarHashSenha(senha), papel, ativo],
+    );
+    return { id: rows[0].id, email, senha, papel };
+  }
+
+  /** Cria um usuário, faz login e devolve um `requisitar` que já manda o cookie da sessão. */
+  async function entrarComo(papel) {
+    const usuario = await criarUsuario({ papel });
+    const login = await requisitar('/api/auth/login', {
+      metodo: 'POST',
+      corpo: { email: usuario.email, senha: usuario.senha },
+    });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    return {
+      ...usuario,
+      cookie,
+      requisitar: (caminho, opcoes = {}) => requisitar(caminho, { ...opcoes, headers: { cookie, ...opcoes.headers } }),
+    };
+  }
+
   async function encerrar() {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
@@ -61,5 +87,5 @@ export async function iniciarApp() {
     );
   }
 
-  return { base, pool, requisitar, encerrar };
+  return { base, pool, requisitar, criarUsuario, entrarComo, encerrar };
 }
