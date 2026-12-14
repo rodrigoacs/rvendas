@@ -5,6 +5,7 @@ import { rotasAuth } from './modulos/auth/rotas.js';
 import { rotasCategorias } from './modulos/categorias/rotas.js';
 import { rotasClientes } from './modulos/clientes/rotas.js';
 import { rotasEstoque } from './modulos/estoque/rotas.js';
+import { rotasImportacoes } from './modulos/importacoes/rotas.js';
 import { rotasInventarios } from './modulos/inventarios/rotas.js';
 import { rotasFormasPagamento, rotasLoja } from './modulos/loja/rotas.js';
 import { rotasPedidos, rotasRelatorios } from './modulos/pedidos/rotas.js';
@@ -33,6 +34,7 @@ app.use('/api/loja', autenticar, rotasLoja);
 app.use('/api/formas-pagamento', autenticar, rotasFormasPagamento);
 app.use('/api/pedidos', autenticar, rotasPedidos);
 app.use('/api/relatorios', autenticar, exigirPapel('admin'), rotasRelatorios);
+app.use('/api/importacoes', autenticar, exigirPapel('admin'), rotasImportacoes);
 
 app.use(rotaNaoEncontrada);
 app.use(tratarErros);

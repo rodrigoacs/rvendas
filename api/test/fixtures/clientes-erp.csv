@@ -1,0 +1,6 @@
+Código;Razão Social;CPF/CNPJ;Tipo;Fone;Endereço;Número;Bairro;Cidade;UF;CEP
+C1;Maria Fictícia;529.982.247-25;F;(31) 3731-0000;Rua A;10;Centro;Congonhas;MG;36415-000
+C2;Construtora Fictícia Ltda;11.222.333/0001-81;J;;Av. B;200;Basílica;Congonhas;mg;
+C3;Cliente Sem Documento;;;;;;;;;
+C4;CPF Inválido;111.111.111-11;F;;;;;;;
+C5;Endereço Incompleto;;F;;Rua X;;;;;
