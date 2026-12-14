@@ -1,7 +1,7 @@
 import { emTransacao, pool } from '../../db/pool.js';
-import { conflito, dadosInvalidos, naoEncontrado } from '../../lib/erros.js';
+import { conflito, naoEncontrado } from '../../lib/erros.js';
 import { lerPaginacao, respostaPaginada } from '../../lib/paginacao.js';
-import { cnpjValido, cpfValido, criarValidador } from '../../lib/validacao.js';
+import { cnpjValido, cpfValido, criarValidador, validarLista } from '../../lib/validacao.js';
 import * as repo from './repositorio.js';
 
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
@@ -92,17 +92,7 @@ export async function detalhe(id) {
 
 export async function criar(corpo) {
   const dados = comDataDoConsentimento(validarCliente(corpo, { parcial: false }));
-  const listaEnderecos = Array.isArray(corpo?.enderecos) ? corpo.enderecos : [];
-  const enderecos = [];
-  const erros = {};
-  listaEnderecos.forEach((e, i) => {
-    try {
-      enderecos.push(validarEndereco(e, { parcial: false }));
-    } catch (erro) {
-      for (const [campo, msg] of Object.entries(erro.campos ?? {})) erros[`enderecos.${i}.${campo}`] = msg;
-    }
-  });
-  if (Object.keys(erros).length) throw dadosInvalidos(erros);
+  const enderecos = validarLista(corpo?.enderecos, 'enderecos', (e) => validarEndereco(e, { parcial: false }));
 
   return emTransacao(async (db) => {
     await exigirDocumentoLivre(db, dados.documento);

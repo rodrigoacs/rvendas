@@ -181,3 +181,21 @@ export function criarValidador(entrada, { parcial = false } = {}) {
   };
   return api;
 }
+
+/**
+ * Valida cada item de uma lista com `validarItem` (que lança 422) e junta os erros num 422 só,
+ * com os campos prefixados: { 'enderecos.0.cep': '...' }.
+ */
+export function validarLista(lista, prefixo, validarItem) {
+  const erros = {};
+  const itens = (Array.isArray(lista) ? lista : []).map((item, i) => {
+    try {
+      return validarItem(item);
+    } catch (erro) {
+      if (!erro.campos) throw erro;
+      for (const [campo, msg] of Object.entries(erro.campos)) erros[`${prefixo}.${i}.${campo}`] = msg;
+    }
+  });
+  if (Object.keys(erros).length) throw dadosInvalidos(erros);
+  return itens;
+}

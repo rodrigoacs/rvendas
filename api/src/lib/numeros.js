@@ -23,3 +23,7 @@ export function casasDecimais(valor) {
   const [, decimais = ''] = String(valor).split('.');
   return decimais.length;
 }
+
+// Dinheiro é somado e rateado em centavos inteiros: 0,1 + 0,2 não pode virar 0,30000000000000004.
+export const centavos = (reais) => Math.round(reais * 100);
+export const reais = (centavos) => centavos / 100;
