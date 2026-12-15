@@ -1,11 +1,13 @@
 <script setup>
 // Notinha de balcão: não é documento fiscal. Mostra só o que o cliente pode ver (nunca custo ou margem).
-import { computed, onBeforeUnmount, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
 import LoadState from '../components/LoadState.vue';
 import { addressLine } from '../composables/address.js';
 import { dateTime, document as formatDocument, itemCode, money, phone, quantity as qty, withBrand } from '../composables/format.js';
+import { agentStatus, printText } from '../composables/printAgent.js';
+import { RECEIPT_TITLES as TITLES, receiptText } from '../composables/receiptText.js';
 import { useLoader } from '../composables/useLoader.js';
 
 const route = useRoute();
@@ -16,7 +18,23 @@ const loader = useLoader(async () => {
 
 const format = computed(() => (['80mm', 'a4'].includes(route.query.format) ? route.query.format : loader.data.value?.store.receipt_format ?? '80mm'));
 const print = () => window.print();
-const TITLES = { open: 'ORÇAMENTO', completed: 'COMPROVANTE DE VENDA', canceled: 'CANCELADO' };
+
+// Térmica pelo programa de impressão do caixa (texto puro, como o sistema antigo).
+const agent = useLoader(agentStatus);
+const sending = ref(false);
+const agentMessage = ref('');
+async function printThermal() {
+  sending.value = true;
+  agentMessage.value = '';
+  try {
+    await printText(receiptText(loader.data.value, agent.data.value.columns));
+    agentMessage.value = 'Notinha enviada para a impressora.';
+  } catch (err) {
+    agentMessage.value = `Não foi possível imprimir: ${err.message}`;
+  } finally {
+    sending.value = false;
+  }
+}
 
 // O tamanho do papel só pode ir num @page global; troca junto com o formato.
 // A térmica é um rolo: a página tem 80mm e a altura da notinha. "size: 80mm auto" é inválido e o
@@ -55,11 +73,21 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 
 <template>
   <div class="print-bar">
-    <button type="button" class="primary" @click="print">Imprimir</button>
+    <button v-if="agent.data.value" type="button" class="primary" :disabled="sending || !loader.data.value" @click="printThermal">
+      {{ sending ? 'Imprimindo…' : 'Imprimir na térmica' }}
+    </button>
+    <button type="button" :class="{ primary: !agent.data.value }" @click="print">{{ agent.data.value ? 'Imprimir pelo navegador' : 'Imprimir' }}</button>
     <RouterLink :to="{ name: 'receipt', query: { format: format === 'a4' ? '80mm' : 'a4' } }" class="button" replace>
       Trocar para {{ format === 'a4' ? 'térmica 80mm' : 'folha A4' }}
     </RouterLink>
     <RouterLink v-if="loader.data.value" :to="{ name: 'order', params: { id: route.params.id } }" class="button">Voltar para a venda</RouterLink>
+    <p v-if="agentMessage" class="agent" role="status">{{ agentMessage }}</p>
+    <p v-else-if="!agent.loading.value && !agent.data.value && format === '80mm'" class="agent">
+      Para imprimir na térmica como no sistema antigo, instale o programa de impressão neste computador:
+      <a href="/print-agent.ps1" download>baixe o arquivo</a>, clique nele com o botão direito e escolha
+      "Executar com o PowerShell".
+      <button type="button" class="link" @click="agent.reload">Já instalei</button>
+    </p>
   </div>
 
   <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
@@ -127,6 +155,10 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 </template>
 
 <style scoped>
+.agent {
+  flex-basis: 100%;
+  margin: 0;
+}
 /* Papel: preto no branco, sem cor da marca. Térmica imprime só preto e a A4 sai em impressora comum. */
 .receipt {
   background: #fff;

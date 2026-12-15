@@ -324,8 +324,17 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
   sem sair da tela), totais sempre visíveis e, ao finalizar, os pagamentos com cálculo de troco.
   Depois de finalizar, mostra o resumo e o botão de imprimir a notinha, já no formato padrão.
 - **Notinha:** um componente de impressão único, com CSS `@media print` e `@page` para cada
-  formato (`size: 80mm auto` e `A4`), margens zeradas na térmica e só a notinha
-  visível na impressão. Rota própria (`/orders/:id/receipt?format=`) para abrir e imprimir.
+  formato (A4, e na térmica 80mm de largura com a altura medida da notinha) e só a notinha visível
+  na impressão. Rota própria (`/orders/:id/receipt?format=`) para abrir e imprimir.
+- **Impressão na térmica em texto:** o navegador só imprime imagem, e a térmica instalada com o
+  driver "Generic / Text Only" (como o sistema antigo usa) imprime imagem em branco. O programa de
+  impressão `web/public/print-agent.ps1` (PowerShell do próprio Windows, sem instalar nada) roda no
+  computador do caixa em `127.0.0.1:9123`, só aceita pedidos das origens do RVendas e manda a
+  notinha em texto (página de código 850, CR LF, avanço e corte opcional) direto para a impressora,
+  como trabalho RAW. A notinha mostra "Imprimir na térmica" quando o programa responde, e as
+  instruções para baixá-lo quando não. Instalação: botão direito no arquivo > "Executar com o
+  PowerShell", escolher a impressora; ele abre sozinho com o Windows. Configuração em
+  `%LOCALAPPDATA%\RVendas\print-agent.json` (`printer`, `columns`, `codepage`, `feed`, `cut`).
 - **Vendas:** lista de pedidos com filtros (inclusive forma de pagamento e os atalhos Hoje e Ontem),
   detalhe, reimpressão da notinha e cancelamento (admin para finalizados). O histórico do SIC fica
   na aba **Sistema antigo**, só para consulta (nº, data, cliente, itens, vendedor e valor, com busca
