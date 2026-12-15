@@ -1,6 +1,6 @@
 <script setup>
 // Notinha de balcão: não é documento fiscal. Mostra só o que o cliente pode ver (nunca custo ou margem).
-import { computed, onBeforeUnmount, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
 import LoadState from '../components/LoadState.vue';
@@ -19,12 +19,35 @@ const print = () => window.print();
 const TITLES = { open: 'ORÇAMENTO', completed: 'COMPROVANTE DE VENDA', canceled: 'CANCELADO' };
 
 // O tamanho do papel só pode ir num @page global; troca junto com o formato.
+// A térmica é um rolo: a página tem 80mm e a altura da notinha. "size: 80mm auto" é inválido e o
+// Chrome caía na folha A4/Carta, que o driver da térmica encolhe ou imprime em branco.
 const pageStyle = document.createElement('style');
 document.head.append(pageStyle);
-watchEffect(() => {
-  pageStyle.textContent = format.value === 'a4' ? '@page { size: A4; margin: 15mm; }' : '@page { size: 80mm auto; margin: 3mm; }';
+const MM_PER_PX = 25.4 / 96;
+function fitPage() {
+  if (format.value === 'a4') {
+    pageStyle.textContent = '@page { size: A4; margin: 15mm; }';
+    return;
+  }
+  const receipt = document.querySelector('.receipt');
+  let height = 297;
+  if (receipt) {
+    // Mede como sai no papel: 72mm úteis (80mm menos as margens) e sem o recuo da tela.
+    const { width, padding } = receipt.style;
+    Object.assign(receipt.style, { width: '72mm', padding: '0' });
+    // Folga: na impressão o Chrome abre espaço entre linhas da tabela; sobra no máximo uns 2cm de rolo.
+    height = Math.ceil(receipt.scrollHeight * MM_PER_PX * 1.1) + 10;
+    Object.assign(receipt.style, { width, padding });
+  }
+  pageStyle.textContent = `@page { size: 80mm ${height}mm; margin: 2mm 4mm; }`;
+}
+watch([format, () => loader.data.value], fitPage, { flush: 'post', immediate: true });
+// Ctrl+P também passa por aqui, com a notinha já desenhada.
+window.addEventListener('beforeprint', fitPage);
+onBeforeUnmount(() => {
+  pageStyle.remove();
+  window.removeEventListener('beforeprint', fitPage);
 });
-onBeforeUnmount(() => pageStyle.remove());
 
 const branch = computed(() => loader.data.value?.order.branch ?? {});
 const address = computed(() => addressLine(loader.data.value?.order.customer?.address));
