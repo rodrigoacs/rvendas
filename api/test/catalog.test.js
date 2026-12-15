@@ -110,3 +110,21 @@ describe('produtos', () => {
     assert.equal((await operator.request('/api/products/code/NAO-EXISTE')).status, 404);
   });
 });
+
+describe('preços por condição', () => {
+  it('admin grava, troca e apaga; condição desconhecida ou à vista é recusada', async () => {
+    const created = await admin.request('/api/products', { method: 'POST', body: { sku: 'COND-1', name: 'Cimento', price: 33.9, prices: { debit: '34,50', installments_3: 36.9 } } });
+    assert.equal(created.status, 201);
+    assert.deepEqual(created.body.prices, { debit: 34.5, installments_3: 36.9 });
+    const changed = await admin.request(`/api/products/${created.body.id}`, { method: 'PATCH', body: { prices: { debit: null, installments_3: 37 } } });
+    assert.deepEqual(changed.body.prices, { installments_3: 37 });
+    const bad = await admin.request(`/api/products/${created.body.id}`, { method: 'PATCH', body: { prices: { cash: 1, fiado: 2, debit: -1 } } });
+    assert.equal(bad.status, 422);
+    assert.deepEqual(Object.keys(bad.body.error.fields).sort(), ['prices.cash', 'prices.debit', 'prices.fiado']);
+    await admin.request('/api/products', { method: 'POST', body: { sku: 'COND-2', name: 'cimento', brand: 'OUTRA', price: 30 } });
+    const brands = await admin.request('/api/products?name=CIMENTO');
+    assert.deepEqual(brands.body.items.map((p) => p.sku).sort(), ['COND-1', 'COND-2']);
+    const terms = await admin.request('/api/price-terms');
+    assert.deepEqual(terms.body.map((t) => t.code), ['cash', 'debit', 'store_credit', 'installments_3', 'installments_6', 'installments_12', 'pickup', 'authorized']);
+  });
+});

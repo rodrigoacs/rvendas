@@ -10,7 +10,7 @@ import Autocomplete from '../components/Autocomplete.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { addressFilled, addressLine, emptyAddress } from '../composables/address.js';
-import { document, fieldError, money, parseNumber, quantity as qty } from '../composables/format.js';
+import { document, fieldError, money, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -21,6 +21,8 @@ const id = route.params.id;
 
 const order = useLoader(() => api.get(`/orders/${id}`));
 const methods = useLoader(async () => (await api.get('/payment-methods')).filter((m) => m.active));
+// "Valor autorizado" é preço abaixo do à vista: a API só aceita do admin, então só ele vê.
+const terms = useLoader(async () => (await api.get('/price-terms')).filter((t) => !t.admin_only || isAdmin.value));
 
 const STATUS_LABELS = { completed: 'finalizada', canceled: 'cancelada' };
 const notice = ref(null);
@@ -36,21 +38,62 @@ async function run(fn, { errorAt } = {}) {
   }
 }
 
-// ---------- Produto: escolher (busca ou leitor) e depois adicionar ----------
+// ---------- Produto: escolher (busca ou leitor), marca e condição, depois adicionar ----------
 const productSearch = ref(null);
 const selected = ref(null);
+const brands = ref([]); // o mesmo produto (mesmo nome) em todas as marcas
+const term = ref('cash'); // a condição fica escolhida para os próximos itens: a venda costuma sair toda nela
 const newQuantity = ref('1');
 let lookup = null; // busca por código em andamento: o Enter seguinte espera por ela
 
-function select(product) {
-  selected.value = product;
-  newQuantity.value = '1';
+// Sem preço próprio na condição, vale o à vista (a API faz a mesma conta).
+const priceFor = (product, code) => product.prices?.[code] ?? product.price;
+const selectedPrice = computed(() => selected.value && priceFor(selected.value, term.value));
+// Opção do dropdown com o preço; sem preço próprio a condição usa o à vista, e a opção diz isso.
+function termOption(product, code) {
+  const name = terms.data.value.find((t) => t.code === code).name;
+  const price = priceFor(product, code);
+  if (price == null) return `${name} (sem preço)`;
+  const same = code !== 'cash' && product.prices?.[code] == null;
+  return `${name} (${money(price)}${same ? ', igual ao à vista' : ''})`;
+}
+// Duas linhas com a mesma marca (ou sem marca) só se distinguem pelo código.
+const brandLabel = (p) => {
+  const label = p.brand ?? 'Sem marca';
+  return brands.value.filter((b) => b.brand === p.brand).length > 1 ? `${label} (${p.sku})` : label;
+};
+
+function showError(e) {
+  notice.value = { type: 'error', text: e.message };
+}
+
+// A busca não traz os preços por condição: o detalhe traz. As marcas vêm dos produtos de mesmo nome.
+async function select(product) {
   notice.value = null;
+  newQuantity.value = '1';
+  try {
+    const [full, same] = await Promise.all([
+      product.prices ? product : api.get(`/products/${product.id}`),
+      api.get(`/products?name=${encodeURIComponent(product.name)}&per_page=50`),
+    ]);
+    selected.value = full;
+    brands.value = same.items;
+  } catch (e) {
+    showError(e);
+  }
+}
+
+async function pickBrand(productId) {
+  try {
+    selected.value = await api.get(`/products/${productId}`);
+  } catch (e) {
+    showError(e);
+  }
 }
 
 async function findByCode(code) {
   try {
-    select(await api.get(`/products/code/${encodeURIComponent(code)}`));
+    await select(await api.get(`/products/code/${encodeURIComponent(code)}`));
   } catch (e) {
     notice.value = { type: 'error', text: e.status === 404 ? `Nenhum produto com o código ${code}. Confira o código ou digite parte do nome.` : e.message };
   }
@@ -71,8 +114,9 @@ async function onConfirm(text) {
 }
 
 async function addSelected() {
-  if (!selected.value) return;
-  const ok = await run(() => api.post(`/orders/${id}/items`, { product_id: selected.value.id, quantity: newQuantity.value || 1 }));
+  if (!selected.value || selectedPrice.value == null) return;
+  const body = { product_id: selected.value.id, price_term: term.value, quantity: newQuantity.value || 1 };
+  const ok = await run(() => api.post(`/orders/${id}/items`, body));
   if (ok) {
     selected.value = null;
     newQuantity.value = '1';
@@ -194,7 +238,10 @@ async function cancel() {
               >
                 <template #default="{ item }">
                   <span class="suggestion">
-                    <span>{{ item.name }}<br /><small class="muted">{{ item.sku }} · estoque {{ qty(item.stock, item.unit) }}</small></span>
+                    <span>
+                      {{ withBrand(item) }}<br />
+                      <small class="muted">{{ item.sku }} · estoque {{ qty(item.stock, item.unit) }}</small>
+                    </span>
                     <strong class="num">{{ money(item.price) }}</strong>
                   </span>
                 </template>
@@ -202,18 +249,34 @@ async function cancel() {
 
               <form v-if="selected" class="selected" aria-label="Produto escolhido" @submit.prevent="addSelected">
                 <div class="selected-info" aria-live="polite">
-                  <strong class="selected-name">{{ selected.name }}</strong>
-                  <span class="muted num">{{ selected.sku }} · {{ money(selected.price) }} / {{ selected.unit }}</span>
+                  <strong class="selected-name">{{ withBrand(selected) }}</strong>
+                  <span class="muted num">
+                    {{ selected.sku }} · {{ selectedPrice == null ? 'sem preço nesta condição' : `${money(selectedPrice)} / ${selected.unit}` }}
+                  </span>
                   <span class="num" :class="{ 'negative-value': selected.stock <= 0 }">
                     Estoque: {{ qty(selected.stock, selected.unit) }}{{ selected.stock <= 0 ? ' (sem estoque no sistema)' : '' }}
                   </span>
                 </div>
                 <div class="add-row">
+                  <div v-if="brands.length > 1" class="field brand">
+                    <label for="new-brand">Marca</label>
+                    <select id="new-brand" :value="selected.id" @change="pickBrand($event.target.value)">
+                      <option v-for="p in brands" :key="p.id" :value="p.id">{{ brandLabel(p) }}</option>
+                    </select>
+                  </div>
+                  <div class="field term">
+                    <label for="new-term">Condição</label>
+                    <select id="new-term" v-model="term">
+                      <option v-for="t in terms.data.value" :key="t.code" :value="t.code" :disabled="priceFor(selected, t.code) == null">
+                        {{ termOption(selected, t.code) }}
+                      </option>
+                    </select>
+                  </div>
                   <div class="field qty">
                     <label for="new-qty">Qtd. ({{ selected.unit }})</label>
                     <input id="new-qty" v-model="newQuantity" class="num" inputmode="decimal" autocomplete="off" />
                   </div>
-                  <button type="submit" class="tinted add">Adicionar</button>
+                  <button type="submit" class="tinted add" :disabled="selectedPrice == null">Adicionar</button>
                   <button type="button" class="link" @click="(selected = null), productSearch?.focus()">Limpar</button>
                 </div>
               </form>
@@ -235,8 +298,10 @@ async function cancel() {
                   <tbody>
                     <tr v-for="item in order.data.value.items" :key="item.id">
                       <td>
-                        {{ item.name }}<br />
-                        <small class="muted num">{{ item.sku }} · {{ money(item.unit_price) }} / {{ item.unit }}</small>
+                        {{ withBrand(item) }}<br />
+                        <small class="muted num">
+                          {{ itemCode(item) }} · {{ money(item.unit_price) }} / {{ item.unit }}
+                        </small>
                       </td>
                       <td>
                         <input class="short" :value="item.quantity" inputmode="decimal" :aria-label="`Quantidade de ${item.name} (${item.unit})`" @change="changeItem(item, 'quantity', $event.target.value)" />
@@ -451,12 +516,29 @@ async function cancel() {
 }
 .add-row {
   display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 34rem;
+  justify-content: flex-end;
   gap: var(--space-2);
   align-items: flex-end;
 }
+.add-row .field {
+  margin: 0;
+}
+/* Marca e condição crescem; no celular cada uma ocupa a linha inteira. */
+.add-row .brand {
+  flex: 1 1 9rem;
+}
+.add-row .term {
+  flex: 1 1 14rem;
+}
+.add-row select {
+  min-height: 52px;
+  font-size: 1.1rem;
+  width: 100%;
+}
 .add-row .qty {
   flex: 0 0 6rem;
-  margin: 0;
 }
 .add-row .qty input {
   min-height: 52px;
@@ -472,7 +554,9 @@ async function cancel() {
 .tinted:hover {
   background: var(--surface);
 }
+/* Ocupa o resto da linha da quantidade: sem vão à esquerda quando os campos quebram linha. */
 .add {
+  flex: 1 0 8rem;
   min-height: 52px;
   font-size: 1.1rem;
   padding: 0 var(--space-4);

@@ -1,7 +1,8 @@
-import { pool } from '../../db/pool.js';
+import { inTransaction, pool } from '../../db/pool.js';
 import { invalidData, notFound } from '../../lib/errors.js';
 import { pagedResponse, parsePagination } from '../../lib/pagination.js';
 import { createValidator, isValidGtin } from '../../lib/validation.js';
+import { listTerms } from '../store/repository.js';
 import * as repo from './repository.js';
 
 const ONLINE_DATA = ['price', 'weight_kg', 'height_cm', 'width_cm', 'length_cm'];
@@ -24,6 +25,26 @@ function validateProduct(body, { partial }) {
   v.boolean('sell_online');
   v.boolean('active');
   return v.finish();
+}
+
+/**
+ * `prices`: { condição: preço } das condições além do à vista (que é `price`). Null apaga.
+ * Os erros saem com o campo prefixado: { 'prices.debit': '...' }.
+ */
+async function validatePrices(prices) {
+  if (prices === undefined) return undefined;
+  if (prices === null || typeof prices !== 'object' || Array.isArray(prices)) {
+    throw invalidData({ prices: 'Envie um objeto { condição: preço }' });
+  }
+  const codes = (await listTerms(pool)).map((t) => t.code).filter((c) => c !== 'cash');
+  const v = createValidator(prices, { partial: true });
+  for (const code of codes) v.decimal(code, { min: 0, places: 2, max: 9_999_999_999 });
+  for (const key of Object.keys(prices)) if (!codes.includes(key)) v.error(key, 'Condição desconhecida');
+  try {
+    return v.finish();
+  } catch (error) {
+    throw invalidData(Object.fromEntries(Object.entries(error.fields).map(([k, m]) => [`prices.${k}`, m])));
+  }
 }
 
 /** Para vender online o produto precisa de preço, peso e medidas (já somando o que mudou). */
@@ -57,14 +78,22 @@ export async function findByCode(code) {
 
 export async function create(body) {
   const data = validateProduct(body, { partial: false });
+  const prices = await validatePrices(body?.prices);
   requireOnlineData(data);
-  const { id } = await repo.create(pool, data);
-  return repo.findById(pool, id);
+  return inTransaction(async (db) => {
+    const { id } = await repo.create(db, data);
+    if (prices) await repo.savePrices(db, id, prices);
+    return repo.findById(db, id);
+  });
 }
 
 export async function update(id, body) {
   const data = validateProduct(body, { partial: true });
+  const prices = await validatePrices(body?.prices);
   requireOnlineData({ ...(await find(id)), ...data });
-  await repo.update(pool, id, data);
-  return repo.findById(pool, id);
+  return inTransaction(async (db) => {
+    await repo.update(db, id, data);
+    if (prices) await repo.savePrices(db, id, prices);
+    return repo.findById(db, id);
+  });
 }

@@ -24,6 +24,10 @@ export async function listBranches(db) {
 export const createBranch = (db, data) => insert(db, 'branches', data, BRANCH_COLUMNS);
 export const updateBranch = (db, id, data) => updateById(db, 'branches', id, data, BRANCH_COLUMNS);
 
+export async function listTerms(db) {
+  return (await db.query('SELECT * FROM price_terms ORDER BY position')).rows;
+}
+
 export async function listMethods(db) {
   return (await db.query('SELECT * FROM payment_methods ORDER BY code')).rows;
 }

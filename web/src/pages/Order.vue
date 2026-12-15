@@ -6,7 +6,7 @@ import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { addressLine } from '../composables/address.js';
-import { ORDER_STATUS, dateTime, document, money, quantity as qty } from '../composables/format.js';
+import { ORDER_STATUS, dateTime, document, itemCode, money, quantity as qty, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -91,7 +91,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           </thead>
           <tbody>
             <tr v-for="item in order.data.value.items" :key="item.id">
-              <td>{{ item.name }}<br /><small class="muted">{{ item.sku }}</small></td>
+              <td>{{ withBrand(item) }}<br /><small class="muted">{{ itemCode(item) }}</small></td>
               <td class="right">{{ qty(item.quantity, item.unit) }}</td>
               <td class="right wide-only">{{ money(item.unit_price) }}</td>
               <td class="right">{{ Number(item.discount) ? money(item.discount) : '' }}</td>

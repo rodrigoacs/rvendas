@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
 import LoadState from '../components/LoadState.vue';
 import { addressLine } from '../composables/address.js';
-import { dateTime, document as formatDocument, money, phone, quantity as qty } from '../composables/format.js';
+import { dateTime, document as formatDocument, itemCode, money, phone, quantity as qty, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 
 const route = useRoute();
@@ -74,7 +74,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
         <tbody>
           <template v-for="item in loader.data.value.order.items" :key="item.id">
             <tr>
-              <td>{{ item.name }}<span class="sku">{{ item.sku }}</span></td>
+              <td>{{ withBrand(item) }}<span class="sku">{{ itemCode(item) }}</span></td>
               <td class="r">{{ qty(item.quantity, item.unit) }}</td>
               <td class="r">{{ money(item.unit_price) }}</td>
               <td class="r">{{ money(item.total) }}</td>

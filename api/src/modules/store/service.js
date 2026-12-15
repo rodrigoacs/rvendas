@@ -5,6 +5,7 @@ import * as repo from './repository.js';
 
 export const findStore = () => repo.findStore(pool);
 export const listMethods = () => repo.listMethods(pool);
+export const listTerms = () => repo.listTerms(pool);
 
 export function updateStore(body) {
   const v = createValidator(body, { partial: true });

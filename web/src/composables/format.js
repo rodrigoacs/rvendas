@@ -19,6 +19,10 @@ export const phone = (t) => (t ? t.replace(/(\d{2})(\d{4,5})(\d{4})/, '($1) $2-$
 export const postalCode = (c) => (c ? c.replace(/(\d{5})(\d{3})/, '$1-$2') : '');
 
 /** Mensagem de erro de um campo vinda da API ({ error: { fields } }). */
+/** Nome com a marca: depois da importação a marca saiu do nome e mora em `brand`. */
+export const withBrand = (p) => [p.name, p.brand].filter(Boolean).join(' ');
+/** Código do item da venda com a condição de preço, quando não é à vista: "009994 · Cartão 12x". */
+export const itemCode = (item) => [item.sku, item.price_term !== 'cash' && item.price_term_name].filter(Boolean).join(' · ');
 export const fieldError = (error, field) => error?.fields?.[field];
 
 /** Hoje no formato AAAA-MM-DD, no fuso do navegador. */

@@ -13,6 +13,9 @@ branchRoutes.get('/', async (_req, res) => res.json(await service.listBranches()
 branchRoutes.post('/', admin, async (req, res) => res.status(201).json(await service.createBranch(req.body)));
 branchRoutes.patch('/:id', admin, async (req, res) => res.json(await service.updateBranch(req.params.id, req.body)));
 
+export const priceTermRoutes = Router();
+priceTermRoutes.get('/', async (_req, res) => res.json(await service.listTerms()));
+
 export const paymentMethodRoutes = Router();
 paymentMethodRoutes.get('/', async (_req, res) => res.json(await service.listMethods()));
 paymentMethodRoutes.patch('/:code', admin, async (req, res) => res.json(await service.updateMethod(req.params.code, req.body)));

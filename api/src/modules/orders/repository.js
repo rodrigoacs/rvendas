@@ -60,8 +60,10 @@ export async function orderCustomer(db, customerId) {
 
 export async function items(db, orderId) {
   const { rows } = await db.query(
-    `SELECT i.*, p.sku, p.ean, p.name, p.unit
-       FROM order_items i JOIN products p ON p.id = i.product_id
+    `SELECT i.*, p.sku, p.ean, p.name, p.brand, p.unit, t.name AS price_term_name
+       FROM order_items i
+       JOIN products p ON p.id = i.product_id
+       JOIN price_terms t ON t.code = i.price_term
       WHERE i.order_id = $1 ORDER BY i.id`,
     [orderId],
   );
@@ -112,11 +114,11 @@ export async function saveTotals(db, id, { subtotal, discount, total }) {
   await db.query('UPDATE orders SET subtotal = $2, discount = $3, total = $4 WHERE id = $1', [id, subtotal, discount, total]);
 }
 
-export async function insertItem(db, { orderId, product, quantity, discount }) {
+export async function insertItem(db, { orderId, product, priceTerm, price, quantity, discount }) {
   await db.query(
-    `INSERT INTO order_items (order_id, product_id, quantity, unit_price, unit_cost, discount, total)
-     VALUES ($1, $2, $3, $4, $5, $6, 0)`,
-    [orderId, product.id, quantity, product.price, product.cost, discount],
+    `INSERT INTO order_items (order_id, product_id, price_term, quantity, unit_price, unit_cost, discount, total)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 0)`,
+    [orderId, product.id, priceTerm, quantity, price, product.cost, discount],
   );
 }
 

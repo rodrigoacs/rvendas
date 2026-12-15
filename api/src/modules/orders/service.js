@@ -7,7 +7,7 @@ import { createValidator, validateList } from '../../lib/validation.js';
 import { find as findCustomer } from '../customers/repository.js';
 import { findById as findProduct } from '../products/repository.js';
 import { insertMovement, lockWithStock } from '../stock/repository.js';
-import { listMethods } from '../store/repository.js';
+import { listMethods, listTerms } from '../store/repository.js';
 import * as repo from './repository.js';
 
 const STATUS_LABELS = { open: 'aberto', completed: 'finalizado', canceled: 'cancelado' };
@@ -124,9 +124,12 @@ function validateHeader(body) {
   return v.finish();
 }
 
-function validateItem(body, { partial }) {
+function validateItem(body, { partial, terms = [] }) {
   const v = createValidator(body, { partial });
-  if (!partial) v.id('product_id', { required: true });
+  if (!partial) {
+    v.id('product_id', { required: true });
+    v.option('price_term', terms.map((t) => t.code), { fallback: 'cash', labels: terms.map((t) => t.name) });
+  }
   v.decimal('quantity', { required: true, greaterThan: 0, places: 3, max: 999_999 });
   v.decimal('discount', { min: 0, places: 2, max: 9_999_999_999 });
   return v.finish();
@@ -166,18 +169,29 @@ export function update(id, body, user) {
   );
 }
 
-/** O mesmo produto adicionado de novo soma na linha que já existe. */
-export function addItem(id, body, user) {
-  const data = validateItem(body, { partial: false });
+/**
+ * O preço sai da condição do item; sem preço próprio naquela condição, vale o à vista. O mesmo
+ * produto adicionado de novo na mesma condição soma na linha que já existe.
+ */
+export async function addItem(id, body, user) {
+  const terms = await listTerms(pool);
+  const data = validateItem(body, { partial: false, terms });
+  const term = terms.find((t) => t.code === data.price_term);
+  if (term.admin_only && !isAdmin(user)) throw forbidden(`Só o admin libera o preço "${term.name}"`);
   return change(id, user, async (db) => {
-    const existing = (await repo.items(db, id)).find((i) => Number(i.product_id) === data.product_id);
+    const existing = (await repo.items(db, id)).find(
+      (i) => Number(i.product_id) === data.product_id && i.price_term === term.code,
+    );
     if (existing) {
       return repo.updateItem(db, existing.id, { quantity: existing.quantity + data.quantity, discount: data.discount });
     }
     const product = await findProduct(db, data.product_id);
     if (!product || !product.active) throw invalidData({ product_id: 'Produto não encontrado ou inativo' });
-    if (product.price === null) throw invalidData({ product_id: `${product.sku} está sem preço` });
-    await repo.insertItem(db, { orderId: id, product, quantity: data.quantity, discount: data.discount ?? 0 });
+    const price = product.prices[term.code] ?? product.price;
+    if (price === null) throw invalidData({ product_id: `${product.sku} está sem preço ${term.name.toLowerCase()}` });
+    await repo.insertItem(db, {
+      orderId: id, product, priceTerm: term.code, price, quantity: data.quantity, discount: data.discount ?? 0,
+    });
   });
 }
 
@@ -234,6 +248,9 @@ export async function complete(id, body, user) {
     const items = await repo.items(db, id);
     if (!items.length) throw invalidData({ items: 'O pedido não tem itens' });
 
+    if (!order.customer_id && payments.some((p) => p.method === 'store_credit')) {
+      throw invalidData({ customer_id: 'Venda no crediário precisa de cliente' });
+    }
     const paid = payments.reduce((t, p) => t + toCents(p.amount), 0);
     if (paid !== toCents(order.total)) {
       throw invalidData({ payments: `Os pagamentos somam ${fromCents(paid).toFixed(2)} e o total é ${order.total.toFixed(2)}` });

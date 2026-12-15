@@ -16,14 +16,18 @@ const select = (extras = '') => `
     LEFT JOIN categories c ON c.id = p.category_id
     JOIN stock_levels s ON s.product_id = p.id`;
 
+// Preços por condição (fora o à vista, que é p.price): { installments_12: 41.9, ... }.
+const PRICES = `, (SELECT coalesce(jsonb_object_agg(pp.price_term, pp.price), '{}')
+                     FROM product_prices pp WHERE pp.product_id = p.id) AS prices`;
+
 export async function findById(db, id) {
-  return (await db.query(`${select()} WHERE p.id = $1`, [id])).rows[0];
+  return (await db.query(`${select(PRICES)} WHERE p.id = $1`, [id])).rows[0];
 }
 
 /** Busca exata por EAN ou SKU, entre os ativos. Se um bater no EAN e outro no SKU, vale o EAN. */
 export async function findByCode(db, code) {
   const { rows } = await db.query(
-    `${select()} WHERE (p.ean = $1 OR p.sku = $1) AND p.active ORDER BY (p.ean = $1) DESC LIMIT 1`,
+    `${select(PRICES)} WHERE (p.ean = $1 OR p.sku = $1) AND p.active ORDER BY (p.ean = $1) DESC LIMIT 1`,
     [code],
   );
   return rows[0];
@@ -31,7 +35,8 @@ export async function findByCode(db, code) {
 
 /**
  * Filtros: q (nome sem acento, por trecho ou parecido; SKU pelo começo; EAN exato), category_id,
- * sell_online, missing_shipping_data, active (padrão: só ativos), below (estoque menor que).
+ * sell_online, missing_shipping_data, active (padrão: só ativos), below (estoque menor que),
+ * name (nome exato, sem diferenciar maiúsculas: as outras marcas do mesmo produto).
  */
 export function list(db, filters, pagination) {
   const f = createFilters();
@@ -43,6 +48,7 @@ export function list(db, filters, pagination) {
             OR normalize_search(${q}) <% normalize_search(p.name)
             OR p.sku ILIKE ${q} || '%' OR p.ean = ${q})`);
   }
+  if (filters.name) f.add('lower(p.name) = lower(?)', filters.name);
   if (filters.category_id) f.add('p.category_id = ?', filters.category_id);
   if (filters.sell_online !== undefined) f.add('p.sell_online = ?', filters.sell_online === 'true');
   if (filters.missing_shipping_data === 'true') {
@@ -59,3 +65,16 @@ export function list(db, filters, pagination) {
 
 export const create = (db, data) => insert(db, 'products', data, COLUMNS);
 export const update = (db, id, data) => updateById(db, 'products', id, data, COLUMNS);
+
+/** Grava os preços por condição: valor null apaga o preço daquela condição. */
+export async function savePrices(db, productId, prices) {
+  for (const [term, price] of Object.entries(prices)) {
+    await db.query(
+      price === null
+        ? 'DELETE FROM product_prices WHERE product_id = $1 AND price_term = $2'
+        : `INSERT INTO product_prices (product_id, price_term, price) VALUES ($1, $2, $3)
+           ON CONFLICT (product_id, price_term) DO UPDATE SET price = EXCLUDED.price`,
+      price === null ? [productId, term] : [productId, term, price],
+    );
+  }
+}

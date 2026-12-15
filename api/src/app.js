@@ -9,7 +9,7 @@ import { inventoryRoutes } from './modules/inventories/routes.js';
 import { orderRoutes, reportRoutes } from './modules/orders/routes.js';
 import { productRoutes } from './modules/products/routes.js';
 import { stockRoutes } from './modules/stock/routes.js';
-import { branchRoutes, paymentMethodRoutes, storeRoutes } from './modules/store/routes.js';
+import { branchRoutes, paymentMethodRoutes, priceTermRoutes, storeRoutes } from './modules/store/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { errorHandler, routeNotFound } from './middlewares/errorHandler.js';
 
@@ -32,6 +32,7 @@ app.use('/api/customers', authenticate, customerRoutes);
 app.use('/api/store', authenticate, storeRoutes);
 app.use('/api/branches', authenticate, branchRoutes);
 app.use('/api/payment-methods', authenticate, paymentMethodRoutes);
+app.use('/api/price-terms', authenticate, priceTermRoutes);
 app.use('/api/orders', authenticate, orderRoutes);
 app.use('/api/reports', authenticate, requireRole('admin'), reportRoutes);
 

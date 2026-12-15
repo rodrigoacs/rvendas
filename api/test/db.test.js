@@ -34,13 +34,13 @@ describe('migrations', () => {
     const { applyMigrations } = await import('../src/db/migrations.js');
     assert.deepEqual(await applyMigrations(ctx.pool), []);
     const names = (await ctx.pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name);
-    assert.deepEqual(names, ['001_init.sql', '002_branches.sql']);
+    assert.deepEqual(names, ['001_init.sql', '002_branches.sql', '003_price_terms.sql']);
   });
 
   it('cadastram a loja e as formas de pagamento', async () => {
     assert.equal(await oneValue('SELECT trade_name FROM store'), 'Minha loja');
     const methods = (await ctx.pool.query('SELECT code FROM payment_methods ORDER BY code')).rows;
-    assert.deepEqual(methods.map((m) => m.code), ['cash', 'credit', 'debit', 'pix']);
+    assert.deepEqual(methods.map((m) => m.code), ['cash', 'credit', 'debit', 'pix', 'store_credit']);
   });
 });
 

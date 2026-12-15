@@ -216,3 +216,54 @@ describe('loja e formas de pagamento', () => {
     assert.equal((await admin.request('/api/payment-methods/boleto', { method: 'PATCH', body: { active: false } })).status, 404);
   });
 });
+
+describe('condições de preço', () => {
+  async function cement() {
+    const id = await product({ price: 33.9, cost: 25 });
+    const r = await admin.request(`/api/products/${id}`, { method: 'PATCH', body: { prices: { installments_12: 41.9, authorized: 31 } } });
+    assert.deepEqual(r.body.prices, { installments_12: 41.9, authorized: 31 });
+    return id;
+  }
+
+  it('o preço sai da condição do item e a mesma venda mistura condições', async () => {
+    const id = await cement();
+    const sand = await product({ price: 10 });
+    const order = await open();
+    await addItem(operator, order, { product_id: id, quantity: 2, price_term: 'installments_12' });
+    await addItem(operator, order, { product_id: id, quantity: 1 });
+    // Sem preço próprio no 12x, a areia vai pelo preço à vista.
+    const r = await addItem(operator, order, { product_id: sand, quantity: 1, price_term: 'installments_12' });
+    assert.deepEqual(
+      r.body.items.map((i) => [i.price_term, i.price_term_name, i.unit_price, i.total]),
+      [['installments_12', 'Cartão 12x', 41.9, 83.8], ['cash', 'À vista', 33.9, 33.9], ['installments_12', 'Cartão 12x', 10, 10]],
+    );
+    assert.equal(r.body.total, 127.7);
+    const again = await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'installments_12' });
+    assert.equal(again.body.items[0].quantity, 3);
+  });
+
+  it('valor autorizado só o admin libera', async () => {
+    const id = await cement();
+    const order = await open();
+    const denied = await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'authorized' });
+    assert.equal(denied.status, 403);
+    const ok = await addItem(admin, order, { product_id: id, quantity: 1, price_term: 'authorized' });
+    assert.equal(ok.body.items[0].unit_price, 31);
+    const unknown = await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'fiado' });
+    assert.equal(unknown.status, 422);
+    assert.match(unknown.body.error.fields.price_term, /Crediário 30 dias/);
+  });
+
+  it('crediário exige cliente na venda', async () => {
+    const id = await product({ price: 20 });
+    const order = await open();
+    await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'store_credit' });
+    const denied = await complete(operator, order, { payments: [{ method: 'store_credit', amount: 20 }] });
+    assert.equal(denied.status, 422);
+    assert.ok(denied.body.error.fields.customer_id);
+    const customer = await operator.request('/api/customers', { method: 'POST', body: { type: 'PF', name: 'Cliente do crediário' } });
+    await operator.request(`/api/orders/${order}`, { method: 'PATCH', body: { customer_id: customer.body.id } });
+    const done = await complete(operator, order, { payments: [{ method: 'store_credit', amount: 20 }] });
+    assert.equal(done.status, 200);
+  });
+});

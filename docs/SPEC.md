@@ -57,7 +57,11 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
   o balcão vende o mesmo estoque.
 - Quantidades são `numeric(12,3)`, porque a loja vende por metro e por quilo. Valores em dinheiro
   são `numeric(12,2)`.
-- O produto tem `price` (venda) e `cost` (último custo de compra), usado para a margem.
+- O produto tem `price` (venda à vista) e `cost` (último custo de compra), usado para a margem.
+- **Condições de preço** (`price_terms`): `cash` (à vista), `debit`, `store_credit` (crediário 30
+  dias), `installments_3`, `installments_6`, `installments_12`, `pickup` (retirar na loja) e
+  `authorized` (valor autorizado, `admin_only`). O preço à vista é `products.price`; o das outras
+  condições fica em `product_prices` (`product_id`, `price_term`, `price`, `legacy_code`).
 - Peso e medidas são sempre **com a embalagem final**, já que os marketplaces cobram frete e
   penalizam por esses dados.
 - `legacy_code` guarda o código do produto no ERP antigo, para reimportar sem duplicar.
@@ -77,7 +81,7 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
   depois), `status` (`open`, `completed`, `canceled`), `customer_id` (opcional: venda para
   consumidor final), `user_id`, `subtotal`, `discount`, `total`, `notes`,
   `completed_at`, `canceled_at`, `canceled_by`, `cancel_reason`.
-- `order_items`: `product_id`, `quantity`, `unit_price`, `discount`, `total`, e
+- `order_items`: `product_id`, `price_term`, `quantity`, `unit_price`, `discount`, `total`, e
   `unit_cost`. Preço e custo são **cópias** do produto no momento da venda: mudar o produto
   depois não altera vendas passadas.
 - `order_payments`: `method`, `amount`, `fee_percent` (cópia da taxa da forma no momento da
@@ -88,7 +92,7 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - `branches`: as lojas da empresa, com `name` (único), `address`, `phone` e `whatsapp`, que saem na
   notinha das vendas daquela loja. `users.branch_id` e `orders.branch_id` apontam para ela; sem loja
   informada, o usuário fica na primeira e a venda herda a loja do vendedor (gatilho no banco).
-- `payment_methods`: `code` (`cash`, `pix`, `debit`, `credit`), `name`,
+- `payment_methods`: `code` (`cash`, `pix`, `debit`, `credit`, `store_credit`), `name`,
   `fee_percent` e `active`. O admin configura as taxas da maquininha.
 
 ## 4. Regras de negócio
@@ -117,13 +121,30 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - Produto não contado **não** é zerado, porque a contagem pode ser feita por setores.
 
 **Importação** (por script, sem tela)
-- Os dados do ERP antigo (produtos, preços, custos, estoque e, com autorização, clientes) entram
-  por um script a ser escrito, rodado pelo admin no servidor. Não há tela nem rota de importação.
-- As tabelas `imports` e `import_rows` e o tipo de movimentação `import` (com `import_id`)
-  continuam no banco para esse script registrar de onde veio o estoque inicial.
-- Clientes só com a autorização do dono da loja (ver seção 10).
-- Aceitar `;` ou `,` como separador, e decimal com vírgula. Detectar UTF-8 ou Latin-1, porque ERP
-  antigo costuma exportar em Latin-1.
+- O ERP antigo é o SIC (Delphi, tabelas Paradox em Windows-1252). O `api/scripts/import-legacy.js`
+  lê uma **cópia** da pasta do SIC (`TabEst1.db` e `TabCli.db`) com o leitor de
+  `api/scripts/lib/paradox.js` e grava direto no banco, numa transação. Não há CSV no meio, nem
+  tela ou rota de importação.
+- Produtos: o código do SIC vira `legacy_code` e `sku`; EAN só com GTIN válido de 12 a 14 dígitos;
+  unidade vazia ou inválida vira `UN`; preço zerado vira null; o custo vem do preço de custo ou do
+  custo médio.
+- No SIC cada condição de pagamento era um produto, com a condição no nome ("CIMENTO CSN 12X",
+  "... AV", "... 30 DIAS"). O importador junta as variações de mesmo nome num produto só: a
+  variação à vista dá o `price`, `sku` e `legacy_code`; as outras viram `product_prices`, cada uma
+  com o seu código do SIC. Grupo com a mesma condição repetida é ambíguo e não é agrupado.
+- A marca sai do nome e vai para `brand`: valem as partes do campo Fabricante do SIC usadas em 3
+  produtos ou mais e as marcas extras de `--brands`. Se o nome ficar sem palavra, a marca continua
+  nele.
+- `--review arquivo.csv` grava, para conferência na loja, as linhas agrupadas, renomeadas, sem
+  preço à vista ou com condição repetida. Gere o arquivo fora do repositório.
+- O **estoque não é importado**: o do SIC não é confiável (mais da metade dos produtos está
+  negativa). O estoque inicial entra pela contagem do inventário.
+- Clientes (autorizados pelo dono da loja, ver seção 10): CPF/CNPJ, telefone, inscrição estadual
+  e endereço que não passam na validação vão para `notes`. `--uf` e `--ddd` completam a UF e o
+  DDD que faltam no cadastro do SIC.
+- Pode rodar de novo com uma cópia mais nova: atualiza pelos códigos do SIC, sem duplicar. O
+  endereço só entra na primeira rodada. Cada rodada gera uma linha em `imports` por tabela, e as
+  linhas rejeitadas ficam em `import_rows`.
 
 **Clientes**
 - CPF tem 11 dígitos. CNPJ tem 14 caracteres: os 12 primeiros podem ser letras ou números (CNPJ
@@ -153,7 +174,14 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
   então serve também de orçamento.
 - **Itens:** adicionar, alterar quantidade e remover enquanto o pedido estiver `open`. O
   `unit_price` e o `unit_cost` são copiados do produto ao adicionar. Só produto `active`
-  com `price` pode ser vendido. O mesmo produto adicionado de novo soma na linha que já existe.
+  com preço pode ser vendido. O mesmo produto adicionado de novo na mesma condição soma na linha
+  que já existe.
+- **Condição do item:** cada item tem a sua `price_term` (padrão `cash`), então uma venda mistura
+  condições (o cimento em 12x, a areia à vista). O preço sai de `product_prices` daquela condição;
+  sem preço próprio, vale o à vista. `authorized` só o admin usa, porque é preço abaixo do à vista.
+  As formas de pagamento não dependem da condição; só a soma precisa fechar o total.
+- **Crediário:** pagamento `store_credit` exige cliente na venda. Controle de contas a receber
+  fica para outra fase.
 - **Desconto:** por item ou no total do pedido. O desconto do pedido é rateado entre os itens na
   proporção do valor de cada um, para a margem por item sair certa. O operador pode dar até
   `OPERATOR_MAX_DISCOUNT` % sobre o subtotal. Acima disso, só o admin (403).
@@ -222,11 +250,11 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | PATCH | /api/users/:id | admin | Editar, ativar/desativar, trocar senha |
 | GET/POST | /api/categories | logado / admin | Listar / criar |
 | PATCH/DELETE | /api/categories/:id | admin | Editar / remover (se vazia) |
-| GET | /api/products | logado | Busca `?q=` (nome trigram, sku, ean), filtros `category_id`, `sell_online`, `missing_shipping_data=true`, `below=` (saldo menor que). Cada item traz `stock` e `available_online` |
-| GET | /api/products/:id | logado | Detalhe com saldo |
+| GET | /api/products | logado | Busca `?q=` (nome trigram, sku, ean), filtros `category_id`, `sell_online`, `missing_shipping_data=true`, `below=` (saldo menor que), `name=` (nome exato: as marcas do mesmo produto). Cada item traz `stock` e `available_online` |
+| GET | /api/products/:id | logado | Detalhe com saldo e `prices` por condição |
 | GET | /api/products/code/:code | logado | Busca exata por EAN ou SKU (para a contagem e a venda) |
-| POST | /api/products | admin | Criar |
-| PATCH | /api/products/:id | admin | Editar |
+| POST | /api/products | admin | Criar; `prices: { condição: preço }` para as condições além do à vista |
+| PATCH | /api/products/:id | admin | Editar; em `prices`, valor null apaga o preço da condição |
 | GET | /api/stock/movements | logado | Histórico, `?product_id=`, `?order_id=` |
 | POST | /api/stock/movements | operador+ | Lançar entrada ou saída; `adjustment` só admin |
 | GET/POST | /api/inventories | logado / admin | Listar / abrir |
@@ -246,13 +274,14 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | GET | /api/branches | logado | Listar as lojas |
 | POST | /api/branches | admin | Criar `{ name, address?, phone?, whatsapp? }` |
 | PATCH | /api/branches/:id | admin | Editar loja |
+| GET | /api/price-terms | logado | Condições de preço, na ordem de exibição |
 | GET | /api/payment-methods | logado | Listar |
 | PATCH | /api/payment-methods/:code | admin | Editar taxa, ativar/desativar |
 | GET | /api/orders | logado | Listar, filtros `status`, `customer_id`, `user_id`, `branch_id` (só admin), `from`, `to`; operador só vê a loja dele |
 | POST | /api/orders | operador+ | Abrir `{ customer_id?, notes? }` |
 | GET | /api/orders/:id | logado | Detalhe com itens e pagamentos (margem só para admin) |
 | PATCH | /api/orders/:id | operador+ | Cliente, desconto do pedido, observações (só `open`) |
-| POST | /api/orders/:id/items | operador+ | Adicionar `{ product_id, quantity, discount? }` |
+| POST | /api/orders/:id/items | operador+ | Adicionar `{ product_id, quantity, price_term?, discount? }` |
 | PATCH/DELETE | /api/orders/:id/items/:item_id | operador+ | Alterar quantidade ou desconto / remover |
 | POST | /api/orders/:id/complete | operador+ | `{ payments: [...], force?, reason? }`; `force` só admin |
 | POST | /api/orders/:id/cancel | operador+ / admin | `{ reason }`; pedido finalizado só admin |
@@ -277,7 +306,7 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
   confirmação digitando o nome do cliente.
 - **Venda (balcão):** pensada para o computador do caixa, mas usável no celular. Campo de código
   com foco automático, como na contagem (Enter adiciona o item), busca por nome como alternativa,
-  lista de itens com quantidade e desconto editáveis, cliente opcional (busca ou cadastro rápido
+  ao escolher o produto, os dropdowns **Marca** (os produtos de mesmo nome) e **Condição** (cada uma com o seu preço; a escolhida vale para os próximos itens), lista de itens com quantidade e desconto editáveis, cliente opcional (busca ou cadastro rápido
   sem sair da tela), totais sempre visíveis e, ao finalizar, os pagamentos com cálculo de troco.
   Depois de finalizar, mostra o resumo e o botão de imprimir a notinha, já no formato padrão.
 - **Notinha:** um componente de impressão único, com CSS `@media print` e `@page` para cada
@@ -329,16 +358,12 @@ Cada fase termina com os testes passando, a lista de arquivos alterados e uma su
    - cancelamento que devolve o estoque
    - margem com desconto rateado e taxa de cartão
    - operador não recebe custo nem margem
-8. **Importação:** script que carrega os dados do ERP antigo direto no banco (a fazer; a tela de
-   importação foi retirada).
+8. **Importação:** `api/scripts/import-legacy.js` lê as tabelas Paradox do SIC e grava direto no
+   banco (feito; ver "Importação" na seção 4).
 9. **Web:** telas da seção 7, começando por Login, Contagem e Venda (com a notinha, testada numa
    térmica de 80mm de verdade e em A4).
-10. **ERP antigo:** depois do relatório do `scripts/inspect-erp.ps1`, escrever o extrator que
-    transforma os dados do ERP nos CSVs da fase 8. ERP em Delphi costuma usar Firebird/Interbase
-    (`.fdb`/`.gdb`), Paradox via BDE (`.db`/`.px`), Access, SQL Server ou MySQL. Exemplos: Firebird →
-    ler uma **cópia** do `.fdb` com um Firebird local (ou `isql`) e exportar as tabelas de produto,
-    estoque e clientes; Paradox/DBF → ler com uma lib do formato; SQL Server/MySQL → consulta e
-    exportação para CSV.
+10. **ERP antigo:** feito junto com a fase 8. O ERP é o SIC, em Paradox, e o importador lê os
+    arquivos dele sem extrator separado.
 
 ## 10. Dados do ERP antigo e privacidade
 

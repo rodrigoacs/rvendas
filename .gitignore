@@ -141,3 +141,6 @@ vite.config.ts.timestamp-*
 # Instruções locais do Claude Code (não versionar)
 CLAUDE.md
 .claude/settings.json
+
+# Arquivos do ERP antigo (dados pessoais de clientes, não versionar)
+old/
