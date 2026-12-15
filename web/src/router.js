@@ -4,6 +4,9 @@ import { useSession } from './composables/useSession.js';
 
 const page = (name) => () => import(`./pages/${name}.vue`);
 const admin = { admin: true };
+// A ficha de produto, cliente e venda abre em modal por cima da lista: o endereço antigo vira ?open=<id>.
+// O formulário também: ?edit=<id>, ou ?edit=new no cadastro.
+const overList = (list, key = 'open') => (to) => ({ name: list, query: { ...to.query, [key]: to.params.id ?? 'new' } });
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -19,16 +22,16 @@ export const router = createRouter({
         { path: 'sale', name: 'sale', component: page('SaleStart') },
         { path: 'sale/:id', name: 'sale-order', component: page('Sale') },
         { path: 'orders', name: 'orders', component: page('Orders') },
-        { path: 'orders/:id', name: 'order', component: page('Order') },
+        { path: 'orders/:id', name: 'order', redirect: overList('orders') },
         { path: 'customers', name: 'customers', component: page('Customers') },
-        { path: 'customers/new', name: 'customer-new', component: page('CustomerForm') },
-        { path: 'customers/:id', name: 'customer', component: page('Customer') },
-        { path: 'customers/:id/edit', name: 'customer-edit', component: page('CustomerForm') },
+        { path: 'customers/new', name: 'customer-new', redirect: overList('customers', 'edit') },
+        { path: 'customers/:id', name: 'customer', redirect: overList('customers') },
+        { path: 'customers/:id/edit', name: 'customer-edit', redirect: overList('customers', 'edit') },
         { path: 'count', name: 'count', component: page('Count') },
         { path: 'products', name: 'products', component: page('Products') },
-        { path: 'products/new', name: 'product-new', component: page('ProductForm'), meta: admin },
-        { path: 'products/:id', name: 'product', component: page('Product') },
-        { path: 'products/:id/edit', name: 'product-edit', component: page('ProductForm'), meta: admin },
+        { path: 'products/new', name: 'product-new', redirect: overList('products', 'edit') },
+        { path: 'products/:id', name: 'product', redirect: overList('products') },
+        { path: 'products/:id/edit', name: 'product-edit', redirect: overList('products', 'edit') },
         { path: 'stock', name: 'stock', component: page('Stock') },
         { path: 'inventories', name: 'inventories', component: page('Inventories') },
         { path: 'inventories/:id', name: 'inventory', component: page('Inventory') },

@@ -1,27 +1,24 @@
 <script setup>
 import { ref } from 'vue';
-import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
-import { MOVEMENT_TYPES, dateTime, money, quantity as qty } from '../composables/format.js';
+import { MOVEMENT_TYPES, dateTime, money, quantity as qty, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
-const route = useRoute();
 const { isAdmin } = useSession();
-const id = route.params.id;
+const { id } = defineProps({ id: { type: String, required: true } });
 const product = useLoader(() => api.get(`/products/${id}`));
 const page = ref(1);
 const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per_page=20&page=${page.value}`), { watchSource: () => page.value });
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'products' }" class="back">Produtos</RouterLink>
   <LoadState :loading="product.loading.value && !product.data.value" :error="product.error.value" @retry="product.reload">
     <template v-if="product.data.value">
       <div class="page-header">
-        <h1>{{ product.data.value.name }} <span v-if="!product.data.value.active" class="badge canceled">inativo</span></h1>
+        <h2>{{ withBrand(product.data.value) }} <span v-if="!product.data.value.active" class="badge canceled">inativo</span></h2>
         <div class="actions">
           <RouterLink :to="{ name: 'stock', query: { product: id } }" class="button">Lançar entrada ou saída</RouterLink>
           <RouterLink v-if="isAdmin" :to="{ name: 'product-edit', params: { id } }" class="button primary">Editar produto</RouterLink>
@@ -51,7 +48,7 @@ const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per
         </dl>
       </section>
 
-      <h2>Movimentações de estoque</h2>
+      <h3>Movimentações de estoque</h3>
       <LoadState
         :loading="movements.loading.value && !movements.data.value"
         :error="movements.error.value"

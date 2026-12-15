@@ -3,6 +3,8 @@ import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import BranchFilter from '../components/BranchFilter.vue';
+import DetailDialog from '../components/DetailDialog.vue';
+import OrderDetail from '../components/OrderDetail.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
 import { ORDER_STATUS, dateTime, money } from '../composables/format.js';
@@ -61,4 +63,5 @@ const list = useLoader(
     </div>
     <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
   </LoadState>
+  <DetailDialog title="Venda" :component="OrderDetail" @closed="list.reload" />
 </template>

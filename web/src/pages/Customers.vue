@@ -2,6 +2,9 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import DetailDialog from '../components/DetailDialog.vue';
+import CustomerDetail from '../components/CustomerDetail.vue';
+import CustomerForm from '../components/CustomerForm.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
 import { addressLine } from '../composables/address.js';
@@ -57,6 +60,7 @@ const list = useLoader(
     </div>
     <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
   </LoadState>
+  <DetailDialog title="Cliente" :component="CustomerDetail" :form="CustomerForm" @closed="list.reload" />
 </template>
 
 <style scoped>

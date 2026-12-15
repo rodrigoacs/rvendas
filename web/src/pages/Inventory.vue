@@ -3,7 +3,9 @@ import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
+import DetailDialog from '../components/DetailDialog.vue';
 import LoadState from '../components/LoadState.vue';
+import ProductDetail from '../components/ProductDetail.vue';
 import { INVENTORY_STATUS, dateTime, quantity as qty } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
@@ -67,7 +69,7 @@ async function run() {
           </thead>
           <tbody>
             <tr v-for="i in rows" :key="i.product_id">
-              <td><RouterLink :to="{ name: 'product', params: { id: i.product_id } }">{{ i.name }}</RouterLink><br /><small class="muted">{{ i.sku }}</small></td>
+              <td><RouterLink :to="{ query: { open: i.product_id } }">{{ i.name }}</RouterLink><br /><small class="muted">{{ i.sku }}</small></td>
               <td class="wide-only">{{ i.section }}</td>
               <td class="right">{{ qty(i.current_stock) }}</td>
               <td class="right">{{ qty(i.counted) }}</td>
@@ -91,6 +93,8 @@ async function run() {
       </AppDialog>
     </template>
   </LoadState>
+  <!-- A ficha do produto abre aqui mesmo, sem sair do inventário. -->
+  <DetailDialog title="Produto" :component="ProductDetail" />
 </template>
 
 <style scoped>

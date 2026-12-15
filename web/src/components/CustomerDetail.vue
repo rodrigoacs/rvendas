@@ -1,6 +1,5 @@
 <script setup>
 import { ref } from 'vue';
-import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
 import AddressFields from '../components/AddressFields.vue';
 import AppDialog from '../components/AppDialog.vue';
@@ -11,9 +10,8 @@ import { ORDER_STATUS, dateTime, document, money, phone, postalCode } from '../c
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
-const route = useRoute();
 const { isAdmin } = useSession();
-const id = route.params.id;
+const { id } = defineProps({ id: { type: String, required: true } });
 const customer = useLoader(() => api.get(`/customers/${id}`));
 
 const address = ref(null); // em edição: { id?, ...campos, is_primary }
@@ -65,11 +63,10 @@ async function anonymize() {
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'customers' }" class="back">Clientes</RouterLink>
   <LoadState :loading="customer.loading.value && !customer.data.value" :error="customer.error.value" @retry="customer.reload">
     <template v-if="customer.data.value">
       <div class="page-header">
-        <h1>{{ customer.data.value.name }} <span v-if="!customer.data.value.active" class="badge canceled">inativo</span></h1>
+        <h2>{{ customer.data.value.name }} <span v-if="!customer.data.value.active" class="badge canceled">inativo</span></h2>
         <RouterLink v-if="!customer.data.value.anonymized_at" :to="{ name: 'customer-edit', params: { id } }" class="button primary">Editar dados</RouterLink>
       </div>
       <p v-if="notice" class="notice error" role="alert">{{ notice }}</p>
@@ -92,7 +89,7 @@ async function anonymize() {
 
       <section>
         <div class="page-header">
-          <h2>Endereços</h2>
+          <h3>Endereços</h3>
           <button v-if="!customer.data.value.anonymized_at" type="button" @click="editAddress()">Adicionar endereço</button>
         </div>
         <div v-if="!customer.data.value.addresses.length" class="notice warning">
@@ -121,7 +118,7 @@ async function anonymize() {
       </section>
 
       <section>
-        <h2>Últimas compras</h2>
+        <h3>Últimas compras</h3>
         <p v-if="!customer.data.value.recent_orders.length" class="block muted">Este cliente ainda não comprou.</p>
         <div v-else class="table-scroll">
           <table>
@@ -140,7 +137,7 @@ async function anonymize() {
 
       <!-- Ações raras e definitivas ficam longe do Editar. -->
       <section v-if="isAdmin && !customer.data.value.anonymized_at" class="block lgpd">
-        <h2>Dados pessoais (LGPD)</h2>
+        <h3>Dados pessoais (LGPD)</h3>
         <p class="muted">Quando o cliente pede uma cópia dos dados dele, exporte. Quando pede a exclusão, anonimize: apaga os dados pessoais e mantém as vendas.</p>
         <div class="actions">
           <a :href="`/api/customers/${id}/export`" class="button" download>Exportar dados</a>

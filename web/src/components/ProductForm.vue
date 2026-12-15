@@ -1,16 +1,15 @@
 <script setup>
 import { ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
-import { fieldError as e } from '../composables/format.js';
+import { fieldError as e, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 
-const route = useRoute();
-const router = useRouter();
-const id = route.params.id;
+// id null: cadastro. Salvar devolve o item salvo; quem abriu o formulário decide o que mostrar.
+const { id } = defineProps({ id: { type: String, default: null } });
+const emit = defineEmits(['saved', 'cancel']);
 const FIELDS = ['name', 'sku', 'ean', 'brand', 'category_id', 'unit', 'ncm', 'price', 'cost', 'description',
   'weight_kg', 'height_cm', 'width_cm', 'length_cm', 'counter_reserve', 'sell_online', 'active'];
 
@@ -30,7 +29,7 @@ async function save() {
   try {
     const body = Object.fromEntries(Object.entries(form.value).map(([k, v]) => [k, v === '' ? null : v]));
     const p = id ? await api.patch(`/products/${id}`, body) : await api.post('/products', body);
-    router.push({ name: 'product', params: { id: p.id } });
+    emit('saved', p);
   } catch (x) {
     error.value = x;
   } finally {
@@ -56,8 +55,7 @@ async function createCategory() {
 </script>
 
 <template>
-  <RouterLink :to="id ? { name: 'product', params: { id } } : { name: 'products' }" class="back">{{ id ? 'Voltar ao produto' : 'Produtos' }}</RouterLink>
-  <h1>{{ id ? `Editar ${loader.data.value?.name ?? 'produto'}` : 'Cadastrar produto' }}</h1>
+  <h2>{{ id ? `Editar ${loader.data.value ? withBrand(loader.data.value) : 'produto'}` : 'Cadastrar produto' }}</h2>
   <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
     <form class="block form" novalidate @submit.prevent="save">
       <p v-if="error" class="notice error" role="alert">{{ error.fields ? 'Confira os campos marcados.' : error.message }}</p>
@@ -133,7 +131,7 @@ async function createCategory() {
       </fieldset>
 
       <div class="action-bar">
-        <RouterLink :to="id ? { name: 'product', params: { id } } : { name: 'products' }" class="button">Cancelar</RouterLink>
+        <button type="button" @click="emit('cancel')">Cancelar</button>
         <button type="submit" class="primary" :disabled="saving">{{ saving ? 'Salvando...' : 'Salvar produto' }}</button>
       </div>
     </form>

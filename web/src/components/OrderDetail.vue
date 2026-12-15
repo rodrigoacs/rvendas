@@ -12,7 +12,7 @@ import { useSession } from '../composables/useSession.js';
 
 const route = useRoute();
 const { isAdmin } = useSession();
-const id = route.params.id;
+const { id } = defineProps({ id: { type: String, required: true } });
 const order = useLoader(() => api.get(`/orders/${id}`));
 
 const canCancel = computed(() => {
@@ -37,14 +37,13 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'orders' }" class="back">Vendas</RouterLink>
   <LoadState :loading="order.loading.value && !order.data.value" :error="order.error.value" @retry="order.reload">
     <template v-if="order.data.value">
       <div v-if="route.query.completed && order.data.value.status === 'completed'" class="notice ok" role="status">
         Venda finalizada. O estoque já foi baixado.
       </div>
       <div class="page-header">
-        <h1>Venda nº {{ order.data.value.number }} <span class="badge" :class="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</span></h1>
+        <h2>Venda nº {{ order.data.value.number }} <span class="badge" :class="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</span></h2>
         <div class="actions">
           <button v-if="canCancel" type="button" class="danger" @click="canceling = true">Cancelar venda</button>
           <RouterLink :to="{ name: 'receipt', params: { id }, query: { format: 'a4' } }" class="button" target="_blank">Notinha A4</RouterLink>
@@ -107,7 +106,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
 
       <div class="grid summary">
         <section class="block">
-          <h2>Totais</h2>
+          <h3>Totais</h3>
           <dl class="values">
             <dt>Subtotal</dt><dd>{{ money(order.data.value.subtotal) }}</dd>
             <dt>Desconto na venda</dt><dd>{{ money(order.data.value.discount) }}</dd>
@@ -115,7 +114,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           </dl>
         </section>
         <section v-if="order.data.value.payments.length" class="block">
-          <h2>Pagamentos</h2>
+          <h3>Pagamentos</h3>
           <dl class="values">
             <template v-for="p in order.data.value.payments" :key="p.id">
               <dt>{{ p.method_name }}</dt>
@@ -128,7 +127,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           </dl>
         </section>
         <section v-if="order.data.value.margin" class="block">
-          <h2>Margem</h2>
+          <h3>Margem</h3>
           <dl class="values">
             <dt>Receita</dt><dd>{{ money(order.data.value.margin.revenue) }}</dd>
             <dt>Custo</dt><dd>{{ money(order.data.value.margin.cost) }}</dd>

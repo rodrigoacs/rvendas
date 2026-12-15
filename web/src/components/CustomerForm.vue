@@ -1,6 +1,5 @@
 <script setup>
 import { ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import AddressFields from '../components/AddressFields.vue';
 import FormField from '../components/FormField.vue';
@@ -9,9 +8,9 @@ import { addressFilled, emptyAddress } from '../composables/address.js';
 import { fieldError as e } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 
-const route = useRoute();
-const router = useRouter();
-const id = route.params.id;
+// id null: cadastro. Salvar devolve o item salvo; quem abriu o formulário decide o que mostrar.
+const { id } = defineProps({ id: { type: String, default: null } });
+const emit = defineEmits(['saved', 'cancel']);
 const FIELDS = ['type', 'name', 'trade_name', 'document', 'state_registration', 'email', 'phone', 'mobile', 'notes', 'marketing_opt_in', 'active'];
 
 const form = ref({ type: 'PF', marketing_opt_in: false, active: true });
@@ -31,7 +30,7 @@ async function save() {
     const body = Object.fromEntries(Object.entries(form.value).map(([k, v]) => [k, v === '' ? null : v]));
     if (!id && addressFilled(address.value)) body.addresses = [address.value];
     const c = id ? await api.patch(`/customers/${id}`, body) : await api.post('/customers', body);
-    router.push({ name: 'customer', params: { id: c.id } });
+    emit('saved', c);
   } catch (x) {
     error.value = x;
   } finally {
@@ -41,8 +40,7 @@ async function save() {
 </script>
 
 <template>
-  <RouterLink :to="id ? { name: 'customer', params: { id } } : { name: 'customers' }" class="back">{{ id ? 'Voltar ao cliente' : 'Clientes' }}</RouterLink>
-  <h1>{{ id ? `Editar ${loader.data.value?.name ?? 'cliente'}` : 'Cadastrar cliente' }}</h1>
+  <h2>{{ id ? `Editar ${loader.data.value?.name ?? 'cliente'}` : 'Cadastrar cliente' }}</h2>
   <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
     <form class="block form" novalidate @submit.prevent="save">
       <p v-if="error" class="notice error" role="alert">{{ error.fields ? 'Confira os campos marcados.' : error.message }}</p>
@@ -105,12 +103,12 @@ async function save() {
             <textarea :id="f.id" v-model="form.notes" />
           </FormField>
           <label v-if="id" class="check"><input v-model="form.active" type="checkbox" /> Cliente ativo</label>
-          <p v-if="id" class="muted">Os endereços ficam na página do cliente.</p>
+          <p v-if="id" class="muted">Os endereços ficam na ficha do cliente.</p>
         </div>
       </fieldset>
 
       <div class="action-bar">
-        <RouterLink :to="id ? { name: 'customer', params: { id } } : { name: 'customers' }" class="button">Cancelar</RouterLink>
+        <button type="button" @click="emit('cancel')">Cancelar</button>
         <button type="submit" class="primary" :disabled="saving">{{ saving ? 'Salvando...' : 'Salvar cliente' }}</button>
       </div>
     </form>

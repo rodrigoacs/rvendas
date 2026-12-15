@@ -2,9 +2,12 @@
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import DetailDialog from '../components/DetailDialog.vue';
+import ProductDetail from '../components/ProductDetail.vue';
+import ProductForm from '../components/ProductForm.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
-import { money, quantity as qty } from '../composables/format.js';
+import { money, quantity as qty, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -59,7 +62,7 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
         <tbody>
           <tr v-for="p in list.data.value?.items" :key="p.id" class="clickable" @click="router.push({ name: 'product', params: { id: p.id } })">
             <td>
-              <RouterLink :to="{ name: 'product', params: { id: p.id } }" @click.stop>{{ p.name }}</RouterLink><br />
+              <RouterLink :to="{ name: 'product', params: { id: p.id } }" @click.stop>{{ withBrand(p) }}</RouterLink><br />
               <small class="muted">{{ p.sku }}<template v-if="p.ean"> · {{ p.ean }}</template></small>
               <span v-if="!p.active" class="badge canceled">inativo</span>
             </td>
@@ -73,4 +76,5 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
     </div>
     <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
   </LoadState>
+  <DetailDialog title="Produto" :component="ProductDetail" :form="isAdmin ? ProductForm : null" @closed="list.reload" />
 </template>
