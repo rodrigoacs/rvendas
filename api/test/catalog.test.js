@@ -125,6 +125,6 @@ describe('preços por condição', () => {
     const brands = await admin.request('/api/products?name=CIMENTO');
     assert.deepEqual(brands.body.items.map((p) => p.sku).sort(), ['COND-1', 'COND-2']);
     const terms = await admin.request('/api/price-terms');
-    assert.deepEqual(terms.body.map((t) => t.code), ['cash', 'debit', 'store_credit', 'installments_3', 'installments_6', 'installments_12', 'pickup', 'authorized']);
+    assert.deepEqual(terms.body.map((t) => t.code), ['cash', 'debit', 'credit', 'installments_3', 'installments_6', 'installments_12', 'pickup', 'authorized']);
   });
 });

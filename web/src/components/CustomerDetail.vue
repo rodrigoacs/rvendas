@@ -118,7 +118,10 @@ async function anonymize() {
       </section>
 
       <section>
-        <h3>Últimas compras</h3>
+        <div class="page-header">
+          <h3>Últimas compras</h3>
+          <RouterLink v-if="isAdmin" :to="{ name: 'performance', query: { customer_id: id, from: 'all' } }">Ver compras no Desempenho</RouterLink>
+        </div>
         <p v-if="!customer.data.value.recent_orders.length" class="block muted">Este cliente ainda não comprou.</p>
         <div v-else class="table-scroll">
           <table>

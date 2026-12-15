@@ -1,11 +1,12 @@
 <script setup>
 // Painel de desempenho (admin): vendas do SIC e do RVendas juntas. Os filtros ficam na URL, então
 // o voltar do navegador desfaz o último clique e o endereço pode ser mandado para alguém.
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import BarList from '../components/BarList.vue';
 import LoadState from '../components/LoadState.vue';
+import Pagination from '../components/Pagination.vue';
 import TrendChart from '../components/TrendChart.vue';
 import { money, quantity as qty, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
@@ -16,6 +17,15 @@ const KEYS = ['from', 'to', 'seller', 'brand', 'product_id', 'customer_id'];
 const query = computed(() => Object.fromEntries(KEYS.filter((k) => route.query[k]).map((k) => [k, route.query[k]])));
 const board = useLoader(() => api.get(`/analytics?${new URLSearchParams(query.value)}`), { watchSource: () => query.value });
 const d = computed(() => board.data.value);
+
+// Vendas de um produto ou cliente: aparecem quando um deles está filtrado.
+const showSales = computed(() => !!(query.value.product_id || query.value.customer_id));
+const salesPage = ref(1);
+watch(query, () => (salesPage.value = 1));
+const sales = useLoader(
+  () => (showSales.value ? api.get(`/analytics/sales?${new URLSearchParams({ ...query.value, page: salesPage.value, per_page: 15 })}`) : null),
+  { watchSource: () => [query.value, salesPage.value] },
+);
 
 /** Troca filtros mantendo os outros; null tira o filtro. */
 function setFilters(changes) {
@@ -66,6 +76,7 @@ const facts = computed(() => {
     { label: 'ticket médio', value: money(ticket(t)), delta: delta(ticket(t), ticket(p)) },
     { label: 'clientes identificados', value: int.format(t.customers), delta: delta(t.customers, p.customers) },
     { label: 'itens vendidos', value: int.format(t.items), delta: delta(t.items, p.items) },
+    { label: 'clientes novos', value: int.format(d.value.new_customers), delta: null },
   ];
 });
 const revenueDelta = computed(() => d.value && delta(d.value.totals.revenue, d.value.previous.revenue));
@@ -80,6 +91,9 @@ const lists = computed(() => {
       key: s.name ?? '', label: s.name ?? 'Sem vendedor', detail: `${int.format(s.sales)} vendas`, value: s.revenue, pickable: !!s.name,
     })),
     weekdays: d.value.weekdays.map((w) => ({ key: w.day, label: WEEKDAYS[w.day], detail: `${int.format(w.sales)} vendas`, value: w.revenue })),
+    payments: d.value.payments.map((m) => ({ key: m.name, label: m.name, detail: `${int.format(m.sales)} vendas`, value: m.revenue })),
+    up: d.value.movers.up.map((m) => ({ key: m.id, label: withBrand(m), detail: `${money(m.before)} → ${money(m.now)}`, value: m.now - m.before })),
+    down: d.value.movers.down.map((m) => ({ key: m.id, label: withBrand(m), detail: `${money(m.before)} → ${money(m.now)}`, value: m.before - m.now })),
     customers: d.value.customers.map((c) => ({
       key: c.id, label: c.name, detail: `${c.sales} compras, a última em ${dateBr(c.last_sale)}`, value: c.revenue,
     })),
@@ -102,6 +116,8 @@ const abc = computed(() => {
   if (!a?.products_sold) return null;
   return { ...a, share: share.format(a.products_80 / a.products_sold) };
 });
+const plus = (v) => `+${money(v)}`;
+const minus = (v) => `−${money(v)}`;
 const best = computed(() => {
   const days = d.value?.weekdays ?? [];
   return days.length ? days.reduce((a, b) => (b.revenue > a.revenue ? b : a)) : null;
@@ -114,12 +130,11 @@ const best = computed(() => {
   </div>
 
   <form class="period" @submit.prevent>
-    <div class="presets" role="group" aria-label="Período">
+    <div class="segmented" role="group" aria-label="Período">
       <button
         v-for="p in presets"
         :key="p.label"
         type="button"
-        :class="{ on: isPreset(p) }"
         :aria-pressed="isPreset(p)"
         @click="setFilters({ from: p.from, to: p.to })"
       >{{ p.label }}</button>
@@ -173,12 +188,27 @@ const best = computed(() => {
           <BarList :items="lists.brands" :format="money" :selected="query.brand" pickable empty="Nenhuma venda de produto com marca." @pick="(i) => toggle('brand', i.key)" />
         </section>
         <section class="block">
+          <h2>Em alta</h2>
+          <p class="muted hint">Quanto mais faturaram que no período anterior.</p>
+          <BarList :items="lists.up" :format="plus" :selected="query.product_id" pickable empty="Nenhum produto cresceu." @pick="(i) => toggle('product_id', i.key)" />
+        </section>
+        <section class="block">
+          <h2>Em queda</h2>
+          <p class="muted hint">Quanto menos faturaram que no período anterior.</p>
+          <BarList :items="lists.down" :format="minus" :selected="query.product_id" pickable empty="Nenhum produto caiu." @pick="(i) => toggle('product_id', i.key)" />
+        </section>
+        <section class="block">
           <h2>Vendedores</h2>
           <BarList :items="lists.sellers" :format="money" :selected="query.seller" pickable @pick="(i) => toggle('seller', i.key)" />
         </section>
         <section class="block">
           <h2>Dia da semana</h2>
           <BarList :items="lists.weekdays" :format="money" />
+        </section>
+        <section class="block">
+          <h2>Formas de pagamento</h2>
+          <p class="muted hint">Só as vendas feitas no RVendas: o sistema antigo não guardava o pagamento.</p>
+          <BarList :items="lists.payments" :format="money" empty="Nenhuma venda do RVendas no período." />
         </section>
         <section class="block">
           <h2>Clientes que mais compram</h2>
@@ -196,6 +226,40 @@ const best = computed(() => {
           </ul>
         </section>
       </div>
+      <section v-if="showSales" class="related">
+        <h2>Vendas {{ d.filters.product_name ? `de ${d.filters.product_name}` : '' }}{{ d.filters.customer_name ? ` para ${d.filters.customer_name}` : '' }}</h2>
+        <LoadState
+          :loading="sales.loading.value && !sales.data.value"
+          :error="sales.error.value"
+          :empty="sales.data.value?.total === 0"
+          empty-message="Nenhuma venda com esses filtros."
+          @retry="sales.reload"
+        >
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Data</th><th>Venda</th><th>Itens</th><th class="wide-only">Cliente</th><th class="wide-only">Vendedor</th><th class="right">Valor</th></tr></thead>
+              <tbody>
+                <tr v-for="s in sales.data.value?.items" :key="s.sale_key">
+                  <td>{{ dateBr(s.sold_on) }}</td>
+                  <td>
+                    <RouterLink v-if="s.order_id" :to="{ name: 'order', params: { id: s.order_id } }">nº {{ s.number }}</RouterLink>
+                    <span v-else class="muted">sistema antigo</span>
+                  </td>
+                  <td>{{ s.products }}</td>
+                  <td class="wide-only">
+                    <RouterLink v-if="s.customer_id" :to="{ name: 'customer', params: { id: s.customer_id } }">{{ s.customer }}</RouterLink>
+                    <span v-else class="muted">Consumidor final</span>
+                  </td>
+                  <td class="wide-only">{{ s.seller ?? 'Sem vendedor' }}</td>
+                  <td class="right">{{ money(s.revenue) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <Pagination :page="sales.data.value?.page" :per-page="sales.data.value?.per_page" :total="sales.data.value?.total" @go="(p) => (salesPage = p)" />
+        </LoadState>
+      </section>
+      <p v-else class="muted hint">Clique num produto ou cliente para ver as vendas dele.</p>
       <p class="muted source">Inclui o histórico de vendas do sistema antigo e as vendas finalizadas no RVendas.</p>
     </div>
   </LoadState>
@@ -208,16 +272,6 @@ const best = computed(() => {
   align-items: end;
   gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-2);
-}
-.presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-.presets button.on {
-  background: var(--button-bg);
-  color: var(--on-button);
-  border-color: var(--button-bg);
 }
 .dates {
   display: flex;
@@ -317,6 +371,12 @@ const best = computed(() => {
 }
 .dormant small {
   font-size: 0.85rem;
+}
+.related {
+  margin-top: var(--space-4);
+}
+.related h2 {
+  font-size: 1.1rem;
 }
 .source {
   margin-top: var(--space-3);

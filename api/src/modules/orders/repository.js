@@ -3,7 +3,7 @@ import { createFilters, queryPage } from '../../db/sql.js';
 // Fuso da loja: "vendas do dia 10" são as do dia 10 no horário de Brasília, não em UTC.
 const LOCAL_DAY = (column) => `(${column} AT TIME ZONE 'America/Sao_Paulo')::date`;
 
-export function list(db, { status, customer_id, user_id, branch_id, from, to, number }, pagination) {
+export function list(db, { status, customer_id, user_id, branch_id, from, to, number, payment }, pagination) {
   const f = createFilters();
   if (branch_id) f.add('o.branch_id = ?', branch_id);
   if (status) f.add('o.status = ?', status);
@@ -12,12 +12,15 @@ export function list(db, { status, customer_id, user_id, branch_id, from, to, nu
   if (number) f.add('o.number = ?', number);
   if (from) f.add(`${LOCAL_DAY('o.created_at')} >= ?`, from);
   if (to) f.add(`${LOCAL_DAY('o.created_at')} <= ?`, to);
+  if (payment) f.add('EXISTS (SELECT 1 FROM order_payments p WHERE p.order_id = o.id AND p.method = ?)', payment);
   return queryPage(
     db,
     {
       sql: `SELECT o.id, o.number, o.status, o.total, o.created_at, o.completed_at,
                    c.name AS customer, u.name AS seller, b.name AS branch,
-                   (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) AS items
+                   (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) AS items,
+                   (SELECT string_agg(DISTINCT m.name, ', ') FROM order_payments p
+                      JOIN payment_methods m ON m.code = p.method WHERE p.order_id = o.id) AS payments
               FROM orders o
               LEFT JOIN customers c ON c.id = o.customer_id
               JOIN users u ON u.id = o.user_id
@@ -176,4 +179,36 @@ export async function marginByOrder(db, from, to, branchId) {
     [from, to, branchId],
   );
   return rows;
+}
+
+/** Números do fechamento de caixa do dia `date` (horário da loja), de uma loja ou de todas. */
+export async function cashClosing(db, date, branchId) {
+  const branch = '($2::bigint IS NULL OR o.branch_id = $2)';
+  const { rows } = await db.query(
+    `WITH done AS (
+       SELECT o.* FROM orders o
+        WHERE o.status = 'completed' AND ${LOCAL_DAY('o.completed_at')} = $1 AND ${branch})
+     SELECT (SELECT name FROM branches WHERE id = $2) AS branch,
+       (SELECT json_build_object('orders', count(*), 'subtotal', coalesce(sum(subtotal), 0),
+                                 'discount', coalesce(sum(discount), 0), 'total', coalesce(sum(total), 0)) FROM done) AS totals,
+       (SELECT coalesce(json_agg(x ORDER BY x.total DESC), '[]') FROM (
+          SELECT m.code, m.name, count(DISTINCT p.order_id) AS orders, sum(p.amount) AS total,
+                 sum(round(p.amount * p.fee_percent / 100, 2)) AS fee,
+                 sum(p.amount_received) AS received, sum(p.change) AS change
+            FROM order_payments p JOIN done d ON d.id = p.order_id JOIN payment_methods m ON m.code = p.method
+           GROUP BY m.code, m.name) x) AS payments,
+       (SELECT coalesce(json_agg(x ORDER BY x.total DESC), '[]') FROM (
+          SELECT u.name, count(*) AS orders, sum(d.total) AS total
+            FROM done d JOIN users u ON u.id = d.user_id GROUP BY u.name) x) AS sellers,
+       (SELECT json_build_object('orders', count(*), 'total', coalesce(sum(total), 0))
+          FROM orders o WHERE o.status = 'canceled' AND ${LOCAL_DAY('o.canceled_at')} = $1 AND ${branch}) AS canceled,
+       (SELECT count(*) FROM orders o WHERE o.status = 'open' AND ${branch})::int AS still_open,
+       (SELECT coalesce(json_agg(x ORDER BY x.completed_at), '[]') FROM (
+          SELECT d.id, d.number, d.completed_at, d.total, c.name AS customer, u.name AS seller,
+                 (SELECT json_agg(json_build_object('name', m.name, 'amount', p.amount))
+                    FROM order_payments p JOIN payment_methods m ON m.code = p.method WHERE p.order_id = d.id) AS payments
+            FROM done d LEFT JOIN customers c ON c.id = d.customer_id JOIN users u ON u.id = d.user_id) x) AS orders`,
+    [date, branchId],
+  );
+  return rows[0];
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import BranchFilter from '../components/BranchFilter.vue';
@@ -13,7 +13,25 @@ import { useSession } from '../composables/useSession.js';
 
 const router = useRouter();
 const { isAdmin } = useSession();
-const filters = reactive({ number: '', status: '', from: '', to: '', branch_id: '' });
+const filters = reactive({ number: '', status: '', from: '', to: '', branch_id: '', payment: '' });
+const methods = useLoader(() => api.get('/payment-methods'));
+
+// Atalhos de dia no horário da loja: "hoje" e "ontem" preenchem o De e o Até.
+const localDay = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const days = [['Hoje', 0], ['Ontem', -1]].map(([label, offset]) => ({ label, offset }));
+const isDay = (offset) => filters.from === localDay(offset) && filters.to === localDay(offset);
+function pickDay(offset) {
+  const day = isDay(offset) ? '' : localDay(offset); // clicar de novo tira o filtro
+  Object.assign(filters, { from: day, to: day });
+  page.value = 1;
+}
+// O fechamento abre no dia filtrado (se for um dia só) ou em hoje, na loja filtrada.
+const closing = computed(() => ({
+  name: 'cash-closing',
+  query: Object.fromEntries(Object.entries({
+    date: filters.from && filters.from === filters.to ? filters.from : '', branch_id: filters.branch_id,
+  }).filter(([, v]) => v)),
+}));
 const page = ref(1);
 const list = useLoader(
   () => api.get(`/orders?${new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), page: page.value })}`),
@@ -24,7 +42,13 @@ const list = useLoader(
 <template>
   <div class="page-header">
     <h1>Vendas</h1>
-    <RouterLink :to="{ name: 'sale' }" class="button primary">Nova venda</RouterLink>
+    <div class="actions">
+      <RouterLink :to="closing" class="button" target="_blank">Fechamento de caixa</RouterLink>
+      <RouterLink :to="{ name: 'sale' }" class="button primary">Nova venda</RouterLink>
+    </div>
+  </div>
+  <div class="segmented days" role="group" aria-label="Dia">
+    <button v-for="d in days" :key="d.label" type="button" :aria-pressed="isDay(d.offset)" @click="pickDay(d.offset)">{{ d.label }}</button>
   </div>
   <form class="filters" role="search" @submit.prevent>
     <div class="field"><label for="f-number">Nº da venda</label><input id="f-number" v-model="filters.number" inputmode="numeric" @input="page = 1" /></div>
@@ -36,6 +60,13 @@ const list = useLoader(
     </div>
     <div class="field"><label for="f-from">De</label><input id="f-from" v-model="filters.from" type="date" @change="page = 1" /></div>
     <div class="field"><label for="f-to">Até</label><input id="f-to" v-model="filters.to" type="date" @change="page = 1" /></div>
+    <div class="field">
+      <label for="f-payment">Pagamento</label>
+      <select id="f-payment" v-model="filters.payment" @change="page = 1">
+        <option value="">Todos</option>
+        <option v-for="m in methods.data.value" :key="m.code" :value="m.code">{{ m.name }}</option>
+      </select>
+    </div>
     <BranchFilter v-if="isAdmin" v-model="filters.branch_id" @change="page = 1" />
   </form>
   <LoadState
@@ -47,13 +78,14 @@ const list = useLoader(
   >
     <div class="table-scroll">
       <table>
-        <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th class="wide-only">Vendedor</th><th v-if="isAdmin" class="wide-only">Loja</th><th>Situação</th><th class="right">Total</th></tr></thead>
+        <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th class="wide-only">Vendedor</th><th class="wide-only">Pagamento</th><th v-if="isAdmin" class="wide-only">Loja</th><th>Situação</th><th class="right">Total</th></tr></thead>
         <tbody>
           <tr v-for="o in list.data.value?.items" :key="o.id" class="clickable" @click="router.push({ name: 'order', params: { id: o.id } })">
             <td><RouterLink :to="{ name: 'order', params: { id: o.id } }" class="num" @click.stop>{{ o.number }}</RouterLink></td>
             <td>{{ dateTime(o.completed_at ?? o.created_at) }}</td>
             <td>{{ o.customer ?? 'Consumidor final' }}</td>
             <td class="wide-only">{{ o.seller }}</td>
+            <td class="wide-only">{{ o.payments }}</td>
             <td v-if="isAdmin" class="wide-only">{{ o.branch }}</td>
             <td><span class="badge" :class="o.status">{{ ORDER_STATUS[o.status] }}</span></td>
             <td class="right">{{ money(o.total) }}</td>
@@ -65,3 +97,9 @@ const list = useLoader(
   </LoadState>
   <DetailDialog title="Venda" :component="OrderDetail" @closed="list.reload" />
 </template>
+
+<style scoped>
+.days {
+  margin-bottom: var(--space-2);
+}
+</style>

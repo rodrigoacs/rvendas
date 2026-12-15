@@ -12,6 +12,8 @@ import * as repo from './repository.js';
 
 const STATUS_LABELS = { open: 'aberto', completed: 'finalizado', canceled: 'cancelado' };
 const isAdmin = (user) => user.role === 'admin';
+// Formas de pagamento em que o cliente paga depois: a venda precisa dizer quem é.
+const NEEDS_CUSTOMER = new Set(['store_credit', 'signed_note']);
 
 /** Soma receita, custo, taxa e margem de várias linhas (itens ou pedidos) em centavos. */
 function summarizeMargin(rows) {
@@ -135,10 +137,26 @@ function validateItem(body, { partial, terms = [] }) {
   return v.finish();
 }
 
+// O operador só vê a própria loja; o admin escolhe (ou vê todas).
+const branchFor = (query, user) => (isAdmin(user) ? Number(query.branch_id) || undefined : user.branch_id);
+
 export async function list(query, user) {
   const page = parsePagination(query);
-  const branchId = isAdmin(user) ? Number(query.branch_id) || undefined : user.branch_id;
-  return pagedResponse(await repo.list(pool, { ...query, branch_id: branchId }, page), page);
+  return pagedResponse(await repo.list(pool, { ...query, branch_id: branchFor(query, user) }, page), page);
+}
+
+/**
+ * Fechamento de caixa de um dia (padrão: hoje) e de uma loja: vendas finalizadas no dia somadas
+ * por forma de pagamento e por vendedor, troco do dinheiro, canceladas no dia e vendas ainda abertas.
+ */
+export async function cashClosing(query, user) {
+  const v = createValidator(query);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const date = v.date('date', { fallback: today });
+  v.id('branch_id');
+  v.finish();
+  const branchId = branchFor(query, user) ?? null;
+  return { date, ...(await repo.cashClosing(pool, date, branchId)) };
 }
 
 export const find = (id, user) => detail(pool, id, user);
@@ -242,14 +260,17 @@ function validateCompletion(body, user, methods) {
 }
 
 export async function complete(id, body, user) {
-  const { force, reason, payments } = validateCompletion(body, user, await listMethods(pool));
+  const methods = await listMethods(pool);
+  const { force, reason, payments } = validateCompletion(body, user, methods);
   return inTransaction(async (db) => {
     const order = await lockOpen(db, id, user);
     const items = await repo.items(db, id);
     if (!items.length) throw invalidData({ items: 'O pedido não tem itens' });
 
-    if (!order.customer_id && payments.some((p) => p.method === 'store_credit')) {
-      throw invalidData({ customer_id: 'Venda no crediário precisa de cliente' });
+    const later = payments.find((p) => NEEDS_CUSTOMER.has(p.method));
+    if (!order.customer_id && later) {
+      const name = methods.find((m) => m.code === later.method).name;
+      throw invalidData({ customer_id: `Venda com ${name.toLowerCase()} precisa de cliente` });
     }
     const paid = payments.reduce((t, p) => t + toCents(p.amount), 0);
     if (paid !== toCents(order.total)) {

@@ -105,14 +105,6 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 
 <style scoped>
 /* Papel: preto no branco, sem cor da marca. Térmica imprime só preto e a A4 sai em impressora comum. */
-.print-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--glass);
-  border-bottom: 1px solid var(--border-light);
-}
 .receipt {
   background: #fff;
   color: #000;
@@ -227,9 +219,6 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
   text-align: center;
 }
 @media print {
-  .print-bar {
-    display: none;
-  }
   .receipt {
     margin: 0;
     border: none;
@@ -239,10 +228,3 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 }
 </style>
 
-<style>
-@media print {
-  body {
-    background: #fff;
-  }
-}
-</style>

@@ -1,4 +1,5 @@
 import { pool } from '../../db/pool.js';
+import { pagedResponse, parsePagination } from '../../lib/pagination.js';
 import { createValidator } from '../../lib/validation.js';
 import * as repo from './repository.js';
 
@@ -12,14 +13,12 @@ function granularityFor(from, to) {
   return days <= 62 ? 'day' : days <= 1100 ? 'month' : 'year';
 }
 
-/**
- * Painel de desempenho. Filtros: from e to (padrão: os 12 meses até a última venda), seller,
- * brand, product_id e customer_id. Compara com o período anterior de mesmo tamanho.
- */
-export async function dashboard(query) {
+/** Filtros do painel, iguais no painel e na lista de vendas. */
+async function readFilters(query) {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const range = await repo.bounds(pool);
-  const v = createValidator(query);
+  // from=all: desde a primeira venda (os links das fichas de produto e cliente).
+  const v = createValidator(query.from === 'all' ? { ...query, from: range.first ?? today } : query);
   const to = v.date('to', { fallback: range.last ?? today });
   const from = v.date('from', { fallback: iso(toMs(to ?? today) - 364 * DAY) });
   const filters = {
@@ -31,23 +30,41 @@ export async function dashboard(query) {
   };
   if (from && to && from > to) v.error('from', 'O início precisa ser antes do fim');
   v.finish();
+  return { filters, range: { first: range.first ?? today, last: range.last ?? today } };
+}
 
+/** Vendas que batem com os filtros do painel, paginadas. */
+export async function salesList(query) {
+  const { filters } = await readFilters(query);
+  const page = parsePagination(query);
+  return pagedResponse(await repo.sales(pool, filters, page), page);
+}
+
+/**
+ * Painel de desempenho. Filtros: from e to (padrão: os 12 meses até a última venda), seller,
+ * brand, product_id e customer_id. Compara com o período anterior de mesmo tamanho.
+ */
+export async function dashboard(query) {
+  const { filters, range } = await readFilters(query);
+  const { from, to } = filters;
   const length = toMs(to) - toMs(from);
   const previous = { ...filters, to: iso(toMs(from) - DAY), from: iso(toMs(from) - DAY - length) };
   const granularity = granularityFor(from, to);
-  const [data, before, dormant, names] = await Promise.all([
+  const [data, before, dormant, names, movers] = await Promise.all([
     repo.breakdown(pool, filters, granularity),
     repo.totals(pool, previous),
     repo.dormant(pool, filters),
     repo.filterNames(pool, filters.productId, filters.customerId),
+    repo.movers(pool, filters, previous.from),
   ]);
   const { productId, customerId, ...rest } = filters;
   return {
     filters: { ...rest, product_id: productId, customer_id: customerId, ...names },
-    range: { first: range.first ?? today, last: range.last ?? today },
+    range,
     granularity,
     previous: { from: previous.from, to: previous.to, ...before },
     ...data,
     dormant,
+    movers,
   };
 }

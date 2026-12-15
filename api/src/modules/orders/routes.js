@@ -4,6 +4,8 @@ import * as service from './service.js';
 export const orderRoutes = Router();
 
 orderRoutes.get('/', async (req, res) => res.json(await service.list(req.query, req.user)));
+// Antes de /:id, para "cash-closing" não ser lido como id.
+orderRoutes.get('/cash-closing', async (req, res) => res.json(await service.cashClosing(req.query, req.user)));
 orderRoutes.post('/', async (req, res) => res.status(201).json(await service.open(req.body, req.user)));
 orderRoutes.get('/:id', async (req, res) => res.json(await service.find(req.params.id, req.user)));
 orderRoutes.patch('/:id', async (req, res) => res.json(await service.update(req.params.id, req.body, req.user)));

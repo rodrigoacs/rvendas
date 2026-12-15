@@ -251,13 +251,13 @@ describe('condições de preço', () => {
     assert.equal(ok.body.items[0].unit_price, 31);
     const unknown = await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'fiado' });
     assert.equal(unknown.status, 422);
-    assert.match(unknown.body.error.fields.price_term, /Crediário 30 dias/);
+    assert.match(unknown.body.error.fields.price_term, /Crédito à vista/);
   });
 
   it('crediário exige cliente na venda', async () => {
     const id = await product({ price: 20 });
     const order = await open();
-    await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'store_credit' });
+    await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'credit' });
     const denied = await complete(operator, order, { payments: [{ method: 'store_credit', amount: 20 }] });
     assert.equal(denied.status, 422);
     assert.ok(denied.body.error.fields.customer_id);
@@ -265,5 +265,53 @@ describe('condições de preço', () => {
     await operator.request(`/api/orders/${order}`, { method: 'PATCH', body: { customer_id: customer.body.id } });
     const done = await complete(operator, order, { payments: [{ method: 'store_credit', amount: 20 }] });
     assert.equal(done.status, 200);
+  });
+});
+
+describe('nota assinada, filtro por pagamento e fechamento de caixa', () => {
+  it('nota assinada exige cliente', async () => {
+    const id = await product({ price: 15 });
+    const order = await open();
+    await addItem(operator, order, { product_id: id, quantity: 1 });
+    const denied = await complete(operator, order, { payments: [{ method: 'signed_note', amount: 15 }] });
+    assert.equal(denied.status, 422);
+    assert.equal(denied.body.error.fields.customer_id, 'Venda com nota assinada precisa de cliente');
+  });
+
+  it('filtra a lista por forma de pagamento e mostra as formas de cada venda', async () => {
+    const id = await product({ price: 30 });
+    const order = await open();
+    await addItem(operator, order, { product_id: id, quantity: 1 });
+    await complete(operator, order, { payments: [{ method: 'pix', amount: 10 }, { method: 'debit', amount: 20 }] });
+    const pix = (await operator.request('/api/orders?payment=pix&status=completed')).body.items;
+    assert.ok(pix.some((o) => o.id === order));
+    assert.equal(pix.find((o) => o.id === order).payments, 'Cartão de débito, Pix');
+    const credit = (await operator.request('/api/orders?payment=credit')).body.items;
+    assert.ok(!credit.some((o) => o.id === order));
+  });
+
+  it('fecha o caixa do dia por forma de pagamento, com o troco e as canceladas', async () => {
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const before = (await admin.request(`/api/orders/cash-closing?date=${today}`)).body;
+    const id = await product({ price: 40 });
+    const sold = await open();
+    await addItem(operator, sold, { product_id: id, quantity: 1 });
+    await complete(operator, sold, { payments: [{ method: 'cash', amount: 40, amount_received: 50 }] });
+    const canceled = await open();
+    await operator.request(`/api/orders/${canceled}/cancel`, { method: 'POST', body: {} });
+
+    const { status, body } = await admin.request(`/api/orders/cash-closing?date=${today}`);
+    assert.equal(status, 200);
+    assert.equal(body.date, today);
+    assert.equal(body.totals.orders, before.totals.orders + 1);
+    assert.equal(body.totals.total, before.totals.total + 40);
+    const cash = body.payments.find((p) => p.code === 'cash');
+    const cashBefore = before.payments.find((p) => p.code === 'cash');
+    assert.equal(cash.total, (cashBefore?.total ?? 0) + 40);
+    assert.equal(cash.change, (cashBefore?.change ?? 0) + 10);
+    assert.equal(body.canceled.orders, before.canceled.orders + 1);
+    assert.deepEqual(body.orders.find((o) => o.id === sold).payments, [{ name: 'Dinheiro', amount: 40 }]);
+    assert.equal((await admin.request('/api/orders/cash-closing?date=2001-01-01')).body.totals.orders, 0);
+    assert.equal((await admin.request('/api/orders/cash-closing?date=ontem')).status, 422);
   });
 });

@@ -56,7 +56,7 @@ describe('parseProduct', () => {
     assert.deepEqual(parse('CIMENTO LIZ CP2 (DEBITO)'), ['debit', 'CIMENTO CP2', 'LIZ']);
     assert.deepEqual(parse('CIMENTO LIZ CP2 (VALOR AUTORIZADO)'), ['authorized', 'CIMENTO CP2', 'LIZ']);
     assert.deepEqual(parse('CIMENTO TUPI RETIRAR LOJA', 'TUPI'), ['pickup', 'CIMENTO TUPI', 'TUPI']);
-    assert.deepEqual(parse('TUBO 50 MM PLASTUBOS 30DIAS'), ['store_credit', 'TUBO 50 MM', 'PLASTUBOS']);
+    assert.deepEqual(parse('TUBO 50 MM PLASTUBOS 30DIAS'), ['credit', 'TUBO 50 MM', 'PLASTUBOS']);
     assert.deepEqual(parse('TUBO 50 MM PLASTUBOS AV'), ['cash', 'TUBO 50 MM', 'PLASTUBOS']);
     assert.deepEqual(parse('TIJOLO 8 FUROS 3 VEZES'), ['installments_3', 'TIJOLO 8 FUROS', null]);
     // Sem a marca o nome ficaria sem palavra: a marca fica também no nome.
@@ -89,7 +89,7 @@ describe('importação de produtos', () => {
     assert.deepEqual([first.ok, first.products, first.merged, first.review.length], [6, 1, 1, 6]);
     const [p] = await cement();
     assert.deepEqual([p.name, p.brand, p.price], ['CIMENTO', 'CSN', 33.9]);
-    assert.deepEqual(p.prices, { debit: 34.5, store_credit: 35.5, installments_3: 36.9, installments_6: 38.9, installments_12: 41.9 });
+    assert.deepEqual(p.prices, { debit: 34.5, credit: 35.5, installments_3: 36.9, installments_6: 38.9, installments_12: 41.9 });
 
     await legacy.importProducts(ctx.pool, variants(42.5), { userId, brands: ['CSN'] });
     const again = await cement();

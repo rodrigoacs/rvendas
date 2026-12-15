@@ -122,7 +122,7 @@ const UNIT_ALIASES = { MT: 'M', MTR: 'M', MTS: 'M', 'M³': 'M3', LT: 'L', LTR: '
 const TERM_PATTERNS = [
   ['authorized', /\(?\s*VALOR AUTORIZADO\s*\)?/u],
   ['pickup', /\bRETIRAR (NA )?LOJA\b/u],
-  ['store_credit', /\b30 ?DIAS( CR[EÉ]DITO)?\b|\bA PRAZO\b|\bAP$/u],
+  ['credit', /\b30 ?DIAS( CR[EÉ]DITO)?\b|\bA PRAZO\b|\bAP$/u],
   ['installments_12', /\b(A )?12 ?VEZES\b|\b(A )?12 ?X$/u],
   ['installments_6', /\b(A )?6 ?VEZES\b|\b(A )?6 ?X$/u],
   ['installments_3', /\b(A )?3 ?VEZES\b|\b(A )?3 ?X$/u],

@@ -53,12 +53,35 @@ describe('painel de desempenho', () => {
   it('filtra por marca, vendedor, produto e cliente, com o nome do filtro', async () => {
     assert.equal((await board('&brand=CSN')).body.totals.revenue, 100);
     assert.equal((await board('&seller=Bia')).body.totals.revenue, 60);
+    const all = (await admin.request('/api/analytics?from=all&to=2026-03-31')).body;
+    assert.equal(all.filters.from, '2025-10-01');
+    assert.equal(all.totals.revenue, 250);
     const byProduct = (await board(`&product_id=${ids.sand}`)).body;
     assert.equal(byProduct.totals.revenue, 80);
     assert.equal(byProduct.filters.product_name, 'AREIA');
     const byCustomer = (await board(`&customer_id=${ids.customer}`)).body;
     assert.equal(byCustomer.totals.revenue, 120);
     assert.equal(byCustomer.filters.customer_name, 'Maria');
+  });
+
+  it('conta clientes novos, produtos em alta e em queda', async () => {
+    const { body } = await board();
+    // Maria comprou antes de março: não é nova.
+    assert.equal(body.new_customers, 0);
+    assert.deepEqual(body.movers.up.map((m) => [m.name, m.before, m.now]), [['AREIA', 0, 80], ['CIMENTO', 50, 100]]);
+    assert.deepEqual(body.movers.down, []);
+    assert.deepEqual(body.payments, []);
+  });
+
+  it('lista as vendas de um cliente e de um produto', async () => {
+    const byCustomer = (await admin.request(`/api/analytics/sales?from=2025-01-01&to=2026-12-31&customer_id=${ids.customer}`)).body;
+    assert.equal(byCustomer.total, 3);
+    assert.deepEqual(byCustomer.items[0], {
+      sale_key: 'sic-1', sold_on: '2026-03-02', seller: 'Ana', customer_id: ids.customer, revenue: 120, items: 2,
+      products: '2 UN CIMENTO · 1 UN AREIA', customer: 'Maria', order_id: null, number: null,
+    });
+    const byProduct = (await admin.request(`/api/analytics/sales?from=2026-03-01&to=2026-03-31&product_id=${ids.sand}`)).body;
+    assert.deepEqual(byProduct.items.map((s) => [s.sale_key, s.revenue, s.products]), [['sic-2', 60, '3 UN AREIA'], ['sic-1', 20, '1 UN AREIA']]);
   });
 
   it('lista quem comprou 3 vezes ou mais e sumiu há mais de 3 meses', async () => {

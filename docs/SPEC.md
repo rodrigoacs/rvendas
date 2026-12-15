@@ -58,8 +58,8 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - Quantidades são `numeric(12,3)`, porque a loja vende por metro e por quilo. Valores em dinheiro
   são `numeric(12,2)`.
 - O produto tem `price` (venda à vista) e `cost` (último custo de compra), usado para a margem.
-- **Condições de preço** (`price_terms`): `cash` (à vista), `debit`, `store_credit` (crediário 30
-  dias), `installments_3`, `installments_6`, `installments_12`, `pickup` (retirar na loja) e
+- **Condições de preço** (`price_terms`): `cash` (à vista), `debit`, `credit` (crédito à vista,
+  cartão em 1x), `installments_3`, `installments_6`, `installments_12`, `pickup` (retirar na loja) e
   `authorized` (valor autorizado, `admin_only`). O preço à vista é `products.price`; o das outras
   condições fica em `product_prices` (`product_id`, `price_term`, `price`, `legacy_code`).
 - Peso e medidas são sempre **com a embalagem final**, já que os marketplaces cobram frete e
@@ -92,7 +92,7 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - `branches`: as lojas da empresa, com `name` (único), `address`, `phone` e `whatsapp`, que saem na
   notinha das vendas daquela loja. `users.branch_id` e `orders.branch_id` apontam para ela; sem loja
   informada, o usuário fica na primeira e a venda herda a loja do vendedor (gatilho no banco).
-- `payment_methods`: `code` (`cash`, `pix`, `debit`, `credit`, `store_credit`), `name`,
+- `payment_methods`: `code` (`cash`, `pix`, `debit`, `credit`, `store_credit`, `signed_note`), `name`,
   `fee_percent` e `active`. O admin configura as taxas da maquininha.
 
 ## 4. Regras de negócio
@@ -185,8 +185,8 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
   condições (o cimento em 12x, a areia à vista). O preço sai de `product_prices` daquela condição;
   sem preço próprio, vale o à vista. `authorized` só o admin usa, porque é preço abaixo do à vista.
   As formas de pagamento não dependem da condição; só a soma precisa fechar o total.
-- **Crediário:** pagamento `store_credit` exige cliente na venda. Controle de contas a receber
-  fica para outra fase.
+- **Crediário e nota assinada:** pagamento `store_credit` ou `signed_note` (o cliente assina a nota e
+  paga depois) exige cliente na venda. Controle de contas a receber fica para outra fase.
 - **Desconto:** por item ou no total do pedido. O desconto do pedido é rateado entre os itens na
   proporção do valor de cada um, para a margem por item sair certa. O operador pode dar até
   `OPERATOR_MAX_DISCOUNT` % sobre o subtotal. Acima disso, só o admin (403).
@@ -282,7 +282,8 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | GET | /api/price-terms | logado | Condições de preço, na ordem de exibição |
 | GET | /api/payment-methods | logado | Listar |
 | PATCH | /api/payment-methods/:code | admin | Editar taxa, ativar/desativar |
-| GET | /api/orders | logado | Listar, filtros `status`, `customer_id`, `user_id`, `branch_id` (só admin), `from`, `to`; operador só vê a loja dele |
+| GET | /api/orders | logado | Listar, filtros `status`, `customer_id`, `user_id`, `branch_id` (só admin), `from`, `to`, `payment` (código da forma); cada pedido traz as formas usadas; operador só vê a loja dele |
+| GET | /api/orders/cash-closing | logado | Fechamento de caixa `?date=&branch_id=` (padrão: hoje; operador fica na loja dele): totais das finalizadas no dia, por forma de pagamento (com taxa, recebido e troco), por vendedor, canceladas no dia, abertas e a lista das vendas |
 | POST | /api/orders | operador+ | Abrir `{ customer_id?, notes? }` |
 | GET | /api/orders/:id | logado | Detalhe com itens e pagamentos (margem só para admin) |
 | PATCH | /api/orders/:id | operador+ | Cliente, desconto do pedido, observações (só `open`) |
@@ -290,7 +291,8 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | PATCH/DELETE | /api/orders/:id/items/:item_id | operador+ | Alterar quantidade ou desconto / remover |
 | POST | /api/orders/:id/complete | operador+ | `{ payments: [...], force?, reason? }`; `force` só admin |
 | POST | /api/orders/:id/cancel | operador+ / admin | `{ reason }`; pedido finalizado só admin |
-| GET | /api/analytics | admin | Painel de desempenho: `?from=&to=&seller=&brand=&product_id=&customer_id=`; totais e período anterior, série, rankings, dia da semana, curva ABC e clientes para reativar |
+| GET | /api/analytics | admin | Painel de desempenho: `?from=&to=&seller=&brand=&product_id=&customer_id=`; totais e período anterior, série, rankings, dia da semana, curva ABC, clientes para reativar, clientes novos, produtos em alta e em queda e formas de pagamento (só vendas do RVendas); `from=all` começa na primeira venda |
+| GET | /api/analytics/sales | admin | Vendas (do SIC e do RVendas) com os mesmos filtros, paginadas, a mais recente primeiro |
 | GET | /api/reports/margin | admin | `?from=&to=&branch_id=`: pedidos do período com margem, e o total |
 | GET | /api/health | — | Health check (consulta o banco) |
 
@@ -323,15 +325,20 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
 - **Notinha:** um componente de impressão único, com CSS `@media print` e `@page` para cada
   formato (`size: 80mm auto` e `A4`), margens zeradas na térmica e só a notinha
   visível na impressão. Rota própria (`/orders/:id/receipt?format=`) para abrir e imprimir.
-- **Vendas:** lista de pedidos com filtros, detalhe, reimpressão da notinha e cancelamento (admin
-  para finalizados)
+- **Vendas:** lista de pedidos com filtros (inclusive forma de pagamento e os atalhos Hoje e Ontem),
+  detalhe, reimpressão da notinha e cancelamento (admin para finalizados). O histórico do SIC não
+  aparece aqui: não tem pagamento, número nem baixa de estoque; ele fica no Desempenho.
+- **Fechamento de caixa:** botão em Vendas que abre, em outra aba, o relatório do dia filtrado (ou de
+  hoje) para conferir a gaveta e imprimir em A4 (`/cash-closing?date=&branch_id=`).
 - **Loja** (admin): dados da loja, rodapé e formato padrão da notinha
 - **Desempenho** (admin): faturamento do período com a variação sobre o período anterior de mesmo
   tamanho, gráfico no tempo (com tabela), produtos, marcas, vendedores, dia da semana, clientes que
   mais compram, curva ABC e clientes para reativar (3 compras ou mais, sem comprar há mais de 3
   meses). Atalhos de período contados da última venda. Clicar num produto, marca, vendedor ou
-  cliente filtra o painel inteiro; os filtros ficam na URL. Lê a view `sales_facts`, que junta o
-  histórico do SIC e as vendas finalizadas no RVendas.
+  cliente filtra o painel inteiro; os filtros ficam na URL. Com um produto ou cliente filtrado, lista
+  as vendas dele. As fichas de produto e cliente levam ao painel já filtrado, desde a primeira venda.
+  Mostra também clientes novos, produtos em alta e em queda e formas de pagamento. Lê a view
+  `sales_facts`, que junta o histórico do SIC e as vendas finalizadas no RVendas.
 - **Margem** (admin): relatório por período, com a margem de cada pedido e o total, e destaque para itens
   `missing_cost` e margem negativa
 - **Formas de pagamento** (admin): taxas

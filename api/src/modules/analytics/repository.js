@@ -1,4 +1,4 @@
-import { createFilters } from '../../db/sql.js';
+import { createFilters, queryPage } from '../../db/sql.js';
 
 // Vendas do período com os filtros do painel; cada consulta abaixo agrega em cima dela.
 function facts({ from, to, seller, brand, productId, customerId }) {
@@ -63,7 +63,17 @@ export async function breakdown(db, filters, granularity) {
        (SELECT json_build_object('products_sold', count(*), 'products_80', count(*) FILTER (WHERE before < 0.8 * total))
           FROM (SELECT sum(sum(revenue)) OVER (ORDER BY sum(revenue) DESC, product_id ROWS UNBOUNDED PRECEDING) - sum(revenue) AS before,
                        sum(sum(revenue)) OVER () AS total
-                  FROM f GROUP BY product_id) x) AS abc`,
+                  FROM f GROUP BY product_id) x) AS abc,
+       -- Formas de pagamento: só as vendas do RVendas (o SIC não guardou o pagamento da maioria).
+       (SELECT coalesce(json_agg(x ORDER BY x.revenue DESC), '[]') FROM (
+          SELECT m.name, sum(p.amount) AS revenue, count(DISTINCT p.order_id) AS sales
+            FROM order_payments p JOIN payment_methods m ON m.code = p.method
+           WHERE 'rv-' || p.order_id IN (SELECT sale_key FROM f)
+           GROUP BY m.name) x) AS payments,
+       -- Clientes cuja primeira compra (em todo o histórico) caiu no período.
+       (SELECT count(*) FROM (SELECT DISTINCT customer_id FROM f WHERE customer_id IS NOT NULL) c
+         WHERE NOT EXISTS (SELECT 1 FROM sales_facts s WHERE s.customer_id = c.customer_id AND s.sold_on < $${n + 1}::date))::int
+         AS new_customers`,
     [...params, filters.from, filters.to],
   );
   return rows[0];
@@ -90,6 +100,48 @@ export async function dormant(db, filters) {
     [...params, filters.to],
   );
   return rows;
+}
+
+/**
+ * Produtos que mais cresceram e mais caíram em faturamento sobre o período anterior
+ * (`previousFrom` até a véspera de `filters.from`), com os mesmos filtros.
+ */
+export async function movers(db, filters, previousFrom) {
+  const { cte, params } = facts({ ...filters, from: previousFrom });
+  const n = params.length;
+  const { rows } = await db.query(
+    `${cte}, d AS (
+       SELECT product_id AS id, product AS name, brand,
+              coalesce(sum(revenue) FILTER (WHERE sold_on >= $${n + 1}::date), 0) AS now,
+              coalesce(sum(revenue) FILTER (WHERE sold_on < $${n + 1}::date), 0) AS before
+         FROM f GROUP BY product_id, product, brand)
+     SELECT (SELECT coalesce(json_agg(x), '[]') FROM (
+               SELECT * FROM d WHERE now > before ORDER BY now - before DESC LIMIT 5) x) AS up,
+            (SELECT coalesce(json_agg(x), '[]') FROM (
+               SELECT * FROM d WHERE before > now ORDER BY before - now DESC LIMIT 5) x) AS down`,
+    [...params, filters.from],
+  );
+  return rows[0];
+}
+
+/**
+ * Vendas (não itens) com os filtros, a mais recente primeiro: o que um produto ou cliente vendeu.
+ * Com filtro de produto ou marca, os itens e o valor são só os que batem com o filtro.
+ */
+export function sales(db, filters, pagination) {
+  const { cte, params } = facts(filters);
+  return queryPage(db, {
+    sql: `${cte}
+          SELECT s.*, c.name AS customer, o.id AS order_id, o.number
+            FROM (SELECT sale_key, to_char(min(sold_on), 'YYYY-MM-DD') AS sold_on, min(seller) AS seller, min(customer_id) AS customer_id,
+                         sum(revenue) AS revenue, count(*) AS items,
+                         string_agg(concat_ws(' ', replace(trim_scale(quantity)::text, '.', ','), unit, product), ' · ' ORDER BY revenue DESC) AS products
+                    FROM f GROUP BY sale_key) s
+            LEFT JOIN customers c ON c.id = s.customer_id
+            LEFT JOIN orders o ON s.sale_key LIKE 'rv-%' AND o.id = substr(s.sale_key, 4)::bigint`,
+    params,
+    order: 'sold_on DESC, sale_key DESC',
+  }, pagination);
 }
 
 /** Nomes do produto e do cliente filtrados, para o painel mostrar o filtro ativo. */

@@ -48,6 +48,7 @@ const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per
         </dl>
       </section>
 
+      <p v-if="isAdmin"><RouterLink :to="{ name: 'performance', query: { product_id: id, from: 'all' } }">Ver vendas deste produto no Desempenho</RouterLink></p>
       <h3>Movimentações de estoque</h3>
       <LoadState
         :loading="movements.loading.value && !movements.data.value"

@@ -14,6 +14,7 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: page('Login'), meta: { public: true } },
     // A notinha fica fora do layout: a página é só o papel que vai para a impressora.
     { path: '/orders/:id/receipt', name: 'receipt', component: page('Receipt') },
+    { path: '/cash-closing', name: 'cash-closing', component: page('CashClosing') },
     {
       path: '/',
       component: AppLayout,
@@ -53,7 +54,7 @@ router.beforeEach(async (to) => {
   return true;
 });
 
-const titles = { login: 'Entrar', sale: 'Nova venda', count: 'Contagem', receipt: 'Notinha', performance: 'Desempenho' };
+const titles = { login: 'Entrar', sale: 'Nova venda', count: 'Contagem', receipt: 'Notinha', performance: 'Desempenho', 'cash-closing': 'Fechamento de caixa' };
 router.afterEach((to) => {
   document.title = titles[to.name] ? `${titles[to.name]} | RVendas` : 'RVendas';
 });
