@@ -4,6 +4,7 @@ import { conflict, forbidden, invalidData, notFound } from '../../lib/errors.js'
 import { fromCents, toCents } from '../../lib/numbers.js';
 import { pagedResponse, parsePagination } from '../../lib/pagination.js';
 import { createValidator, validateList } from '../../lib/validation.js';
+import { sales as historySales } from '../analytics/repository.js';
 import { find as findCustomer } from '../customers/repository.js';
 import { findById as findProduct } from '../products/repository.js';
 import { insertMovement, lockWithStock } from '../stock/repository.js';
@@ -337,4 +338,23 @@ export async function marginReport(query) {
   v.finish();
   const orders = (await repo.marginByOrder(pool, from, to, branchId)).map((o) => ({ ...o, ...summarizeMargin([o]) }));
   return { from, to, branch_id: branchId, total: { ...summarizeMargin(orders), orders: orders.length }, orders };
+}
+
+/**
+ * Vendas do sistema antigo (SIC), só para consulta: não têm pagamento, loja nem baixa de estoque.
+ * Filtros: number (nº no SIC), customer (nome), from, to.
+ */
+export async function legacyList(query) {
+  const v = createValidator(query);
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const filters = {
+    legacyOnly: true,
+    saleNumber: v.id('number') ?? null,
+    customer: v.text('customer', { max: 120 }) ?? null,
+    from: v.date('from') ?? null,
+    to: v.date('to', { fallback: today }),
+  };
+  v.finish();
+  const page = parsePagination(query);
+  return pagedResponse(await historySales(pool, filters, page), page);
 }

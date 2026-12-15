@@ -283,6 +283,7 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | GET | /api/payment-methods | logado | Listar |
 | PATCH | /api/payment-methods/:code | admin | Editar taxa, ativar/desativar |
 | GET | /api/orders | logado | Listar, filtros `status`, `customer_id`, `user_id`, `branch_id` (só admin), `from`, `to`, `payment` (código da forma); cada pedido traz as formas usadas; operador só vê a loja dele |
+| GET | /api/orders/legacy | logado | Vendas do SIC, só consulta: `?number=&customer=&from=&to=`, paginadas, a mais recente primeiro |
 | GET | /api/orders/cash-closing | logado | Fechamento de caixa `?date=&branch_id=` (padrão: hoje; operador fica na loja dele): totais das finalizadas no dia, por forma de pagamento (com taxa, recebido e troco), por vendedor, canceladas no dia, abertas e a lista das vendas |
 | POST | /api/orders | operador+ | Abrir `{ customer_id?, notes? }` |
 | GET | /api/orders/:id | logado | Detalhe com itens e pagamentos (margem só para admin) |
@@ -326,8 +327,9 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
   formato (`size: 80mm auto` e `A4`), margens zeradas na térmica e só a notinha
   visível na impressão. Rota própria (`/orders/:id/receipt?format=`) para abrir e imprimir.
 - **Vendas:** lista de pedidos com filtros (inclusive forma de pagamento e os atalhos Hoje e Ontem),
-  detalhe, reimpressão da notinha e cancelamento (admin para finalizados). O histórico do SIC não
-  aparece aqui: não tem pagamento, número nem baixa de estoque; ele fica no Desempenho.
+  detalhe, reimpressão da notinha e cancelamento (admin para finalizados). O histórico do SIC fica
+  na aba **Sistema antigo**, só para consulta (nº, data, cliente, itens, vendedor e valor, com busca
+  por nº, cliente e período): não tem pagamento nem baixa de estoque e não entra no fechamento.
 - **Fechamento de caixa:** botão em Vendas que abre, em outra aba, o relatório do dia filtrado (ou de
   hoje) para conferir a gaveta e imprimir em A4 (`/cash-closing?date=&branch_id=`).
 - **Loja** (admin): dados da loja, rodapé e formato padrão da notinha

@@ -1,9 +1,10 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import BranchFilter from '../components/BranchFilter.vue';
 import DetailDialog from '../components/DetailDialog.vue';
+import LegacySales from '../components/LegacySales.vue';
 import OrderDetail from '../components/OrderDetail.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
@@ -12,6 +13,10 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const router = useRouter();
+const route = useRoute();
+// Aba na URL (?tab=legacy), para o voltar do navegador e o link funcionarem.
+const legacy = computed(() => route.query.tab === 'legacy');
+const tabs = [['RVendas', undefined], ['Sistema antigo', 'legacy']];
 const { isAdmin } = useSession();
 const filters = reactive({ number: '', status: '', from: '', to: '', branch_id: '', payment: '' });
 const methods = useLoader(() => api.get('/payment-methods'));
@@ -47,6 +52,11 @@ const list = useLoader(
       <RouterLink :to="{ name: 'sale' }" class="button primary">Nova venda</RouterLink>
     </div>
   </div>
+  <div class="segmented tabs" role="group" aria-label="Origem das vendas">
+    <button v-for="[label, tab] in tabs" :key="label" type="button" :aria-pressed="route.query.tab === tab" @click="router.replace({ query: { tab } })">{{ label }}</button>
+  </div>
+  <LegacySales v-if="legacy" />
+  <template v-else>
   <div class="segmented days" role="group" aria-label="Dia">
     <button v-for="d in days" :key="d.label" type="button" :aria-pressed="isDay(d.offset)" @click="pickDay(d.offset)">{{ d.label }}</button>
   </div>
@@ -95,11 +105,13 @@ const list = useLoader(
     </div>
     <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
   </LoadState>
+  </template>
   <DetailDialog title="Venda" :component="OrderDetail" @closed="list.reload" />
 </template>
 
 <style scoped>
-.days {
+.days,
+.tabs {
   margin-bottom: var(--space-2);
 }
 </style>

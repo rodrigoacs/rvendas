@@ -1,8 +1,12 @@
 import { createFilters, queryPage } from '../../db/sql.js';
 
 // Vendas do período com os filtros do painel; cada consulta abaixo agrega em cima dela.
-function facts({ from, to, seller, brand, productId, customerId }) {
+// legacyOnly, saleNumber e customer servem à aba "Sistema antigo" da tela Vendas.
+function facts({ from, to, seller, brand, productId, customerId, legacyOnly, saleNumber, customer }) {
   const f = createFilters();
+  if (legacyOnly) f.add("sf.sale_key LIKE 'sic-%'");
+  if (saleNumber) f.add("sf.sale_key = 'sic-' || ?", saleNumber);
+  if (customer) f.add(`sf.customer_id IN (SELECT id FROM customers WHERE normalize_search(name) LIKE '%' || normalize_search(?) || '%')`, customer);
   if (from) f.add('sf.sold_on >= ?', from);
   f.add('sf.sold_on <= ?', to);
   if (seller) f.add('sf.seller = ?', seller);

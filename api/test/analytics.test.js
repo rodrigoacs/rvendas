@@ -84,6 +84,16 @@ describe('painel de desempenho', () => {
     assert.deepEqual(byProduct.items.map((s) => [s.sale_key, s.revenue, s.products]), [['sic-2', 60, '3 UN AREIA'], ['sic-1', 20, '1 UN AREIA']]);
   });
 
+  it('a aba Sistema antigo de Vendas lista só o SIC, para qualquer usuário logado', async () => {
+    const operator = await ctx.loginAs('operator');
+    const all = (await operator.request('/api/orders/legacy')).body;
+    assert.deepEqual(all.items.map((s) => s.sale_key), ['sic-2', 'sic-1', 'sic-3', 'sic-5', 'sic-4']);
+    assert.deepEqual((await operator.request('/api/orders/legacy?customer=MARIA')).body.items.map((s) => s.sale_key), ['sic-1', 'sic-5', 'sic-4']);
+    assert.deepEqual((await operator.request('/api/orders/legacy?number=3')).body.items.map((s) => s.revenue), [50]);
+    assert.equal((await operator.request('/api/orders/legacy?from=2026-03-01&to=2026-03-05')).body.total, 1);
+    assert.equal((await operator.request('/api/orders/legacy?from=amanha')).status, 422);
+  });
+
   it('lista quem comprou 3 vezes ou mais e sumiu há mais de 3 meses', async () => {
     const { body } = await admin.request('/api/analytics?from=2026-06-01&to=2026-07-15');
     assert.deepEqual(body.dormant.map((c) => [c.name, c.sales, c.last_sale]), [['Maria', 3, '2026-03-02']]);
