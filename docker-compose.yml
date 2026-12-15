@@ -1,36 +1,21 @@
 # Produção na VPS. O nginx de proxy reverso da VPS está na rede externa `proxy` e encaminha
 # para o serviço `web` (alias rvendas-web, porta 80). O `web` repassa /api para o `api`.
-# A API e o Postgres ficam só na rede interna.
+# A API fica só na rede interna.
 #
-# Requer um .env ao lado deste arquivo (veja .env.example) e o api/.env de produção.
+# O banco é o PostgreSQL do próprio servidor (preparado com scripts/setup-db.sh). O api/.env de
+# produção aponta para ele: DATABASE_URL=postgres://rvendas:<senha>@host.docker.internal:5432/rvendas
 name: rvendas
 
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: rvendas
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
-      POSTGRES_DB: rvendas
-    volumes:
-      - rvendas-db:/var/lib/postgresql/data
-    networks: [interna]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rvendas"]
-      interval: 5s
-      retries: 10
-
   api:
     build: ./api
     restart: unless-stopped
     env_file: ./api/.env
     environment:
-      DATABASE_URL: postgres://rvendas:${POSTGRES_PASSWORD}@db:5432/rvendas
       COOKIE_SECURE: "true"
-    depends_on:
-      db:
-        condition: service_healthy
+    # host.docker.internal = o servidor, onde roda o PostgreSQL.
+    extra_hosts:
+      - host.docker.internal:host-gateway
     networks:
       # Alias único: o `web` também está na rede `proxy`, onde outro container responde por `api`.
       interna:
@@ -44,9 +29,6 @@ services:
       interna:
       proxy:
         aliases: [rvendas-web]
-
-volumes:
-  rvendas-db:
 
 networks:
   interna:

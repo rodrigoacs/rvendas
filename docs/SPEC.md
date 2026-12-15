@@ -360,10 +360,12 @@ redirecionando para o login.
 
 ## 8. Infra
 
-- `docker-compose.yml` com `postgres:16`, `api` e `web`, este como build estático servido pelo nginx.
+- `docker-compose.yml` com `api` e `web`, este como build estático servido pelo nginx.
 - Os serviços expostos ficam na rede externa `proxy`, a mesma do nginx de proxy reverso da VPS.
-  O Postgres fica só na rede interna.
-- Volume nomeado para os dados do Postgres e `pg_dump` diário por cron no host.
+  A API fica só na rede interna.
+- O banco é o PostgreSQL do próprio servidor (13 ou mais novo), preparado com
+  `scripts/setup-db.sh` (usuário, banco e extensões). A API o alcança por `host.docker.internal`
+  e aplica as migrations ao subir. `pg_dump` diário por cron no host.
 
 ## 9. Fases (um prompt por fase no Claude Code)
 

@@ -2,14 +2,12 @@
 # Cria o usuário, o banco e as extensões do RVendas num PostgreSQL que já existe (13 ou mais novo).
 # As tabelas não são criadas aqui: a API aplica as migrations ao subir.
 #
-# Uso, na VPS:
-#   Postgres direto no sistema:  ./scripts/setup-db.sh
-#   Postgres em container:       PSQL="docker exec -i <container> psql -U postgres" ./scripts/setup-db.sh
+# Uso, na VPS: ./scripts/setup-db.sh
 #
 # Pode rodar de novo: o que já existe é mantido e a senha do usuário é redefinida.
 set -euo pipefail
 
-read -ra psql <<< "${PSQL:-sudo -u postgres psql}"
+psql=(sudo -u postgres psql)
 db_name=${DB_NAME:-rvendas}
 db_user=${DB_USER:-rvendas}
 
@@ -40,6 +38,7 @@ SQL
 
 cat <<EOF
 
-Pronto. No api/.env, use (troque <host> pelo endereço do Postgres visto de dentro do container da API):
-DATABASE_URL=postgres://$db_user:$password@<host>:5432/$db_name
+Pronto. No api/.env de produção, use:
+DATABASE_URL=postgres://$db_user:$password@host.docker.internal:5432/$db_name
+O pg_hba.conf precisa aceitar $db_user vindo da rede dos containers (ex.: 172.16.0.0/12).
 EOF
