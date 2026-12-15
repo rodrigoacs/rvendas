@@ -34,7 +34,7 @@ describe('migrations', () => {
     const { applyMigrations } = await import('../src/db/migrations.js');
     assert.deepEqual(await applyMigrations(ctx.pool), []);
     const names = (await ctx.pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name);
-    assert.deepEqual(names, ['001_init.sql', '002_branches.sql', '003_price_terms.sql']);
+    assert.deepEqual(names, ['001_init.sql', '002_branches.sql', '003_price_terms.sql', '004_sales_history.sql']);
   });
 
   it('cadastram a loja e as formas de pagamento', async () => {

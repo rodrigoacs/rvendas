@@ -13,7 +13,7 @@ const groups = computed(() => [
   { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['customers', 'Clientes']] },
   { title: 'Estoque', links: [['count', 'Contagem'], ['products', 'Produtos'], ['stock', 'Entrada e saída'], ['inventories', 'Inventários']] },
   ...(isAdmin.value
-    ? [{ title: 'Administração', links: [['margin', 'Margem'], ['store', 'Empresa e lojas'], ['users', 'Usuários']] }]
+    ? [{ title: 'Administração', links: [['performance', 'Desempenho'], ['margin', 'Margem'], ['store', 'Empresa e lojas'], ['users', 'Usuários']] }]
     : []),
 ]);
 

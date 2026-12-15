@@ -1,5 +1,6 @@
 import express from 'express';
 import { authenticate } from './middlewares/authenticate.js';
+import { analyticsRoutes } from './modules/analytics/routes.js';
 import { requireRole } from './middlewares/requireRole.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { categoryRoutes } from './modules/categories/routes.js';
@@ -35,6 +36,7 @@ app.use('/api/payment-methods', authenticate, paymentMethodRoutes);
 app.use('/api/price-terms', authenticate, priceTermRoutes);
 app.use('/api/orders', authenticate, orderRoutes);
 app.use('/api/reports', authenticate, requireRole('admin'), reportRoutes);
+app.use('/api/analytics', authenticate, requireRole('admin'), analyticsRoutes);
 
 app.use(routeNotFound);
 app.use(errorHandler);

@@ -178,3 +178,45 @@ describe('importação de clientes', () => {
     assert.match(rows[1].notes, /11222333000181 já é de outro cliente/);
   });
 });
+
+describe('importação do histórico de vendas', () => {
+  it('liga vendas a produto (também pela variação agrupada) e cliente, descarta o que não é venda e reimporta sem duplicar', async () => {
+    await legacy.importProducts(ctx.pool, [
+      product({ Controle: 901, Codigo: 'H1', Produto: 'AREIA FINA DINHEIRO', PrecoVenda: 10 }),
+      product({ Controle: 902, Codigo: 'H2', Produto: 'AREIA FINA 12X', PrecoVenda: 12 }),
+    ], { userId });
+    await legacy.importCustomers(ctx.pool, [customer({ Controle: 77, Codigo: 'C77', Nome: 'Cliente Histórico' })], { userId });
+    const tables = {
+      sales: [
+        { Controle: 1, Data: '2026-03-02', Venda: true, LkTipo: 2, LkVendedor: 5, LkCliente: 77 },
+        { Controle: 2, Data: '2026-03-03', Venda: true, LkTipo: 4, LkVendedor: 9, LkCliente: null },
+        { Controle: 3, Data: '2026-03-04', Venda: false, LkTipo: 2 }, // orçamento
+      ],
+      items: [
+        { Controle: 11, LkEst3A: 1, LkProduto: 901, Quantidade: 2, TotVenda: 20 },
+        { Controle: 12, LkEst3A: 2, LkProduto: 902, Quantidade: 1, TotVenda: 12 },
+        { Controle: 13, LkEst3A: 2, LkProduto: 902, Quantidade: 7891000100103, TotVenda: 5 }, // EAN na quantidade
+        { Controle: 14, LkEst3A: 3, LkProduto: 901, Quantidade: 1, TotVenda: 10 },
+      ],
+      products: [{ Controle: 901, Codigo: 'H1' }, { Controle: 902, Codigo: 'H2' }],
+      customers: [{ Controle: 77, Codigo: 'C77' }],
+      sellers: [{ Controle: 5, Nome: 'JOANA SILVA' }],
+    };
+    const first = await legacy.importSales(ctx.pool, tables, { userId });
+    assert.equal(first.items, 2);
+    assert.deepEqual(first.errors.map((e) => e.message), [
+      'Não é venda (orçamento, acerto ou sem data)',
+      'Quantidade 7891000100103 fora do normal (código de barras na quantidade?)',
+    ]);
+    await legacy.importSales(ctx.pool, tables, { userId });
+    const { rows } = await ctx.pool.query(
+      `SELECT s.id, s.seller, c.name AS customer, p.name AS product, i.total::float
+         FROM legacy_sales s JOIN legacy_sale_items i ON i.sale_id = s.id JOIN products p ON p.id = i.product_id
+         LEFT JOIN customers c ON c.id = s.customer_id ORDER BY s.id`,
+    );
+    assert.deepEqual(rows.map((r) => ({ ...r, id: Number(r.id) })), [
+      { id: 1, seller: 'Joana Silva', customer: 'Cliente Histórico', product: 'AREIA FINA', total: 20 },
+      { id: 2, seller: null, customer: null, product: 'AREIA FINA', total: 12 },
+    ]);
+  });
+});

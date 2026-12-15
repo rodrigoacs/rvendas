@@ -139,6 +139,11 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
   preço à vista ou com condição repetida. Gere o arquivo fora do repositório.
 - O **estoque não é importado**: o do SIC não é confiável (mais da metade dos produtos está
   negativa). O estoque inicial entra pela contagem do inventário.
+- Histórico de vendas (`--sales`, autorizado pelo dono da loja, ver seção 10): `TabEst3A` e
+  `TabEst3B` viram `legacy_sales` e `legacy_sale_items`, com vendedor, cliente e o produto do
+  RVendas (a variação por condição cai no produto agrupado). Entram só vendas à vista, a prazo e
+  com cartão; quantidade de 100 mil ou mais é código de barras lido no lugar errado e fica de fora.
+  Serve só para o painel de desempenho: não vira pedido nem mexe no estoque.
 - Clientes (autorizados pelo dono da loja, ver seção 10): CPF/CNPJ, telefone, inscrição estadual
   e endereço que não passam na validação vão para `notes`. `--uf` e `--ddd` completam a UF e o
   DDD que faltam no cadastro do SIC.
@@ -285,6 +290,7 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | PATCH/DELETE | /api/orders/:id/items/:item_id | operador+ | Alterar quantidade ou desconto / remover |
 | POST | /api/orders/:id/complete | operador+ | `{ payments: [...], force?, reason? }`; `force` só admin |
 | POST | /api/orders/:id/cancel | operador+ / admin | `{ reason }`; pedido finalizado só admin |
+| GET | /api/analytics | admin | Painel de desempenho: `?from=&to=&seller=&brand=&product_id=&customer_id=`; totais e período anterior, série, rankings, dia da semana, curva ABC e clientes para reativar |
 | GET | /api/reports/margin | admin | `?from=&to=&branch_id=`: pedidos do período com margem, e o total |
 | GET | /api/health | — | Health check (consulta o banco) |
 
@@ -320,6 +326,12 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
 - **Vendas:** lista de pedidos com filtros, detalhe, reimpressão da notinha e cancelamento (admin
   para finalizados)
 - **Loja** (admin): dados da loja, rodapé e formato padrão da notinha
+- **Desempenho** (admin): faturamento do período com a variação sobre o período anterior de mesmo
+  tamanho, gráfico no tempo (com tabela), produtos, marcas, vendedores, dia da semana, clientes que
+  mais compram, curva ABC e clientes para reativar (3 compras ou mais, sem comprar há mais de 3
+  meses). Atalhos de período contados da última venda. Clicar num produto, marca, vendedor ou
+  cliente filtra o painel inteiro; os filtros ficam na URL. Lê a view `sales_facts`, que junta o
+  histórico do SIC e as vendas finalizadas no RVendas.
 - **Margem** (admin): relatório por período, com a margem de cada pedido e o total, e destaque para itens
   `missing_cost` e margem negativa
 - **Formas de pagamento** (admin): taxas
@@ -377,7 +389,8 @@ Cada fase termina com os testes passando, a lista de arquivos alterados e uma su
   nunca no ERP em uso. Com Firebird, copie o `.fdb` com o ERP fechado (fora do expediente) ou use
   `gbak` para gerar um backup consistente.
 - Traga do ERP **produtos, preços, custos e estoque**. **Clientes** só com autorização expressa do
-  dono da loja e apenas os campos do cadastro da seção 3: nada de histórico financeiro, limite de
-  crédito ou débitos em aberto.
+  dono da loja e apenas os campos do cadastro da seção 3, mais o **histórico de compras** (o que
+  cada cliente comprou, quando e de quem), que o dono autorizou em 15/12/2026 para o painel de
+  desempenho. Continuam de fora limite de crédito e débitos em aberto.
 - O CSV de clientes extraído contém dados pessoais: gere-o fora do repositório, não o versione, não
   o envie para serviços externos e apague-o depois de importado.

@@ -338,10 +338,83 @@ export async function importCustomers(db, rows, { userId, uf, ddd, fileName = 'T
   return { ...(await run.finish(rows.length)), addresses };
 }
 
+// Tipos de venda do SIC (TabEst6) que contam como venda: à vista, a prazo e com cartão.
+const SALE_TYPES = new Set([2, 3, 4]);
+// Quantidade desse tamanho é código de barras lido no campo errado: o item fica de fora.
+const MAX_QUANTITY = 100000;
+const CHUNK = 2000;
+const titleCase = (s) => s.toLocaleLowerCase('pt-BR').replace(/(^|\s)\p{L}/gu, (c) => c.toLocaleUpperCase('pt-BR'));
+
+/** Grava as linhas em lotes, num INSERT com unnest por lote: são dezenas de milhares de linhas. */
+async function insertChunks(db, sql, rows, columns) {
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const chunk = rows.slice(i, i + CHUNK);
+    await db.query(sql, columns.map((c) => chunk.map((r) => r[c])));
+  }
+}
+
+/**
+ * Histórico de vendas do SIC (TabEst3A, cabeçalho; TabEst3B, itens), só para análise.
+ * Os itens apontam para o Controle do produto e do cliente no SIC; aqui viram os ids do RVendas
+ * pelo código (as variações por condição caem no produto agrupado). Rodar de novo atualiza.
+ */
+export async function importSales(db, { sales, items, products, customers, sellers }, { userId, fileName = 'TabEst3A.db' }) {
+  const run = await startImport(db, 'sales', fileName, userId);
+  const productCode = new Map(products.map((p) => [p.Controle, p.Codigo?.trim()]));
+  const customerCode = new Map(customers.map((c) => [c.Controle, c.Codigo?.trim()]));
+  const sellerName = new Map(sellers.map((v) => [v.Controle, titleCase(v.Nome.trim())]));
+  const productIds = await legacyOwners(db);
+  const { rows: found } = await db.query('SELECT legacy_code, id FROM customers WHERE legacy_code IS NOT NULL');
+  const customerIds = new Map(found.map((c) => [c.legacy_code, c.id]));
+
+  const kept = [];
+  for (const [i, s] of sales.entries()) {
+    if (!s.Venda || !SALE_TYPES.has(s.LkTipo) || !s.Data) {
+      run.error(i + 1, s, 'Não é venda (orçamento, acerto ou sem data)');
+      continue;
+    }
+    kept.push({
+      id: s.Controle, sold_on: s.Data, seller: sellerName.get(s.LkVendedor) ?? null,
+      customer_id: customerIds.get(customerCode.get(s.LkCliente)) ?? null,
+    });
+  }
+  const saleIds = new Set(kept.map((s) => s.id));
+  const keptItems = [];
+  let skipped = 0;
+  // Linhas de item numeradas depois das de venda, para o relatório de erros (import_rows).
+  for (const [j, it] of items.entries()) {
+    const number = sales.length + j + 1;
+    const productId = productIds.get(productCode.get(it.LkProduto));
+    // Itens de vendas descartadas acima saem junto, sem contar como erro de novo.
+    if (!saleIds.has(it.LkEst3A)) { skipped++; continue; }
+    if (!productId) { run.error(number, it, 'Produto do item não encontrado'); continue; }
+    if (!(it.Quantidade > 0) || it.Quantidade >= MAX_QUANTITY) {
+      run.error(number, it, `Quantidade ${it.Quantidade} fora do normal (código de barras na quantidade?)`);
+      continue;
+    }
+    keptItems.push({ id: it.Controle, sale_id: it.LkEst3A, product_id: productId, quantity: it.Quantidade, total: Math.max(0, it.TotVenda ?? 0) });
+  }
+
+  await insertChunks(db,
+    `INSERT INTO legacy_sales (id, sold_on, seller, customer_id)
+     SELECT * FROM unnest($1::bigint[], $2::date[], $3::text[], $4::bigint[])
+     ON CONFLICT (id) DO UPDATE SET sold_on = EXCLUDED.sold_on, seller = EXCLUDED.seller, customer_id = EXCLUDED.customer_id`,
+    kept, ['id', 'sold_on', 'seller', 'customer_id']);
+  await insertChunks(db,
+    `INSERT INTO legacy_sale_items (id, sale_id, product_id, quantity, total)
+     SELECT * FROM unnest($1::bigint[], $2::bigint[], $3::bigint[], $4::numeric[], $5::numeric[])
+     ON CONFLICT (id) DO UPDATE SET sale_id = EXCLUDED.sale_id, product_id = EXCLUDED.product_id,
+       quantity = EXCLUDED.quantity, total = EXCLUDED.total`,
+    keptItems, ['id', 'sale_id', 'product_id', 'quantity', 'total']);
+  return { ...(await run.finish(sales.length + items.length - skipped)), items: keptItems.length };
+}
+
 function report(label, result) {
   const extra = result.addresses !== undefined
     ? `, ${result.addresses} endereços novos`
-    : `: viraram ${result.products} produtos, ${result.merged} deles juntando variações`;
+    : result.items !== undefined
+      ? `, com ${result.items} itens`
+      : `: viraram ${result.products} produtos, ${result.merged} deles juntando variações`;
   console.log(`${label}: ${result.ok} de ${result.total} linhas importadas${extra}.`);
   for (const e of result.errors) console.log(`  linha ${e.number}: ${e.message}`);
 }
@@ -363,11 +436,12 @@ if (import.meta.main) {
     allowPositionals: true,
     options: {
       uf: { type: 'string' }, ddd: { type: 'string' }, brands: { type: 'string' }, review: { type: 'string' },
+      sales: { type: 'boolean' },
     },
   });
   const [folder] = positionals;
   const uf = values.uf?.toUpperCase();
-  if (!folder) throw new Error('Informe a pasta do SIC: import-legacy.js <pasta> [--uf MG] [--ddd 31] [--brands arquivo] [--review arquivo.csv]');
+  if (!folder) throw new Error('Informe a pasta do SIC: import-legacy.js <pasta> [--uf MG] [--ddd 31] [--brands arquivo] [--review arquivo.csv] [--sales]');
   if (uf && !UFS.has(uf)) throw new Error(`UF inválida: ${values.uf}`);
   if (values.ddd && !/^[1-9]\d$/.test(values.ddd)) throw new Error(`DDD inválido: ${values.ddd}`);
 
@@ -387,6 +461,12 @@ if (import.meta.main) {
       const imported = await importProducts(db, products, { userId, brands });
       report('Produtos', imported);
       report('Clientes', await importCustomers(db, customers, { userId, uf, ddd: values.ddd }));
+      if (values.sales) {
+        const tables = Object.fromEntries(['TabEst3A', 'TabEst3B', 'TabVend'].map((t) => [t, readTable(join(folder, `${t}.db`))]));
+        report('Vendas', await importSales(db, {
+          sales: tables.TabEst3A, items: tables.TabEst3B, products, customers, sellers: tables.TabVend,
+        }, { userId }));
+      }
       return imported;
     });
     if (values.review) {
