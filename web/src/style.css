@@ -131,6 +131,27 @@ a {
   outline-offset: 1px;
 }
 
+/* Escondido até receber o foco do teclado; aparece por cima da barra do topo. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 100;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  color: var(--tint);
+  font-weight: 600;
+  border-radius: var(--radius-control);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+/* O destino do atalho recebe o foco por código, não pelo Tab: não precisa de contorno. */
+main:focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* Retorno de toque curto, como nos controles nativos. */
 @media (prefers-reduced-motion: no-preference) {
   button,

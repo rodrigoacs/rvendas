@@ -32,6 +32,8 @@ async function signOut() {
 
 <template>
   <div class="app" @keydown.esc="menuOpen && closeMenu()">
+    <!-- Teclado: sem isto, cada tela começa passando por todos os itens do menu. -->
+    <a href="#content" class="skip-link">Pular para o conteúdo</a>
     <header class="toolbar">
       <button
         ref="menuButton"
@@ -59,7 +61,7 @@ async function signOut() {
       </div>
     </nav>
 
-    <main class="content">
+    <main id="content" class="content" tabindex="-1">
       <RouterView />
     </main>
   </div>
