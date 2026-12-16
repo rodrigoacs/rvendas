@@ -128,3 +128,15 @@ describe('preços por condição', () => {
     assert.deepEqual(terms.body.map((t) => t.code), ['cash', 'debit', 'credit', 'installments_3', 'installments_6', 'installments_12', 'pickup', 'authorized']);
   });
 });
+
+describe('sugestões de campo', () => {
+  it('lista as marcas já usadas, a mais comum primeiro, e recusa campo desconhecido', async () => {
+    await createProduct({ sku: 'SUG-1', name: 'Argamassa AC-I', brand: 'Quartzolit' });
+    await createProduct({ sku: 'SUG-2', name: 'Argamassa AC-II', brand: ' Quartzolit ' });
+    await createProduct({ sku: 'SUG-3', name: 'Rejunte', brand: 'Bautech' });
+    const brands = (await operator.request('/api/suggestions/brand')).body;
+    assert.ok(brands.indexOf('Quartzolit') < brands.indexOf('Bautech'));
+    assert.equal(brands.filter((b) => b === 'Quartzolit').length, 1);
+    assert.equal((await operator.request('/api/suggestions/password_hash')).status, 404);
+  });
+});

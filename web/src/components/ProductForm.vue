@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
+import SuggestedValues from '../components/SuggestedValues.vue';
 import { fieldError as e, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 
@@ -74,7 +75,8 @@ async function createCategory() {
               <input :id="f.id" v-model="form.ean" inputmode="numeric" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
             <FormField v-slot="f" label="Unidade" :error="e(error, 'unit')" hint="UN, KG, M, M2, SC...">
-              <input :id="f.id" v-model="form.unit" autocapitalize="characters" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+              <input :id="f.id" v-model="form.unit" autocapitalize="characters" autocomplete="off" :list="`${f.id}-options`" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+              <SuggestedValues :id="`${f.id}-options`" field="unit" />
             </FormField>
           </div>
           <div class="grid">
@@ -87,7 +89,10 @@ async function createCategory() {
                 <button type="button" @click="(categoryError = ''), (creatingCategory = true)">Nova</button>
               </div>
             </FormField>
-            <FormField v-slot="f" label="Marca"><input :id="f.id" v-model="form.brand" /></FormField>
+            <FormField v-slot="f" label="Marca" :error="e(error, 'brand')">
+              <input :id="f.id" v-model="form.brand" autocomplete="off" :list="`${f.id}-options`" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+              <SuggestedValues :id="`${f.id}-options`" field="brand" />
+            </FormField>
             <FormField v-slot="f" label="NCM" :error="e(error, 'ncm')"><input :id="f.id" v-model="form.ncm" inputmode="numeric" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
           </div>
           <FormField v-slot="f" label="Descrição"><textarea :id="f.id" v-model="form.description" /></FormField>

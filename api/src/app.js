@@ -11,6 +11,7 @@ import { orderRoutes, reportRoutes } from './modules/orders/routes.js';
 import { productRoutes } from './modules/products/routes.js';
 import { stockRoutes } from './modules/stock/routes.js';
 import { branchRoutes, paymentMethodRoutes, priceTermRoutes, storeRoutes } from './modules/store/routes.js';
+import { suggestionRoutes } from './modules/suggestions/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { errorHandler, routeNotFound } from './middlewares/errorHandler.js';
 
@@ -35,6 +36,7 @@ app.use('/api/branches', authenticate, branchRoutes);
 app.use('/api/payment-methods', authenticate, paymentMethodRoutes);
 app.use('/api/price-terms', authenticate, priceTermRoutes);
 app.use('/api/orders', authenticate, orderRoutes);
+app.use('/api/suggestions', authenticate, suggestionRoutes);
 app.use('/api/reports', authenticate, requireRole('admin'), reportRoutes);
 app.use('/api/analytics', authenticate, requireRole('admin'), analyticsRoutes);
 
