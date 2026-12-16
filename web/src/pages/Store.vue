@@ -98,7 +98,7 @@ async function saveMethod(m) {
   <p class="muted">O estoque é um só para todas. Cada venda sai na notinha com o endereço e o telefone da loja onde foi feita.</p>
   <LoadState :loading="branches.loading.value" :error="branches.error.value" @retry="branches.reload">
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Loja'">
         <thead><tr><th>Loja</th><th class="wide-only">Endereço</th><th class="wide-only">Telefone</th><th><span class="visually-hidden">Editar</span></th></tr></thead>
         <tbody>
           <tr v-for="b in branches.data.value" :key="b.id">
@@ -136,7 +136,7 @@ async function saveMethod(m) {
   <p class="muted">A taxa entra no cálculo da margem. Forma inativa some da tela de venda.</p>
   <LoadState :loading="methods.loading.value" :error="methods.error.value" @retry="methods.reload">
     <div class="table-scroll">
-      <table>
+      <table v-stack>
         <thead><tr><th>Nome</th><th>Taxa (%)</th><th>Ativa</th><th><span class="visually-hidden">Salvar</span></th></tr></thead>
         <tbody>
           <tr v-for="m in methods.data.value" :key="m.code">

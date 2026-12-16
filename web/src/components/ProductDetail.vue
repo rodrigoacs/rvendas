@@ -58,7 +58,7 @@ const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per
         @retry="movements.reload"
       >
         <div class="table-scroll">
-          <table>
+          <table v-stack>
             <thead><tr><th>Data</th><th>Tipo</th><th class="right">Quantidade</th><th class="wide-only">Quem</th><th>Motivo / origem</th></tr></thead>
             <tbody>
               <tr v-for="m in movements.data.value?.items" :key="m.id">

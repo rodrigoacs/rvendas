@@ -203,5 +203,6 @@ svg {
 .as-table summary {
   color: var(--tint);
   cursor: pointer;
+  padding: var(--space-2) 0; /* alvo de toque de 40px no celular */
 }
 </style>

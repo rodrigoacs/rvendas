@@ -38,7 +38,7 @@ async function start() {
     @retry="open.reload"
   >
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Cliente'">
         <thead>
           <tr><th>Nº</th><th>Cliente</th><th class="wide-only">Vendedor</th><th v-if="isAdmin" class="wide-only">Loja</th><th class="wide-only">Começada em</th><th class="right">Total</th><th><span class="visually-hidden">Ação</span></th></tr>
         </thead>
@@ -50,7 +50,7 @@ async function start() {
             <td v-if="isAdmin" class="wide-only">{{ o.branch }}</td>
             <td class="wide-only">{{ dateTime(o.created_at) }}</td>
             <td class="right">{{ money(o.total) }}</td>
-            <td><RouterLink :to="{ name: 'sale-order', params: { id: o.id } }">Continuar</RouterLink></td>
+            <td><RouterLink :to="{ name: 'sale-order', params: { id: o.id } }" class="button">Continuar</RouterLink></td>
           </tr>
         </tbody>
       </table>

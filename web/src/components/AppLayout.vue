@@ -116,7 +116,6 @@ async function signOut() {
   border-color: var(--on-plate-muted);
   color: var(--on-plate);
   font-weight: 500;
-  min-height: 36px;
   padding: 0 var(--space-3);
 }
 .menu-button:hover,

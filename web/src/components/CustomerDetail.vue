@@ -96,7 +96,7 @@ async function anonymize() {
           <p>Nenhum endereço cadastrado. O endereço sai na notinha e é o que a loja usa para entregar material.</p>
         </div>
         <div v-else class="table-scroll">
-          <table>
+          <table v-stack="'Endereço'">
             <thead><tr><th>Endereço</th><th class="wide-only">Bairro e cidade</th><th class="wide-only">CEP</th><th><span class="visually-hidden">Ações</span></th></tr></thead>
             <tbody>
               <tr v-for="a in customer.data.value.addresses" :key="a.id">
@@ -124,7 +124,7 @@ async function anonymize() {
         </div>
         <p v-if="!customer.data.value.recent_orders.length" class="block muted">Este cliente ainda não comprou.</p>
         <div v-else class="table-scroll">
-          <table>
+          <table v-stack>
             <thead><tr><th>Nº</th><th>Data</th><th>Situação</th><th class="right">Total</th></tr></thead>
             <tbody>
               <tr v-for="o in customer.data.value.recent_orders" :key="o.id">

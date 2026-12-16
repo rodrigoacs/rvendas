@@ -66,4 +66,28 @@ onMounted(() => props.open && dialog.value.showModal());
 .close:hover {
   background: var(--hover);
 }
+
+/* Celular: a ficha ocupa a tela toda, como uma página, e o Fechar fica preso no topo enquanto rola. */
+@media (max-width: 600px) {
+  .dialog.wide {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+    padding-top: 0;
+  }
+  .wide .header {
+    float: none;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    justify-content: flex-end;
+    margin: 0 calc(-1 * var(--space-3)) var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-light);
+  }
+}
 </style>

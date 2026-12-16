@@ -40,7 +40,7 @@ const list = useLoader(
   >
     <!-- Linhas de altura única e área fixa com rolagem: a paginação não muda de lugar. -->
     <div class="table-scroll customers-table">
-      <table>
+      <table v-stack="'Nome'">
         <thead><tr><th>Nome</th><th class="col-address">Endereço</th><th class="wide-only col-contact">Contato</th></tr></thead>
         <tbody>
           <tr v-for="c in list.data.value?.items" :key="c.id" class="clickable" @click="router.push({ name: 'customer', params: { id: c.id } })">

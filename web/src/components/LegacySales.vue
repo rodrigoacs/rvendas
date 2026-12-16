@@ -3,6 +3,7 @@
 // Não tem pagamento, loja nem baixa de estoque, por isso fica fora da lista e do fechamento de caixa.
 import { reactive, ref } from 'vue';
 import { api } from '../api/client.js';
+import FilterBar from './FilterBar.vue';
 import LoadState from './LoadState.vue';
 import Pagination from './Pagination.vue';
 import { money } from '../composables/format.js';
@@ -19,12 +20,14 @@ const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR');
 
 <template>
   <p class="muted note">Vendas importadas do sistema antigo, só para consulta: sem forma de pagamento e fora do fechamento de caixa.</p>
-  <form class="filters" role="search" @submit.prevent>
+  <FilterBar role="search">
+    <template #main>
+      <div class="field search"><label for="l-customer">Cliente</label><input id="l-customer" v-model="filters.customer" type="search" @input="page = 1" /></div>
+    </template>
     <div class="field"><label for="l-number">Nº no sistema antigo</label><input id="l-number" v-model="filters.number" inputmode="numeric" @input="page = 1" /></div>
-    <div class="field search"><label for="l-customer">Cliente</label><input id="l-customer" v-model="filters.customer" type="search" @input="page = 1" /></div>
     <div class="field"><label for="l-from">De</label><input id="l-from" v-model="filters.from" type="date" @change="page = 1" /></div>
     <div class="field"><label for="l-to">Até</label><input id="l-to" v-model="filters.to" type="date" @change="page = 1" /></div>
-  </form>
+  </FilterBar>
   <LoadState
     :loading="list.loading.value && !list.data.value"
     :error="list.error.value"
@@ -33,7 +36,7 @@ const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR');
     @retry="list.reload"
   >
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Cliente'">
         <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Itens</th><th class="wide-only">Vendedor</th><th class="right">Total</th></tr></thead>
         <tbody>
           <tr v-for="s in list.data.value?.items" :key="s.sale_key">

@@ -63,7 +63,7 @@ async function run() {
         {{ inv.data.value.items.length ? 'Nenhuma diferença: o contado bate com o sistema.' : 'Nada contado ainda. A equipe conta pela tela Contagem.' }}
       </p>
       <div v-else class="table-scroll">
-        <table>
+        <table v-stack="'Produto'">
           <thead>
             <tr><th>Produto</th><th class="wide-only">Setor</th><th class="right">Sistema</th><th class="right">Contado</th><th class="right">Diferença</th><th class="wide-only">Contado por</th></tr>
           </thead>

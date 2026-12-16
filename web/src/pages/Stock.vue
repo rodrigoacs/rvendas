@@ -82,7 +82,7 @@ async function post() {
     @retry="recent.reload"
   >
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Produto'">
         <thead><tr><th>Data</th><th>Produto</th><th>Tipo</th><th class="right">Qtd.</th><th class="wide-only">Quem</th><th class="wide-only">Motivo</th></tr></thead>
         <tbody>
           <tr v-for="m in recent.data.value?.items" :key="m.id">

@@ -80,7 +80,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
       </section>
 
       <div class="table-scroll">
-        <table>
+        <table v-stack="'Produto'">
           <thead>
             <tr>
               <th>Produto</th><th class="right">Qtd.</th><th class="right wide-only">Preço</th><th class="right">Desconto</th><th class="right">Total</th>

@@ -39,7 +39,7 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
       </p>
       <p v-if="!report.data.value.orders.length" class="block muted">Nenhuma venda finalizada nesse período.</p>
       <div v-else class="table-scroll">
-        <table>
+        <table v-stack>
           <thead><tr><th>Nº</th><th>Data</th><th class="wide-only">Cliente</th><th class="wide-only">Loja</th><th class="right">Receita</th><th class="right wide-only">Custo</th><th class="right wide-only">Taxas</th><th class="right">Margem</th><th class="right">%</th></tr></thead>
           <tbody>
             <tr v-for="o in report.data.value.orders" :key="o.id">

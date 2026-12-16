@@ -195,6 +195,17 @@ td {
   border-top: 1px solid #000;
   text-align: center;
 }
+/* Celular: a folha encosta mais nas bordas para a tabela de vendas do dia caber sem rolar de lado. */
+@media screen and (max-width: 600px) {
+  .sheet {
+    margin: var(--space-2);
+    padding: var(--space-3) var(--space-2);
+  }
+  th,
+  td {
+    padding: var(--space-1);
+  }
+}
 @media print {
   .sheet {
     margin: 0;

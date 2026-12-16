@@ -42,7 +42,7 @@ const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
     @retry="list.reload"
   >
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Descrição'">
         <thead><tr><th>Nº</th><th>Descrição</th><th>Situação</th><th class="right">Itens contados</th><th class="wide-only">Aberto em</th></tr></thead>
         <tbody>
           <tr v-for="i in list.data.value?.items" :key="i.id" class="clickable" @click="router.push({ name: 'inventory', params: { id: i.id } })">

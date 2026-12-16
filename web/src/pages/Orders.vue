@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import BranchFilter from '../components/BranchFilter.vue';
 import DetailDialog from '../components/DetailDialog.vue';
+import FilterBar from '../components/FilterBar.vue';
 import LegacySales from '../components/LegacySales.vue';
 import OrderDetail from '../components/OrderDetail.vue';
 import LoadState from '../components/LoadState.vue';
@@ -57,15 +58,17 @@ const list = useLoader(
   </div>
   <LegacySales v-if="legacy" />
   <template v-else>
-  <form class="filters" role="search" @submit.prevent>
-    <div class="field"><label for="f-number">Nº da venda</label><input id="f-number" v-model="filters.number" inputmode="numeric" @input="page = 1" /></div>
-    <!-- Atalhos de dia ao lado das datas que eles preenchem. -->
-    <div class="field days" role="group" aria-labelledby="f-day">
-      <span id="f-day" class="group-label">Dia</span>
-      <div class="segmented">
-        <button v-for="d in days" :key="d.label" type="button" :aria-pressed="isDay(d.offset)" @click="pickDay(d.offset)">{{ d.label }}</button>
+  <FilterBar role="search">
+    <template #main>
+      <div class="field"><label for="f-number">Nº da venda</label><input id="f-number" v-model="filters.number" inputmode="numeric" @input="page = 1" /></div>
+      <!-- Atalhos de dia ao lado das datas que eles preenchem. -->
+      <div class="field days" role="group" aria-labelledby="f-day">
+        <span id="f-day" class="group-label">Dia</span>
+        <div class="segmented">
+          <button v-for="d in days" :key="d.label" type="button" :aria-pressed="isDay(d.offset)" @click="pickDay(d.offset)">{{ d.label }}</button>
+        </div>
       </div>
-    </div>
+    </template>
     <div class="field">
       <label for="f-status">Situação</label>
       <select id="f-status" v-model="filters.status" @change="page = 1">
@@ -82,7 +85,7 @@ const list = useLoader(
       </select>
     </div>
     <BranchFilter v-if="isAdmin" v-model="filters.branch_id" @change="page = 1" />
-  </form>
+  </FilterBar>
   <LoadState
     :loading="list.loading.value && !list.data.value"
     :error="list.error.value"
@@ -91,7 +94,7 @@ const list = useLoader(
     @retry="list.reload"
   >
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Cliente'">
         <thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th class="wide-only">Vendedor</th><th class="wide-only">Pagamento</th><th v-if="isAdmin" class="wide-only">Loja</th><th>Situação</th><th class="right">Total</th></tr></thead>
         <tbody>
           <tr v-for="o in list.data.value?.items" :key="o.id" class="clickable" @click="router.push({ name: 'order', params: { id: o.id } })">

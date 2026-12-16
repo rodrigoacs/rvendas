@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import DetailDialog from '../components/DetailDialog.vue';
+import FilterBar from '../components/FilterBar.vue';
 import ProductDetail from '../components/ProductDetail.vue';
 import ProductForm from '../components/ProductForm.vue';
 import LoadState from '../components/LoadState.vue';
@@ -34,8 +35,10 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
     <h1>Produtos</h1>
     <RouterLink v-if="isAdmin" :to="{ name: 'product-new' }" class="button primary">Cadastrar produto</RouterLink>
   </div>
-  <form class="filters" role="search" @submit.prevent @input="page = 1" @change="page = 1">
-    <div class="field search"><label for="p-q">Buscar</label><input id="p-q" v-model="filters.q" type="search" placeholder="Nome, SKU ou código de barras" /></div>
+  <FilterBar role="search" @input="page = 1" @change="page = 1">
+    <template #main>
+      <div class="field search"><label for="p-q">Buscar</label><input id="p-q" v-model="filters.q" type="search" placeholder="Nome, SKU ou código de barras" /></div>
+    </template>
     <div class="field">
       <label for="p-cat">Categoria</label>
       <select id="p-cat" v-model="filters.category_id">
@@ -46,7 +49,7 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
     <div class="field"><label for="p-below">Estoque abaixo de</label><input id="p-below" v-model="filters.below" inputmode="decimal" placeholder="Ex.: 5" /></div>
     <label class="check"><input v-model="filters.missing_shipping_data" type="checkbox" /> Falta dado de envio</label>
     <label class="check"><input v-model="filters.inactive" type="checkbox" /> Só inativos</label>
-  </form>
+  </FilterBar>
   <LoadState
     :loading="list.loading.value && !list.data.value"
     :error="list.error.value"
@@ -55,7 +58,7 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
     @retry="list.reload"
   >
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Produto'">
         <thead>
           <tr><th>Produto</th><th class="wide-only">Categoria</th><th class="right">Estoque</th><th class="right">Preço</th><th v-if="isAdmin" class="right wide-only">Custo</th></tr>
         </thead>

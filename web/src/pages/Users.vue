@@ -44,7 +44,7 @@ async function save() {
   </div>
   <LoadState :loading="list.loading.value && !list.data.value" :error="list.error.value" @retry="list.reload">
     <div class="table-scroll">
-      <table>
+      <table v-stack="'Nome'">
         <thead><tr><th>Nome</th><th>Usuário</th><th>Papel</th><th>Loja</th><th class="wide-only">Desde</th><th><span class="visually-hidden">Editar</span></th></tr></thead>
         <tbody>
           <tr v-for="u in list.data.value?.items" :key="u.id">

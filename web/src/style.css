@@ -399,8 +399,10 @@ dialog .action-bar {
 /* Como o botão de voltar do iOS: chevron e destino, na cor de destaque. */
 .back {
   display: inline-block;
+  padding: var(--space-2) 0; /* alvo de toque maior, sem afastar o título */
+  margin-top: calc(-1 * var(--space-2));
   font-size: 0.95rem;
-  margin-bottom: var(--space-1);
+  margin-bottom: calc(var(--space-1) - var(--space-2));
   color: var(--tint);
   text-decoration: none;
 }
@@ -547,6 +549,56 @@ td .badge {
 @media (max-width: 700px) {
   .wide-only {
     display: none;
+  }
+  /* No celular, campo dentro de tabela volta ao tamanho de dedo. */
+  td input,
+  td select {
+    min-height: var(--target);
+  }
+
+  /* Tabela com v-stack: cada linha vira um cartão, duas células por linha, rótulo acima do valor.
+     Nada some cortado na borda e o toque continua valendo para a linha inteira. */
+  table[data-stack] thead {
+    display: none;
+  }
+  table[data-stack] tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--border-light);
+  }
+  table[data-stack] tbody tr:last-child {
+    border-bottom: none;
+  }
+  table[data-stack] td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  table[data-stack] td.wide-only,
+  table[data-stack] td:empty {
+    display: none;
+  }
+  table[data-stack] td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  table[data-stack] td[data-label='']::before {
+    content: none;
+  }
+  table[data-stack] td[data-main] {
+    grid-column: 1 / -1;
+    order: -1;
+    font-weight: 600;
+  }
+  table[data-stack] td[data-main]::before {
+    content: none;
   }
 }
 
