@@ -330,7 +330,7 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
   driver "Generic / Text Only" (como o sistema antigo usa) imprime imagem em branco. O programa de
   impressão `web/public/print-agent.ps1` (PowerShell do próprio Windows, sem instalar nada) roda no
   computador do caixa em `127.0.0.1:9123`, só aceita pedidos das origens do RVendas e manda a
-  notinha em texto (página de código 850, CR LF, avanço e corte opcional) direto para a impressora,
+  notinha em texto (página de código 1252 por padrão, CR LF, avanço e corte opcional) direto para a impressora,
   como trabalho RAW. A notinha mostra "Imprimir na térmica" quando o programa responde, e as
   instruções para baixá-lo quando não. Instalação: botão direito no arquivo > "Executar com o
   PowerShell", escolher a impressora; ele abre sozinho com o Windows. Configuração em

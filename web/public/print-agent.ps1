@@ -229,7 +229,7 @@ function Install-Agent {
   $config = [ordered]@{
     printer  = $printers[$choice - 1]
     columns  = $columns
-    codepage = if ($old) { $old.codepage } else { 850 }
+    codepage = if ($old) { $old.codepage } else { 1252 }
     feed     = if ($old) { $old.feed } else { 5 }
     cut      = if ($old) { $old.cut } else { '' }
   }
