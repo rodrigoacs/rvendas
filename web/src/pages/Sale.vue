@@ -32,6 +32,7 @@ const pending = ref(0);
 // `errorAt` diz onde o erro aparece (perto do campo ou do botão); sem ele, vai para o topo.
 async function run(fn, { errorAt, input } = {}) {
   notice.value = null;
+  removed.value = null;
   pending.value++;
   try {
     order.data.value = await fn();
@@ -152,9 +153,20 @@ async function addSelected() {
 const changeItem = (item, field, value) =>
   run(() => api.patch(`/orders/${id}/items/${item.id}`, { [field]: value }), { errorAt: `item-${item.id}-${field}`, input: value });
 // O botão some com a linha: o foco volta ao campo de produto para o leitor continuar funcionando.
+// Remover é na hora, sem "tem certeza?": o aviso oferece Desfazer, que põe o item de volta com a
+// mesma condição, quantidade e desconto.
+const removed = ref(null);
 async function removeItem(item) {
-  await run(() => api.delete(`/orders/${id}/items/${item.id}`));
+  if (await run(() => api.delete(`/orders/${id}/items/${item.id}`))) removed.value = item;
   productSearch.value?.focus();
+}
+async function undoRemove() {
+  const item = removed.value;
+  removed.value = null;
+  const body = { product_id: item.product_id, price_term: item.price_term, quantity: item.quantity };
+  if (!(await run(() => api.post(`/orders/${id}/items`, body)))) return;
+  const back = order.data.value.items.find((i) => i.product_id === item.product_id && i.price_term === item.price_term);
+  if (Number(item.discount) > 0 && back) await changeItem(back, 'discount', item.discount);
 }
 const changeOrder = (body, errorAt) => run(() => api.patch(`/orders/${id}`, body), { errorAt, input: errorAt && body[errorAt] });
 
@@ -242,6 +254,10 @@ async function cancel() {
 
       <template v-else>
         <div v-if="notice && !notice.errorAt" class="notice" :class="notice.type" role="alert">{{ notice.text }}</div>
+        <div v-if="removed" class="notice undo" role="status">
+          <span>{{ withBrand(removed) }} saiu da venda.</span>
+          <button type="button" @click="undoRemove">Desfazer</button>
+        </div>
 
         <div class="columns">
           <div class="main">
@@ -296,7 +312,7 @@ async function cancel() {
                   </div>
                   <div class="field qty">
                     <label for="new-qty">Qtd. ({{ selected.unit }})</label>
-                    <input id="new-qty" v-model="newQuantity" class="num" inputmode="decimal" autocomplete="off" />
+                    <input id="new-qty" v-model="newQuantity" class="num" inputmode="decimal" autocomplete="off" enterkeyhint="done" />
                   </div>
                   <button type="submit" class="tinted add" :disabled="selectedPrice == null">Adicionar</button>
                   <button type="button" class="link" @click="(selected = null), productSearch?.focus()">Limpar</button>
@@ -329,7 +345,7 @@ async function cancel() {
                         <input
                           class="short"
                           :value="draft(`item-${item.id}-quantity`) ?? item.quantity"
-                          inputmode="decimal"
+                          inputmode="decimal" enterkeyhint="done"
                           :aria-label="`Quantidade de ${item.name} (${item.unit})`"
                           :aria-invalid="errorIn(`item-${item.id}-quantity`, 'quantity') ? 'true' : undefined"
                           :aria-describedby="errorIn(`item-${item.id}-quantity`, 'quantity') ? `error-${item.id}-quantity` : undefined"
@@ -343,7 +359,7 @@ async function cancel() {
                         <input
                           class="short"
                           :value="draft(`item-${item.id}-discount`) ?? (item.discount || '')"
-                          inputmode="decimal"
+                          inputmode="decimal" enterkeyhint="done"
                           placeholder="0,00"
                           :aria-label="`Desconto em reais de ${item.name}`"
                           :aria-invalid="errorIn(`item-${item.id}-discount`, 'discount') ? 'true' : undefined"
@@ -355,7 +371,7 @@ async function cancel() {
                         </p>
                       </td>
                       <td class="right"><strong>{{ money(item.total) }}</strong></td>
-                      <td><button type="button" class="link" :aria-label="`Remover ${item.name}`" @click="removeItem(item)">Remover</button></td>
+                      <td><button type="button" class="link destructive" :aria-label="`Remover ${item.name}`" @click="removeItem(item)">Remover</button></td>
                     </tr>
                   </tbody>
                 </table>
@@ -385,7 +401,7 @@ async function cancel() {
                     id="order-discount"
                     class="short"
                     :value="draft('discount') ?? (order.data.value.discount || '')"
-                    inputmode="decimal"
+                    inputmode="decimal" enterkeyhint="done"
                     placeholder="0,00"
                     :aria-invalid="errorIn('discount', 'discount') ? 'true' : undefined"
                     :aria-describedby="errorIn('discount', 'discount') ? 'order-discount-error' : undefined"
@@ -400,11 +416,11 @@ async function cancel() {
                 <li v-for="(p, i) in payments" :key="i">
                   <div class="payment-row">
                     <strong>{{ methodName(p.method) }}</strong>
-                    <button type="button" class="link" :aria-label="`Remover pagamento em ${methodName(p.method)}`" @click="payments.splice(i, 1)">Remover</button>
+                    <button type="button" class="link destructive" :aria-label="`Remover pagamento em ${methodName(p.method)}`" @click="payments.splice(i, 1)">Remover</button>
                   </div>
                   <div class="grid">
                     <FormField v-slot="f" label="Valor (R$)" :error="fieldError(completeError, `payments.${i}.amount`)">
-                      <input :id="f.id" v-model="p.amount" class="num" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+                      <input :id="f.id" v-model="p.amount" class="num" inputmode="decimal" enterkeyhint="done" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
                     </FormField>
                     <FormField
                       v-if="p.method === 'cash'"
@@ -713,22 +729,21 @@ async function cancel() {
   margin: 0;
 }
 
-/* Total: etiqueta de prateleira na cor de sinalização, o maior texto da tela, para o operador e o cliente lerem de longe. */
+/* Total: o maior texto da tela, em preto e negrito, para o operador e o cliente lerem de longe.
+   Como no resumo de compra da Apple, o tamanho destaca, não a cor. */
 .price-tag {
-  background: var(--signal);
-  color: var(--on-signal);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3) var(--space-1);
-  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-3);
+  margin-bottom: var(--space-3);
 }
 .total-label {
   margin: 0;
   font-weight: 600;
+  color: var(--text-muted);
 }
 .total-big {
-  font-size: 2.9rem;
+  font-size: 3rem;
   font-weight: 700;
-  line-height: 1;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
   margin: 0;
 }
 .billing .values {
@@ -750,7 +765,7 @@ async function cancel() {
   margin: 0 0 var(--space-2);
 }
 .payments li {
-  border: 1px solid var(--border-light);
+  background: var(--bg);
   border-radius: var(--radius-control);
   padding: var(--space-2) var(--space-3) 0;
   margin-bottom: var(--space-2);
@@ -788,6 +803,15 @@ async function cancel() {
   line-height: 1.2;
 }
 
+.undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  background: var(--surface);
+  border-color: var(--border-light);
+}
 .complete-error {
   margin: 0 0 var(--space-2);
 }
@@ -837,23 +861,18 @@ async function cancel() {
     gap: var(--space-3);
     margin: var(--space-3) calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
     padding: var(--space-2) var(--space-3);
-    background: var(--plate);
-    color: var(--on-plate);
-  }
-  .mobile-total .muted {
-    color: var(--on-plate-muted);
+    background: var(--surface);
+    border-top: 0.5px solid var(--bar-border);
+    border-radius: 0 0 var(--radius) var(--radius);
   }
   .mobile-total strong {
     font-size: 1.35rem;
   }
-  /* Na barra da cor dos botões, o botão sumiria: vai na cor de sinalização. */
-  .mobile-total .primary {
-    background: var(--signal);
-    border-color: var(--signal);
-    color: var(--on-signal);
-  }
-  .mobile-total :focus-visible {
-    outline-color: var(--on-plate);
+  /* Abaixo de 900px a barra de abas ocupa o pé da tela: o total para logo acima dela. */
+  @media (max-width: 899px) {
+    .mobile-total {
+      bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+    }
   }
   #billing {
     scroll-margin-top: calc(var(--toolbar-height) + var(--space-3));
