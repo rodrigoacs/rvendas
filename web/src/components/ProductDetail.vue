@@ -36,6 +36,7 @@ const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per
           <div><dt>Categoria</dt><dd>{{ product.data.value.category || 'sem categoria' }}</dd></div>
           <div v-if="product.data.value.brand"><dt>Marca</dt><dd>{{ product.data.value.brand }}</dd></div>
           <div v-if="product.data.value.ncm"><dt>NCM</dt><dd>{{ product.data.value.ncm }}</dd></div>
+          <div><dt>Estoque mínimo</dt><dd>{{ product.data.value.min_stock == null ? 'Não definido' : qty(product.data.value.min_stock, product.data.value.unit) }}</dd></div>
           <div><dt>Reserva do balcão</dt><dd>{{ qty(product.data.value.counter_reserve, product.data.value.unit) }}</dd></div>
           <div>
             <dt>Venda online</dt>

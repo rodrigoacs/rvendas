@@ -3,7 +3,7 @@ import { createFilters, insert, queryPage, updateById } from '../../db/sql.js';
 export const COLUMNS = [
   'sku', 'ean', 'legacy_code', 'name', 'description', 'brand', 'category_id', 'unit', 'ncm',
   'price', 'cost', 'weight_kg', 'height_cm', 'width_cm', 'length_cm',
-  'counter_reserve', 'sell_online', 'active',
+  'counter_reserve', 'min_stock', 'sell_online', 'active',
 ];
 
 // shortcut: a view stock_levels soma as movimentações de todos os produtos a cada consulta;

@@ -12,7 +12,7 @@ import { useLoader } from '../composables/useLoader.js';
 const { id } = defineProps({ id: { type: String, default: null } });
 const emit = defineEmits(['saved', 'cancel']);
 const FIELDS = ['name', 'sku', 'ean', 'brand', 'category_id', 'unit', 'ncm', 'price', 'cost', 'description',
-  'weight_kg', 'height_cm', 'width_cm', 'length_cm', 'counter_reserve', 'sell_online', 'active'];
+  'weight_kg', 'height_cm', 'width_cm', 'length_cm', 'counter_reserve', 'min_stock', 'sell_online', 'active'];
 
 const form = ref({ unit: 'UN', sell_online: false, active: true });
 const categories = useLoader(() => api.get('/categories'));
@@ -108,6 +108,9 @@ async function createCategory() {
             </FormField>
             <FormField v-slot="f" label="Custo (R$)" :error="e(error, 'cost')" hint="Só o administrador vê. Usado na margem.">
               <input :id="f.id" v-model="form.cost" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            </FormField>
+            <FormField v-slot="f" label="Estoque mínimo" :error="e(error, 'min_stock')" hint="Chegando nele, o produto entra na lista de compra do Desempenho.">
+              <input :id="f.id" v-model="form.min_stock" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
             <FormField v-slot="f" label="Reserva do balcão" :error="e(error, 'counter_reserve')" hint="Quantidade que nunca vai para a venda online.">
               <input :id="f.id" v-model="form.counter_reserve" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />

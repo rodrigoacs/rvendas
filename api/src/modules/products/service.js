@@ -22,6 +22,7 @@ function validateProduct(body, { partial }) {
   v.decimal('weight_kg', { greaterThan: 0, places: 3, max: 9_999_999 });
   for (const c of ['height_cm', 'width_cm', 'length_cm']) v.decimal(c, { greaterThan: 0, places: 2, max: 99_999_999 });
   v.decimal('counter_reserve', { min: 0, places: 3, max: 999_999_999 });
+  v.decimal('min_stock', { min: 0, places: 3, max: 999_999_999 });
   v.boolean('sell_online');
   v.boolean('active');
   return v.finish();
