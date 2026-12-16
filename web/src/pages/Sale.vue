@@ -26,17 +26,41 @@ const terms = useLoader(async () => (await api.get('/price-terms')).filter((t) =
 
 const STATUS_LABELS = { completed: 'finalizada', canceled: 'cancelada' };
 const notice = ref(null);
+// Pedidos à API em andamento: o total ainda vai mudar, então a tela avisa e não deixa finalizar.
+const pending = ref(0);
 
-async function run(fn, { errorAt } = {}) {
+// `errorAt` diz onde o erro aparece (perto do campo ou do botão); sem ele, vai para o topo.
+async function run(fn, { errorAt, input } = {}) {
   notice.value = null;
+  pending.value++;
   try {
     order.data.value = await fn();
     return true;
   } catch (e) {
-    notice.value = { type: 'error', text: e.fields ? Object.values(e.fields).join(' ') : e.message, error: e, errorAt };
+    notice.value = { type: 'error', text: e.fields ? Object.values(e.fields).join(' ') : e.message, error: e, errorAt, input };
     return false;
+  } finally {
+    pending.value--;
   }
 }
+// Erro de um campo que salva sozinho: o do próprio campo ou, sem erro por campo, a mensagem geral.
+function errorIn(where, field) {
+  const n = notice.value;
+  if (n?.errorAt === where) return n.error?.fields ? n.error.fields[field] : n.text;
+}
+// O texto recusado continua no campo, para corrigir em vez de digitar de novo.
+const draft = (where) => (notice.value?.errorAt === where ? notice.value.input : undefined);
+const completeError = computed(() => (notice.value?.errorAt === 'complete' ? notice.value.error : null));
+// Erros de finalizar que não são de um campo de pagamento (ex.: falta de estoque, que vem por SKU),
+// com o nome do produto: só "Há 0, o pedido tem 2" não diz qual item.
+const completeProblems = computed(() =>
+  Object.entries(completeError.value?.fields ?? {})
+    .filter(([key]) => !key.startsWith('payments.'))
+    .map(([key, text]) => {
+      const item = order.data.value?.items.find((i) => i.sku === key);
+      return item ? `${withBrand(item)}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
+    }),
+);
 
 // ---------- Produto: escolher (busca ou leitor), marca e condição, depois adicionar ----------
 const productSearch = ref(null);
@@ -125,13 +149,14 @@ async function addSelected() {
   productSearch.value?.focus();
 }
 
-const changeItem = (item, field, value) => run(() => api.patch(`/orders/${id}/items/${item.id}`, { [field]: value }));
+const changeItem = (item, field, value) =>
+  run(() => api.patch(`/orders/${id}/items/${item.id}`, { [field]: value }), { errorAt: `item-${item.id}-${field}`, input: value });
 // O botão some com a linha: o foco volta ao campo de produto para o leitor continuar funcionando.
 async function removeItem(item) {
   await run(() => api.delete(`/orders/${id}/items/${item.id}`));
   productSearch.value?.focus();
 }
-const changeOrder = (body) => run(() => api.patch(`/orders/${id}`, body));
+const changeOrder = (body, errorAt) => run(() => api.patch(`/orders/${id}`, body), { errorAt, input: errorAt && body[errorAt] });
 
 // ---------- Cliente ----------
 const registerOpen = ref(false);
@@ -216,7 +241,7 @@ async function cancel() {
       </div>
 
       <template v-else>
-        <div v-if="notice" class="notice" :class="notice.type" role="alert">{{ notice.text }}</div>
+        <div v-if="notice && !notice.errorAt" class="notice" :class="notice.type" role="alert">{{ notice.text }}</div>
 
         <div class="columns">
           <div class="main">
@@ -301,10 +326,33 @@ async function cancel() {
                         </small>
                       </td>
                       <td>
-                        <input class="short" :value="item.quantity" inputmode="decimal" :aria-label="`Quantidade de ${item.name} (${item.unit})`" @change="changeItem(item, 'quantity', $event.target.value)" />
+                        <input
+                          class="short"
+                          :value="draft(`item-${item.id}-quantity`) ?? item.quantity"
+                          inputmode="decimal"
+                          :aria-label="`Quantidade de ${item.name} (${item.unit})`"
+                          :aria-invalid="errorIn(`item-${item.id}-quantity`, 'quantity') ? 'true' : undefined"
+                          :aria-describedby="errorIn(`item-${item.id}-quantity`, 'quantity') ? `error-${item.id}-quantity` : undefined"
+                          @change="changeItem(item, 'quantity', $event.target.value)"
+                        />
+                        <p v-if="errorIn(`item-${item.id}-quantity`, 'quantity')" :id="`error-${item.id}-quantity`" class="cell-error" role="alert">
+                          {{ errorIn(`item-${item.id}-quantity`, 'quantity') }}
+                        </p>
                       </td>
                       <td class="wide-only">
-                        <input class="short" :value="item.discount || ''" inputmode="decimal" placeholder="0,00" :aria-label="`Desconto em reais de ${item.name}`" @change="changeItem(item, 'discount', $event.target.value || 0)" />
+                        <input
+                          class="short"
+                          :value="draft(`item-${item.id}-discount`) ?? (item.discount || '')"
+                          inputmode="decimal"
+                          placeholder="0,00"
+                          :aria-label="`Desconto em reais de ${item.name}`"
+                          :aria-invalid="errorIn(`item-${item.id}-discount`, 'discount') ? 'true' : undefined"
+                          :aria-describedby="errorIn(`item-${item.id}-discount`, 'discount') ? `error-${item.id}-discount` : undefined"
+                          @change="changeItem(item, 'discount', $event.target.value || 0)"
+                        />
+                        <p v-if="errorIn(`item-${item.id}-discount`, 'discount')" :id="`error-${item.id}-discount`" class="cell-error" role="alert">
+                          {{ errorIn(`item-${item.id}-discount`, 'discount') }}
+                        </p>
                       </td>
                       <td class="right"><strong>{{ money(item.total) }}</strong></td>
                       <td><button type="button" class="link" :aria-label="`Remover ${item.name}`" @click="removeItem(item)">Remover</button></td>
@@ -316,8 +364,8 @@ async function cancel() {
 
             <details class="block notes" :open="!!order.data.value.notes">
               <summary>Observações para a notinha</summary>
-              <FormField v-slot="f" label="Observações">
-                <textarea :id="f.id" :value="order.data.value.notes ?? ''" @change="changeOrder({ notes: $event.target.value })" />
+              <FormField v-slot="f" label="Observações" :error="errorIn('notes', 'notes')">
+                <textarea :id="f.id" :value="draft('notes') ?? order.data.value.notes ?? ''" :aria-invalid="f.invalid" :aria-describedby="f.describedby" @change="changeOrder({ notes: $event.target.value }, 'notes')" />
               </FormField>
             </details>
           </div>
@@ -326,14 +374,26 @@ async function cancel() {
             <!-- Total e pagamento: o foco da tela. -->
             <section id="billing" class="block billing">
               <div class="price-tag">
-                <p class="total-label">Total</p>
-                <p class="total-big num" aria-live="polite">{{ money(total) }}</p>
+                <p class="total-label">Total <span v-if="pending" class="saving" role="status">atualizando...</span></p>
+                <p class="total-big num" aria-live="polite" :aria-busy="pending > 0">{{ money(total) }}</p>
               </div>
               <dl class="values">
                 <dt>Subtotal</dt><dd>{{ money(order.data.value.subtotal) }}</dd>
                 <dt><label for="order-discount">Desconto na venda (R$)</label></dt>
-                <dd><input id="order-discount" class="short" :value="order.data.value.discount || ''" inputmode="decimal" placeholder="0,00" @change="changeOrder({ discount: $event.target.value || 0 })" /></dd>
+                <dd>
+                  <input
+                    id="order-discount"
+                    class="short"
+                    :value="draft('discount') ?? (order.data.value.discount || '')"
+                    inputmode="decimal"
+                    placeholder="0,00"
+                    :aria-invalid="errorIn('discount', 'discount') ? 'true' : undefined"
+                    :aria-describedby="errorIn('discount', 'discount') ? 'order-discount-error' : undefined"
+                    @change="changeOrder({ discount: $event.target.value || 0 }, 'discount')"
+                  />
+                </dd>
               </dl>
+              <p v-if="errorIn('discount', 'discount')" id="order-discount-error" class="cell-error" role="alert">{{ errorIn('discount', 'discount') }}</p>
 
               <h2 class="payment-title">Pagamento</h2>
               <ul v-if="payments.length" class="payments">
@@ -343,11 +403,17 @@ async function cancel() {
                     <button type="button" class="link" :aria-label="`Remover pagamento em ${methodName(p.method)}`" @click="payments.splice(i, 1)">Remover</button>
                   </div>
                   <div class="grid">
-                    <FormField v-slot="f" label="Valor (R$)">
-                      <input :id="f.id" v-model="p.amount" class="num" inputmode="decimal" />
+                    <FormField v-slot="f" label="Valor (R$)" :error="fieldError(completeError, `payments.${i}.amount`)">
+                      <input :id="f.id" v-model="p.amount" class="num" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
                     </FormField>
-                    <FormField v-if="p.method === 'cash'" v-slot="f" label="Recebido (R$)" :hint="change(p) ? `Troco: ${money(change(p))}` : undefined">
-                      <input :id="f.id" :ref="(el) => el && (receivedInput = el)" v-model="p.amount_received" class="num" inputmode="decimal" :aria-describedby="f.describedby" />
+                    <FormField
+                      v-if="p.method === 'cash'"
+                      v-slot="f"
+                      label="Recebido (R$)"
+                      :error="fieldError(completeError, `payments.${i}.amount_received`)"
+                      :hint="change(p) ? `Troco: ${money(change(p))}` : undefined"
+                    >
+                      <input :id="f.id" :ref="(el) => el && (receivedInput = el)" v-model="p.amount_received" class="num" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
                     </FormField>
                   </div>
                 </li>
@@ -364,14 +430,21 @@ async function cancel() {
                 </button>
               </div>
 
+              <!-- O erro de finalizar fica junto do botão: no topo, quem está no fim da tela não o veria. -->
+              <div v-if="completeError" class="notice error complete-error" role="alert">
+                <p>{{ completeError.message }}</p>
+                <ul v-if="completeProblems.length">
+                  <li v-for="text in completeProblems" :key="text">{{ text }}</li>
+                </ul>
+              </div>
               <button
                 ref="completeButton"
                 type="button"
                 class="primary full complete"
-                :disabled="completing || !hasItems || remaining !== 0 || !payments.length"
+                :disabled="completing || pending > 0 || !hasItems || remaining !== 0 || !payments.length"
                 @click="complete()"
               >
-                {{ completing ? 'Finalizando...' : `Finalizar venda · ${money(total)}` }}
+                {{ completing ? 'Finalizando...' : pending ? 'Atualizando o total...' : `Finalizar venda · ${money(total)}` }}
               </button>
               <button v-if="outOfStock && isAdmin" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
             </section>
@@ -405,7 +478,7 @@ async function cancel() {
 
         <!-- Celular: o total fica sempre à vista e leva ao pagamento, que fica no fim da tela. -->
         <div v-if="hasItems" class="mobile-total">
-          <span class="num"><span class="muted">Total</span> <strong>{{ money(total) }}</strong></span>
+          <span class="num"><span class="muted">{{ pending ? 'Atualizando' : 'Total' }}</span> <strong>{{ money(total) }}</strong></span>
           <a href="#billing" class="button primary">Receber</a>
         </div>
       </template>
@@ -715,6 +788,26 @@ async function cancel() {
   line-height: 1.2;
 }
 
+.complete-error {
+  margin: 0 0 var(--space-2);
+}
+.complete-error p {
+  margin: 0;
+  font-weight: 600;
+}
+.complete-error ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+.cell-error {
+  color: var(--error);
+  margin: var(--space-1) 0 0;
+  font-size: 0.9rem;
+  white-space: normal;
+}
+.saving {
+  font-weight: 400;
+}
 .complete {
   min-height: 52px;
   font-size: 1.1rem;
