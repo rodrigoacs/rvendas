@@ -645,7 +645,7 @@ async function cancel() {
 .tinted {
   background: var(--tint-light);
   border-color: var(--tint);
-  color: var(--tint);
+  color: var(--on-tint-light);
 }
 .tinted:hover {
   background: var(--surface);

@@ -5,40 +5,44 @@
  *   Nada para baixar e números tabulares em todas. Escala de texto da HIG: corpo 17px, título
  *   grande 34px, título 22px, cabeçalho 17px em semibold, notas 13px.
  * - Fundo agrupado (#f2f2f7) com grupos brancos, como os Ajustes do iPhone. Separadores finos.
- * - Azul para tudo que é tocável. O azul de sistema (#007aff) com texto branco dá 4,0:1 e não
- *   passa; fica o azul que a Apple usa nos sites, #0066cc (5,6:1), o mais próximo que passa.
- * - Botões: o principal preenchido em azul; os outros "tingidos" (fundo azul claro, texto azul).
+ * - Destaque em chumbo #6c6f73, escolha do dono em 16/12/2026 (no lugar do azul): botão principal,
+ *   item atual do menu, links e foco. Chumbo sobre cinza claro não passa (4,3:1), então os botões
+ *   tingidos usam um chumbo mais escuro (#55585c) no texto. Como o chumbo é quase o cinza do
+ *   texto secundário, o que é tocável se separa pela forma: link sublinhado, botão com fundo.
+ * - Botões: o principal preenchido em chumbo; os outros "tingidos" (fundo cinza claro, texto chumbo escuro).
  * - Vermelho só para erro e ação destrutiva (#d70015, o vermelho de alto contraste do iOS);
  *   verde de concluído #1f7a35 (o verde do iOS, #248a3d, dá 4,4:1 no branco e não passa).
  * - Barra do topo e barra de abas translúcidas (material da HIG): as duas únicas com desfoque.
  * - Alvos de 44px. Cantos de 12px nos grupos e 10px nos controles. Sombra só em folha e balão.
  * - Painel de desempenho: o topo é um painel escuro (#1d1d1f) com as variações em verde e
- *   vermelho de modo escuro do iOS, sempre com sinal e seta. A curva ABC usa três tons de azul.
+ *   vermelho de modo escuro do iOS, sempre com sinal e seta. A curva ABC usa três tons de chumbo.
  * Contrastes conferidos (WCAG AA): texto/branco 16,8:1, texto/fundo 15,1:1, secundário/branco
- * 5,1:1, secundário/fundo 4,5:1, branco/azul 5,6:1, azul/fundo 5,0:1, azul/azul claro 4,8:1,
+ * 5,1:1, secundário/fundo 4,5:1, branco/chumbo 5,1:1, chumbo/branco 5,1:1, chumbo/fundo 4,5:1,
+ * chumbo escuro/tingido 6,3:1 (5,9:1 no toque),
  * erro/branco 5,4:1, erro/fundo-erro 4,7:1, ok/branco 5,4:1, ok/fundo-ok 4,8:1, borda de
  * campo/branco 3,3:1, claro no painel 15,5:1, secundário no painel 6,5:1, verde 8,3:1, vermelho 6,0:1.
  */
 
 :root {
   color-scheme: light;
-  --tint: #0066cc;
-  --tint-hover: #004f9e;
-  --tint-light: #e5efff;
-  --tint-light-hover: #d9e7fd;
-  --button-bg: #0066cc;
-  --button-bg-hover: #004f9e;
+  --tint: #6c6f73;
+  --tint-hover: #55585c;
+  --tint-light: #f0f1f2;
+  --tint-light-hover: #e8e9eb;
+  --on-tint-light: #55585c;
+  --button-bg: #6c6f73;
+  --button-bg-hover: #55585c;
   --on-button: #ffffff;
-  --signal: #0066cc;
+  --signal: #6c6f73;
   --on-signal: #ffffff;
   --plate: #1d1d1f;
   --on-plate: #f5f5f7;
   --on-plate-muted: #a1a1a6;
   --on-plate-up: #30d158;
   --on-plate-down: #ff6961;
-  --rank-1: #0066cc;
-  --rank-2: #7fb0e8;
-  --rank-3: #c4dbf6;
+  --rank-1: #55585c;
+  --rank-2: #a5a8ac;
+  --rank-3: #d3d5d7;
   --bar-bg: rgb(249 249 249 / 0.92);
   --bar-border: rgb(0 0 0 / 0.16);
   --yellow-light: #fff4d6;
@@ -114,12 +118,12 @@ p {
   margin: 0 0 var(--space-3);
 }
 
-/* Link em azul com sublinhado fino: o sublinhado separa o link do texto sem depender da cor. */
+/* Link em chumbo com sublinhado fino: o sublinhado separa o link do texto sem depender da cor. */
 a {
   color: var(--tint);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.15em;
-  text-decoration-color: rgb(0 102 204 / 0.4);
+  text-decoration-color: rgb(108 111 115 / 0.6);
 }
 
 .num {
@@ -187,7 +191,7 @@ button,
   border-radius: var(--radius-control);
   border: 1px solid transparent;
   background: var(--tint-light);
-  color: var(--tint);
+  color: var(--on-tint-light);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -197,7 +201,7 @@ button,
   white-space: nowrap;
   touch-action: manipulation;
 }
-/* Botão "tingido" da HIG: fundo azul claro, texto azul; escurece no toque. */
+/* Botão "tingido" da HIG: fundo cinza claro, texto chumbo escuro; escurece no toque. */
 button:hover,
 .button:hover {
   background: var(--tint-light-hover);
@@ -255,7 +259,9 @@ button:disabled {
   padding: 0 var(--space-1);
   color: var(--tint);
   font-weight: 400;
-  text-decoration: none; /* botão de texto da HIG: solto, fora de frase, não precisa de sublinhado */
+  text-decoration: underline; /* em chumbo, sem sublinhado o botão de texto pareceria texto secundário */
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
 }
 .link:hover,
 .link:active {
@@ -268,6 +274,7 @@ button:disabled {
 .link.destructive,
 .link.destructive:hover {
   color: var(--error);
+  text-decoration: none;
 }
 
 /* ---------- Formulários ---------- */
@@ -578,7 +585,7 @@ td select {
 tr.clickable {
   cursor: pointer;
 }
-/* A linha inteira abre o registro; o link fica só para o teclado e não pinta a tabela de azul. */
+/* A linha inteira abre o registro; o link fica só para o teclado e não pinta a tabela de chumbo. */
 tr.clickable a {
   color: inherit;
   text-decoration: none;

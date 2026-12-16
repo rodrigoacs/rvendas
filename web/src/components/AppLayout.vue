@@ -161,7 +161,7 @@ async function signOut() {
 .item:hover {
   background: var(--hover);
 }
-/* Página atual (inclusive a venda aberta ou o inventário aberto): preenchida em azul e em negrito. */
+/* Página atual (inclusive a venda aberta ou o inventário aberto): preenchida em chumbo e em negrito. */
 .item.current {
   font-weight: 600;
   background: var(--signal);
@@ -243,9 +243,9 @@ async function signOut() {
   .tab .dots {
     stroke-width: 3.2;
   }
-  /* Aba atual: azul e negrito, e o ícone mais grosso (forma, não só cor). */
+  /* Aba atual: preta e em negrito, com o ícone mais grosso. O chumbo seria igual ao cinza das outras abas. */
   .tab.current {
-    color: var(--tint);
+    color: var(--text);
     font-weight: 700;
   }
   .tab.current svg {
