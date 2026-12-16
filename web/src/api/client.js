@@ -15,6 +15,9 @@ export function onUnauthenticated(fn) {
   handleUnauthenticated = fn;
 }
 
+/** Endereço de um recurso da API com parâmetros, para link direto (ex.: baixar um CSV). */
+export const apiUrl = (path, params = {}) => `/api${path}?${new URLSearchParams(params)}`;
+
 async function request(method, path, body) {
   let response;
   try {

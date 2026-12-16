@@ -25,10 +25,20 @@ const TOTALS = `json_build_object(
   'revenue', coalesce(sum(revenue), 0), 'sales', count(DISTINCT sale_key),
   'items', count(*), 'customers', count(DISTINCT customer_id))`;
 
-/** Só os totais: para o período anterior, na comparação. */
+// Margem bruta (faturamento − custo) das vendas do RVendas que têm custo. O sistema antigo não
+// guardou custo, então fica de fora; `missing_cost` conta as vendas do RVendas sem custo.
+const MARGIN = `(SELECT json_build_object(
+    'revenue', coalesce(sum(m.revenue) FILTER (WHERE NOT m.missing_cost), 0),
+    'cost', coalesce(sum(m.cost) FILTER (WHERE NOT m.missing_cost), 0),
+    'missing_cost', count(DISTINCT m.order_id) FILTER (WHERE m.missing_cost))
+  FROM order_item_margins m
+ WHERE ('rv-' || m.order_id, m.product_id) IN (SELECT sale_key, product_id FROM f))`;
+
+/** Só os totais e a margem: para o período anterior, na comparação. */
 export async function totals(db, filters) {
   const { cte, params } = facts(filters);
-  return (await db.query(`${cte} SELECT ${TOTALS} AS totals FROM f`, params)).rows[0].totals;
+  const { rows } = await db.query(`${cte} SELECT ${TOTALS} AS totals, ${MARGIN} AS margin FROM f`, params);
+  return { ...rows[0].totals, margin: rows[0].margin };
 }
 
 // Lista agregada em JSON, já ordenada e cortada.
@@ -36,7 +46,7 @@ const top = (select, rest, limit) =>
   `(SELECT coalesce(json_agg(x), '[]') FROM (SELECT ${select} FROM f ${rest} LIMIT ${limit}) x)`;
 
 /**
- * Tudo o que o painel mostra, numa consulta. `granularity` vem do service (day, month ou year),
+ * Tudo o que o painel mostra, numa consulta. `granularity` vem do service (day, week, month ou year),
  * nunca da requisição.
  */
 export async function breakdown(db, filters, granularity) {
@@ -44,7 +54,7 @@ export async function breakdown(db, filters, granularity) {
   const n = params.length;
   const { rows } = await db.query(
     `${cte}
-     SELECT (SELECT ${TOTALS} FROM f) AS totals,
+     SELECT (SELECT ${TOTALS} FROM f) AS totals, ${MARGIN} AS margin,
        (SELECT coalesce(json_agg(x ORDER BY x.period), '[]') FROM (
           SELECT g::date AS period, coalesce(a.revenue, 0) AS revenue, coalesce(a.sales, 0) AS sales
             FROM generate_series(date_trunc('${granularity}', $${n + 1}::date), $${n + 2}::date, interval '1 ${granularity}') g
@@ -156,6 +166,184 @@ export async function filterNames(db, productId, customerId) {
     [productId, customerId],
   );
   return rows[0];
+}
+
+// ---------- Curva ABC ----------
+
+/**
+ * Produtos do período em ordem de faturamento: A até 80% do acumulado (o produto que cruza os 80%
+ * fica em A), B até 95%, C o resto. O id desempata, para a ordem ser estável.
+ */
+function abcQuery(filters, abcClass) {
+  const { cte, params } = facts(filters);
+  const f = createFilters(params);
+  if (abcClass) f.add('class = ?', abcClass);
+  return {
+    params: f.params,
+    sql: `${cte}, p AS (
+            SELECT product_id AS id, product AS name, brand, unit, sum(revenue) AS revenue, sum(quantity) AS quantity
+              FROM f GROUP BY product_id, product, brand, unit
+          ), r AS (
+            SELECT p.*, row_number() OVER w AS rank, sum(revenue) OVER w AS running, sum(revenue) OVER () AS total
+              FROM p WINDOW w AS (ORDER BY revenue DESC, id ROWS UNBOUNDED PRECEDING)
+          ), c AS (
+            SELECT id, name, brand, unit, revenue, quantity, rank::int,
+                   round(revenue / nullif(total, 0), 4) AS share, round(running / nullif(total, 0), 4) AS cumulative,
+                   CASE WHEN running - revenue < 0.8 * total THEN 'A'
+                        WHEN running - revenue < 0.95 * total THEN 'B' ELSE 'C' END AS class
+              FROM r)
+          SELECT * FROM c ${f.where}`,
+  };
+}
+
+export const abcPage = (db, filters, abcClass, pagination) =>
+  queryPage(db, { ...abcQuery(filters, abcClass), order: 'rank' }, pagination);
+
+export async function abcAll(db, filters, abcClass) {
+  const { sql, params } = abcQuery(filters, abcClass);
+  return (await db.query(`${sql} ORDER BY rank`, params)).rows;
+}
+
+/** Quantos produtos e quanto faturamento em cada classe. */
+export async function abcClasses(db, filters) {
+  const { sql, params } = abcQuery(filters, null);
+  const { rows } = await db.query(
+    `SELECT class, count(*)::int AS products, sum(revenue) AS revenue FROM (${sql}) x GROUP BY class ORDER BY class`,
+    params,
+  );
+  return rows;
+}
+
+// ---------- Estoque ----------
+// O estoque é o de hoje (soma das movimentações): marca e produto filtram; período, vendedor e
+// cliente não se aplicam a ele.
+
+/** As três listas do bloco de estoque; `today.idle` é o número de dias sem venda dos parados. */
+const STOCK_WHERE = {
+  below_min: { where: 'min_stock IS NOT NULL AND stock <= min_stock', order: 'min_stock - stock DESC, name' },
+  idle: {
+    where: 'stock > 0 AND (last_sale IS NULL OR last_sale::date <= today.d - today.idle)',
+    order: 'stock * coalesce(cost, 0) DESC, name',
+  },
+  coverage: { where: 'stock > 0 AND sold_30 > 0 AND stock / (sold_30 / 30) < 15', order: 'stock / (sold_30 / 30), name' },
+};
+export const STOCK_LISTS = Object.keys(STOCK_WHERE);
+
+function stockBase({ brand, productId }, idleDays) {
+  const f = createFilters();
+  f.add('p.active');
+  if (brand) f.add('p.brand = ?', brand);
+  if (productId) f.add('p.id = ?', productId);
+  const idle = f.param(idleDays);
+  return {
+    params: f.params,
+    lists: STOCK_WHERE,
+    // sold_30: quantidade vendida nos últimos 30 dias (base da cobertura); last_sale, em todo o histórico.
+    sql: `WITH today AS (SELECT (now() AT TIME ZONE 'America/Sao_Paulo')::date AS d, ${idle}::int AS idle),
+          s AS MATERIALIZED (
+            SELECT p.id, p.name, p.brand, p.unit, p.cost, p.min_stock, sl.stock, a.sold_30, a.last_sale
+              FROM products p
+              JOIN stock_levels sl ON sl.product_id = p.id
+              LEFT JOIN (
+                SELECT product_id, sum(quantity) FILTER (WHERE sold_on > today.d - 30) AS sold_30,
+                       to_char(max(sold_on), 'YYYY-MM-DD') AS last_sale
+                  FROM sales_facts, today GROUP BY product_id) a ON a.product_id = p.id
+             ${f.where})`,
+  };
+}
+
+/** Uma lista do bloco de estoque: inteira (CSV) ou as primeiras `limit` linhas. */
+export async function stockList(db, filters, list, idleDays, limit = null) {
+  const { sql, params, lists } = stockBase(filters, idleDays);
+  const { rows } = await db.query(
+    `${sql}
+     SELECT id, name, brand, unit, cost, min_stock, stock, sold_30, last_sale,
+            round(stock * cost, 2) AS stock_value, round(stock / nullif(sold_30 / 30, 0), 1) AS coverage_days
+       FROM s, today WHERE ${lists[list].where}
+      ORDER BY ${lists[list].order} ${limit ? `LIMIT ${Number(limit)}` : ''}`,
+    params,
+  );
+  return rows;
+}
+
+/** Números do topo do bloco: estoque a custo e o tamanho de cada lista. */
+export async function stockSummary(db, filters, idleDays) {
+  const { sql, params, lists } = stockBase(filters, idleDays);
+  const { rows } = await db.query(
+    `${sql}
+     SELECT coalesce(sum(stock * cost) FILTER (WHERE stock > 0), 0) AS value,
+            count(*) FILTER (WHERE stock > 0)::int AS in_stock,
+            count(*) FILTER (WHERE stock > 0 AND cost IS NULL)::int AS in_stock_without_cost,
+            count(*) FILTER (WHERE min_stock IS NOT NULL)::int AS with_min_stock,
+            count(*) FILTER (WHERE ${lists.below_min.where})::int AS below_min,
+            count(*) FILTER (WHERE ${lists.idle.where})::int AS idle,
+            count(*) FILTER (WHERE ${lists.coverage.where})::int AS coverage,
+            coalesce(sum(stock * cost) FILTER (WHERE ${lists.idle.where}), 0) AS idle_value
+       FROM s, today`,
+    params,
+  );
+  return rows[0];
+}
+
+/**
+ * Giro do período: custo do que saiu vendido ÷ estoque médio a custo. O estoque de cada dia sai da
+ * soma das movimentações (imutáveis), então não precisa de foto diária. Os dois lados usam o custo
+ * atual do produto e contam só a partir do primeiro dia com movimentação, quando o estoque passou
+ * a existir no RVendas.
+ */
+export async function turnover(db, { from, to, brand, productId }) {
+  const f = createFilters([from, to]);
+  f.add('p.cost IS NOT NULL');
+  if (brand) f.add('p.brand = ?', brand);
+  if (productId) f.add('p.id = ?', productId);
+  const { rows } = await db.query(
+    `WITH win AS (
+       SELECT greatest($1::date, min((created_at AT TIME ZONE 'America/Sao_Paulo')::date)) AS a, $2::date AS b
+         FROM stock_movements),
+     moves AS (
+       SELECT (m.created_at AT TIME ZONE 'America/Sao_Paulo')::date AS day, sum(m.quantity * p.cost) AS value
+         FROM stock_movements m JOIN products p ON p.id = m.product_id ${f.where}
+        GROUP BY 1),
+     days AS (
+       SELECT g::date AS day, (SELECT coalesce(sum(value), 0) FROM moves WHERE moves.day <= g::date) AS value
+         FROM win, generate_series(win.a, win.b, interval '1 day') g)
+     SELECT to_char(win.a, 'YYYY-MM-DD') AS from, to_char(win.b, 'YYYY-MM-DD') AS to,
+            (SELECT round(avg(value), 2) FROM days) AS average_stock,
+            (SELECT coalesce(sum(sf.quantity * p.cost), 0)
+               FROM sales_facts sf JOIN products p ON p.id = sf.product_id
+              ${f.where} AND sf.sold_on BETWEEN win.a AND win.b) AS cost_of_sales
+       FROM win`,
+    f.params,
+  );
+  return rows[0];
+}
+
+// ---------- Contagem ----------
+
+/**
+ * Divergência do último inventário fechado. No fechamento, cada produto com diferença ganhou uma
+ * movimentação de inventário com contado − sistema; os outros contados bateram.
+ */
+export async function lastCount(db) {
+  const { rows } = await db.query(
+    `WITH i AS (SELECT * FROM inventories WHERE status = 'closed' ORDER BY closed_at DESC LIMIT 1),
+     d AS (
+       SELECT p.id, p.name, p.brand, p.unit, p.cost, ii.quantity AS counted, m.quantity AS difference,
+              ii.quantity - m.quantity AS expected, round(m.quantity * p.cost, 2) AS value
+         FROM i JOIN stock_movements m ON m.inventory_id = i.id AND m.type = 'inventory'
+         JOIN products p ON p.id = m.product_id
+         LEFT JOIN inventory_items ii ON ii.inventory_id = i.id AND ii.product_id = p.id)
+     SELECT i.id, i.description, i.closed_at,
+            (SELECT count(*) FROM inventory_items WHERE inventory_id = i.id)::int AS counted_items,
+            (SELECT count(*) FROM d)::int AS divergent_items,
+            (SELECT coalesce(sum(value) FILTER (WHERE value < 0), 0) FROM d) AS losses,
+            (SELECT coalesce(sum(value) FILTER (WHERE value > 0), 0) FROM d) AS surplus,
+            (SELECT count(*) FROM d WHERE cost IS NULL)::int AS without_cost,
+            (SELECT coalesce(json_agg(x), '[]') FROM (
+               SELECT * FROM d ORDER BY abs(coalesce(value, 0)) DESC, abs(difference) DESC LIMIT 15) x) AS items
+       FROM i`,
+  );
+  return rows[0] ?? null;
 }
 
 /** Primeiro e último dia com venda, para os atalhos de período. */

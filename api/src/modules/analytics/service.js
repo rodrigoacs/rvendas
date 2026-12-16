@@ -1,4 +1,5 @@
 import { pool } from '../../db/pool.js';
+import { invalidData } from '../../lib/errors.js';
 import { pagedResponse, parsePagination } from '../../lib/pagination.js';
 import { createValidator } from '../../lib/validation.js';
 import * as repo from './repository.js';
@@ -7,10 +8,10 @@ const DAY = 86400000;
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
 const toMs = (date) => Date.parse(`${date}T00:00:00Z`);
 
-// Até 2 meses, por dia; até 3 anos, por mês; mais que isso, por ano.
+// Até 2 meses, por dia; até 6 meses, por semana; até 3 anos, por mês; mais que isso, por ano.
 function granularityFor(from, to) {
   const days = (toMs(to) - toMs(from)) / DAY;
-  return days <= 62 ? 'day' : days <= 1100 ? 'month' : 'year';
+  return days <= 62 ? 'day' : days <= 190 ? 'week' : days <= 1100 ? 'month' : 'year';
 }
 
 /** Filtros do painel, iguais no painel e na lista de vendas. */
@@ -68,3 +69,60 @@ export async function dashboard(query) {
     movers,
   };
 }
+
+// ---------- Curva ABC, estoque e contagem: blocos do painel com rota própria ----------
+
+function readOptions(query) {
+  const v = createValidator(query);
+  const options = {
+    abcClass: v.option('class', ['A', 'B', 'C'], { uppercase: true }) ?? null,
+    idleDays: v.integer('idle_days', { min: 30, max: 730 }) ?? 90,
+    list: v.option('list', repo.STOCK_LISTS) ?? null,
+  };
+  v.finish();
+  return options;
+}
+
+/** Curva ABC do período com os filtros do painel, paginada, e o resumo de cada classe. */
+export async function abc(query) {
+  const { filters } = await readFilters(query);
+  const { abcClass } = readOptions(query);
+  const page = parsePagination(query);
+  const [rows, classes] = await Promise.all([repo.abcPage(pool, filters, abcClass, page), repo.abcClasses(pool, filters)]);
+  return { ...pagedResponse(rows, page), classes };
+}
+
+export async function abcExport(query) {
+  const { filters } = await readFilters(query);
+  return { filters, rows: await repo.abcAll(pool, filters, readOptions(query).abcClass) };
+}
+
+/**
+ * Bloco de estoque: estoque a custo, giro no período e as três listas (abaixo do mínimo, parados
+ * há `idle_days` dias e cobertura menor que 15 dias), cada uma com as primeiras 20 linhas.
+ */
+export async function stock(query) {
+  const { filters } = await readFilters(query);
+  const { idleDays } = readOptions(query);
+  const [summary, turn, ...lists] = await Promise.all([
+    repo.stockSummary(pool, filters, idleDays),
+    repo.turnover(pool, filters),
+    ...repo.STOCK_LISTS.map((list) => repo.stockList(pool, filters, list, idleDays, 20)),
+  ]);
+  const average = Number(turn.average_stock);
+  return {
+    idle_days: idleDays,
+    summary,
+    turnover: { ...turn, ratio: average > 0 ? Math.round((Number(turn.cost_of_sales) / average) * 100) / 100 : null },
+    lists: Object.fromEntries(repo.STOCK_LISTS.map((list, i) => [list, lists[i]])),
+  };
+}
+
+export async function stockExport(query) {
+  const { filters } = await readFilters(query);
+  const { idleDays, list } = readOptions(query);
+  if (!list) throw invalidData({ list: 'Escolha a lista: below_min, idle ou coverage' });
+  return { list, rows: await repo.stockList(pool, filters, list, idleDays) };
+}
+
+export const lastCount = () => repo.lastCount(pool);

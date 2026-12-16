@@ -37,6 +37,8 @@ describe('painel de desempenho', () => {
     const { status, body } = await board();
     assert.equal(status, 200);
     assert.deepEqual(body.totals, { revenue: 180, sales: 2, items: 3, customers: 1 });
+    // Só vendas do sistema antigo, sem custo: nada entra na margem.
+    assert.deepEqual(body.margin, { revenue: 0, cost: 0, missing_cost: 0 });
     assert.equal(body.previous.from, '2026-01-29');
     assert.equal(body.previous.to, '2026-02-28');
     assert.equal(body.previous.revenue, 50);
