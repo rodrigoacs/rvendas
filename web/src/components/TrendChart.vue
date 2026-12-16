@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = defineProps({
   points: { type: Array, required: true }, // [{ period, revenue, sales }]
-  granularity: { type: String, required: true }, // day | month | year
+  granularity: { type: String, required: true }, // day | week | month | year
   label: { type: String, required: true },
 });
 
@@ -25,11 +25,13 @@ const full = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL'
 const date = (iso) => new Date(`${iso}T12:00:00`);
 const short = {
   day: (d) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+  week: (d) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
   month: (d) => d.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('. de ', '/').replace(' de ', '/'),
   year: (d) => String(d.getFullYear()),
 };
 const long = {
   day: (d) => d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'long', year: 'numeric' }),
+  week: (d) => `Semana de ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}`,
   month: (d) => d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
   year: (d) => String(d.getFullYear()),
 };
@@ -144,6 +146,7 @@ const tip = computed(() => {
 </template>
 
 <style scoped>
+/* Cores pelas variáveis --chart-*: quem põe o gráfico num fundo escuro (a placa) as troca. */
 .trend {
   position: relative;
 }
@@ -153,30 +156,30 @@ svg {
   border-radius: var(--radius-control);
 }
 .grid line {
-  stroke: var(--border-light);
+  stroke: var(--chart-grid, var(--border-light));
   stroke-width: 1;
 }
 .grid text {
-  fill: var(--text-muted);
+  fill: var(--chart-text, var(--text-muted));
   font-size: 12px;
 }
 .area {
-  fill: var(--tint);
+  fill: var(--chart-line, var(--tint));
   opacity: 0.12;
 }
 .line {
   fill: none;
-  stroke: var(--tint);
+  stroke: var(--chart-line, var(--tint));
   stroke-width: 2;
   stroke-linejoin: round;
 }
 .cursor {
-  stroke: var(--text-muted);
+  stroke: var(--chart-text, var(--text-muted));
   stroke-width: 1;
 }
 .dot {
-  fill: var(--tint);
-  stroke: var(--surface);
+  fill: var(--chart-line, var(--tint));
+  stroke: var(--chart-ring, var(--surface));
   stroke-width: 2;
 }
 .tip {
@@ -201,7 +204,7 @@ svg {
   margin-top: var(--space-2);
 }
 .as-table summary {
-  color: var(--tint);
+  color: var(--chart-link, var(--tint));
   cursor: pointer;
   padding: var(--space-2) 0; /* alvo de toque de 40px no celular */
 }

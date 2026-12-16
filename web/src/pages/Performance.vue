@@ -1,12 +1,17 @@
 <script setup>
-// Painel de desempenho (admin): vendas do SIC e do RVendas juntas. Os filtros ficam na URL, então
-// o voltar do navegador desfaz o último clique e o endereço pode ser mandado para alguém.
+// Painel de desempenho (admin): vendas do SIC e do RVendas juntas, mais o estoque e a última
+// contagem. De cima para baixo responde: como estamos, o que pede atenção, onde ganhamos, o que
+// fazer com o estoque. Os filtros ficam na URL: o voltar desfaz o último clique e o link reabre a
+// mesma visão. Cada bloco carrega o seu endereço, então um erro num deles não derruba os outros.
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import AbcCurve from '../components/AbcCurve.vue';
 import BarList from '../components/BarList.vue';
+import CountDivergence from '../components/CountDivergence.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
+import StockActions from '../components/StockActions.vue';
 import TrendChart from '../components/TrendChart.vue';
 import { money, quantity as qty, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
@@ -17,6 +22,19 @@ const KEYS = ['from', 'to', 'seller', 'brand', 'product_id', 'customer_id'];
 const query = computed(() => Object.fromEntries(KEYS.filter((k) => route.query[k]).map((k) => [k, route.query[k]])));
 const board = useLoader(() => api.get(`/analytics?${new URLSearchParams(query.value)}`), { watchSource: () => query.value });
 const d = computed(() => board.data.value);
+
+// Estoque: o estoque é o de hoje, então só marca e produto mudam as listas; o período muda o giro.
+const idleDays = computed({
+  get: () => Number(route.query.idle_days) || 90,
+  set: (n) => setFilters({ idle_days: n === 90 ? null : n }),
+});
+const stockQuery = computed(() => {
+  const { from, to, brand, product_id } = query.value;
+  return Object.fromEntries(Object.entries({ from, to, brand, product_id, idle_days: idleDays.value }).filter(([, v]) => v));
+});
+const stock = useLoader(() => api.get(`/analytics/stock?${new URLSearchParams(stockQuery.value)}`), { watchSource: () => stockQuery.value });
+const stockList = ref('below_min');
+const count = useLoader(() => api.get('/analytics/count'));
 
 // Vendas de um produto ou cliente: aparecem quando um deles está filtrado.
 const showSales = computed(() => !!(query.value.product_id || query.value.customer_id));
@@ -29,7 +47,7 @@ const sales = useLoader(
 
 /** Troca filtros mantendo os outros; null tira o filtro. */
 function setFilters(changes) {
-  const next = { ...query.value, ...changes };
+  const next = { ...route.query, ...changes };
   for (const k of Object.keys(next)) if (next[k] === null || next[k] === '') delete next[k];
   router.push({ query: next });
 }
@@ -57,29 +75,64 @@ const isPreset = (p) => d.value && d.value.filters.from === p.from && d.value.fi
 
 const dateBr = (date) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR') : '');
 const int = new Intl.NumberFormat('pt-BR');
-const pct = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
-const share = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
+const pct = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const points = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-// Variação sobre o período anterior; sem base para comparar, não mostra nada.
-function delta(now, before) {
-  if (!before) return null;
-  const change = now / before - 1;
-  return { text: pct.format(change), up: change > 0, down: change < 0 };
+// Variação sobre o período anterior, com seta e sinal (a cor só reforça). Sem base, nada.
+function change(now, before, { absolute = false } = {}) {
+  if (before == null || (!absolute && !before)) return null;
+  const diff = absolute ? (now - before) * 100 : now / before - 1;
+  if (!Number.isFinite(diff)) return null;
+  const size = absolute ? `${points.format(Math.abs(diff))} p.p.` : pct.format(Math.abs(diff));
+  return {
+    text: diff > 0 ? `▲ ${size}` : diff < 0 ? `▼ ${size}` : 'igual',
+    label: diff > 0 ? `subiu ${size}` : diff < 0 ? `caiu ${size}` : 'igual',
+    up: diff > 0,
+    down: diff < 0,
+  };
 }
 const ticket = (t) => (t.sales ? t.revenue / t.sales : 0);
+// Margem bruta só das vendas do RVendas com custo; sem elas, não há margem para mostrar.
+const marginRate = (m) => (m && Number(m.revenue) > 0 ? (m.revenue - m.cost) / m.revenue : null);
+const margin = computed(() => d.value && marginRate(d.value.margin));
+
 const facts = computed(() => {
   if (!d.value) return [];
   const t = d.value.totals;
   const p = d.value.previous;
+  const m = d.value.margin;
   return [
-    { label: 'vendas', value: int.format(t.sales), delta: delta(t.sales, p.sales) },
-    { label: 'ticket médio', value: money(ticket(t)), delta: delta(ticket(t), ticket(p)) },
-    { label: 'clientes identificados', value: int.format(t.customers), delta: delta(t.customers, p.customers) },
-    { label: 'itens vendidos', value: int.format(t.items), delta: delta(t.items, p.items) },
-    { label: 'clientes novos', value: int.format(d.value.new_customers), delta: null },
+    { label: 'Vendas', value: int.format(t.sales), delta: change(t.sales, p.sales) },
+    { label: 'Ticket médio', value: money(ticket(t)), delta: change(ticket(t), ticket(p)) },
+    {
+      label: 'Margem bruta',
+      value: margin.value == null ? 'Sem custo' : pct.format(margin.value),
+      delta: margin.value == null ? null : change(margin.value, marginRate(p.margin), { absolute: true }),
+      note: margin.value == null
+        ? 'Sem venda com custo no período.'
+        : `Sobre ${money(m.revenue)} vendidos no RVendas com custo.${m.missing_cost ? ` ${m.missing_cost} vendas sem custo ficaram de fora.` : ''}`,
+    },
+    { label: 'Itens vendidos', value: int.format(t.items), delta: change(t.items, p.items) },
+    { label: 'Clientes identificados', value: int.format(t.customers), delta: change(t.customers, p.customers) },
+    { label: 'Clientes novos', value: int.format(d.value.new_customers), delta: null, note: 'Primeira compra no período.' },
   ];
 });
-const revenueDelta = computed(() => d.value && delta(d.value.totals.revenue, d.value.previous.revenue));
+const revenueDelta = computed(() => d.value && change(d.value.totals.revenue, d.value.previous.revenue));
+
+// O que pede atenção: só o que tem número de verdade e uma ação na própria tela.
+const attention = computed(() => {
+  const s = stock.data.value?.summary;
+  const c = count.data.value;
+  return [
+    s?.below_min && { key: 'below_min', href: '#estoque', text: `${int.format(s.below_min)} produtos no estoque mínimo ou abaixo`, action: 'Ver lista de compra' },
+    s?.coverage && { key: 'coverage', href: '#estoque', text: `${int.format(s.coverage)} produtos acabam em até 15 dias`, action: 'Ver quais' },
+    Number(s?.idle_value) > 0 && { key: 'idle', href: '#estoque', text: `${money(s.idle_value)} em estoque parado há ${idleDays.value} dias`, action: 'Ver parados' },
+    Number(c?.losses) < 0 && { key: 'count', href: '#contagem', text: `${money(-c.losses)} faltaram na última contagem`, action: 'Ver diferenças' },
+  ].filter(Boolean);
+});
+function act(item) {
+  if (item.key !== 'count') stockList.value = item.key;
+}
 
 const WEEKDAYS = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const lists = computed(() => {
@@ -111,11 +164,6 @@ const chips = computed(() => {
   ].filter(Boolean);
 });
 
-const abc = computed(() => {
-  const a = d.value?.abc;
-  if (!a?.products_sold) return null;
-  return { ...a, share: share.format(a.products_80 / a.products_sold) };
-});
 const plus = (v) => `+${money(v)}`;
 const minus = (v) => `−${money(v)}`;
 const best = computed(() => {
@@ -154,78 +202,111 @@ const best = computed(() => {
 
   <LoadState :loading="board.loading.value && !d" :error="board.error.value" @retry="board.reload">
     <div v-if="d" class="board" :class="{ stale: board.loading.value }" :aria-busy="board.loading.value">
-      <section class="hero block">
-        <p class="muted range">{{ dateBr(d.filters.from) }} a {{ dateBr(d.filters.to) }}</p>
-        <p class="revenue num">{{ money(d.totals.revenue) }}</p>
-        <p class="compare">
-          faturados<template v-if="revenueDelta">,
-            <strong :class="{ up: revenueDelta.up, down: revenueDelta.down }">{{ revenueDelta.text }}</strong>
-            sobre {{ dateBr(d.previous.from) }} a {{ dateBr(d.previous.to) }} ({{ money(d.previous.revenue) }})
-          </template>
-        </p>
-        <dl class="facts-row">
-          <div v-for="f in facts" :key="f.label">
-            <dt>{{ f.label }}</dt>
-            <dd class="num">{{ f.value }} <small v-if="f.delta" :class="{ up: f.delta.up, down: f.delta.down }">{{ f.delta.text }}</small></dd>
+      <!-- Como estamos: a placa da loja, o único bloco escuro da tela. -->
+      <section class="plate" aria-labelledby="revenue-title">
+        <div class="plate-top">
+          <div class="headline">
+            <h2 id="revenue-title" class="range">Faturamento de {{ dateBr(d.filters.from) }} a {{ dateBr(d.filters.to) }}</h2>
+            <p class="revenue num">{{ money(d.totals.revenue) }}</p>
+            <p v-if="revenueDelta" class="compare">
+              <strong class="delta" :class="{ up: revenueDelta.up, down: revenueDelta.down }" :aria-label="revenueDelta.label">{{ revenueDelta.text }}</strong>
+              sobre {{ money(d.previous.revenue) }} de {{ dateBr(d.previous.from) }} a {{ dateBr(d.previous.to) }}
+            </p>
+            <p v-else class="compare">Sem vendas no período anterior para comparar.</p>
           </div>
-        </dl>
+          <dl class="facts">
+            <div v-for="f in facts" :key="f.label">
+              <dt>{{ f.label }}</dt>
+              <dd class="num">
+                {{ f.value }}
+                <small v-if="f.delta" class="delta" :class="{ up: f.delta.up, down: f.delta.down }" :aria-label="f.delta.label">{{ f.delta.text }}</small>
+              </dd>
+              <dd v-if="f.note" class="note">{{ f.note }}</dd>
+            </div>
+          </dl>
+        </div>
         <TrendChart :points="d.series" :granularity="d.granularity" label="Faturamento no período" />
       </section>
 
-      <p v-if="abc" class="insight">
-        <strong>{{ int.format(abc.products_80) }} produtos</strong> ({{ abc.share }} dos {{ int.format(abc.products_sold) }} vendidos no período)
-        fazem 80% do faturamento.
-        <template v-if="best"> {{ WEEKDAYS[best.day] }} é o dia que mais vende.</template>
-      </p>
+      <section v-if="attention.length" class="attention" aria-labelledby="attention-title">
+        <h2 id="attention-title">Pede atenção</h2>
+        <ul>
+          <li v-for="a in attention" :key="a.key">
+            <span>{{ a.text }}</span>
+            <a :href="a.href" @click="act(a)">{{ a.action }}</a>
+          </li>
+        </ul>
+      </section>
 
+      <h2 class="section-title">Onde ganhamos</h2>
+      <p v-if="best" class="insight">{{ WEEKDAYS[best.day] }} é o dia que mais vende no período.</p>
+      <section class="block" aria-labelledby="abc-title">
+        <h3 id="abc-title">Curva ABC</h3>
+        <AbcCurve :query="query" />
+      </section>
       <div class="grid">
         <section class="block">
-          <h2>Produtos que mais faturam</h2>
+          <h3>Produtos que mais faturam</h3>
           <BarList :items="lists.products" :format="money" :selected="query.product_id" pickable @pick="(i) => toggle('product_id', i.key)" />
         </section>
         <section class="block">
-          <h2>Marcas</h2>
+          <h3>Marcas</h3>
           <BarList :items="lists.brands" :format="money" :selected="query.brand" pickable empty="Nenhuma venda de produto com marca." @pick="(i) => toggle('brand', i.key)" />
         </section>
         <section class="block">
-          <h2>Em alta</h2>
+          <h3>Em alta</h3>
           <p class="muted hint">Quanto mais faturaram que no período anterior.</p>
           <BarList :items="lists.up" :format="plus" :selected="query.product_id" pickable empty="Nenhum produto cresceu." @pick="(i) => toggle('product_id', i.key)" />
         </section>
         <section class="block">
-          <h2>Em queda</h2>
+          <h3>Em queda</h3>
           <p class="muted hint">Quanto menos faturaram que no período anterior.</p>
           <BarList :items="lists.down" :format="minus" :selected="query.product_id" pickable empty="Nenhum produto caiu." @pick="(i) => toggle('product_id', i.key)" />
         </section>
         <section class="block">
-          <h2>Vendedores</h2>
+          <h3>Vendedores</h3>
           <BarList :items="lists.sellers" :format="money" :selected="query.seller" pickable @pick="(i) => toggle('seller', i.key)" />
         </section>
         <section class="block">
-          <h2>Dia da semana</h2>
+          <h3>Dia da semana</h3>
           <BarList :items="lists.weekdays" :format="money" />
         </section>
         <section class="block">
-          <h2>Formas de pagamento</h2>
+          <h3>Formas de pagamento</h3>
           <p class="muted hint">Só as vendas feitas no RVendas: o sistema antigo não guardava o pagamento.</p>
           <BarList :items="lists.payments" :format="money" empty="Nenhuma venda do RVendas no período." />
         </section>
+      </div>
+
+      <h2 id="estoque" class="section-title">Estoque: o que fazer</h2>
+      <section class="block" aria-labelledby="estoque">
+        <StockActions v-model:list="stockList" v-model:idle-days="idleDays" :state="stock" :query="stockQuery" />
+      </section>
+
+      <h2 id="contagem" class="section-title">Última contagem</h2>
+      <section class="block" aria-labelledby="contagem">
+        <CountDivergence :state="count" />
+      </section>
+
+      <h2 class="section-title">Clientes</h2>
+      <div class="grid">
         <section class="block">
-          <h2>Clientes que mais compram</h2>
+          <h3>Clientes que mais compram</h3>
           <BarList :items="lists.customers" :format="money" :selected="query.customer_id" pickable empty="Nenhuma venda com cliente identificado." @pick="(i) => toggle('customer_id', i.key)" />
         </section>
         <section class="block">
-          <h2>Clientes para reativar</h2>
+          <h3>Clientes para reativar</h3>
           <p class="muted hint">Compraram 3 vezes ou mais e estão há mais de 3 meses sem comprar.</p>
           <p v-if="!d.dormant.length" class="muted">Ninguém sumido com esses filtros.</p>
           <ul v-else class="dormant">
             <li v-for="c in d.dormant" :key="c.id">
               <RouterLink :to="{ name: 'customer', params: { id: c.id } }">{{ c.name }}</RouterLink>
-              <small class="muted">{{ c.sales }} compras · última em {{ dateBr(c.last_sale) }}<template v-if="c.revenue"> · {{ money(c.revenue) }} no último ano</template></small>
+              <small class="muted">{{ c.sales }} compras, a última em {{ dateBr(c.last_sale) }}<template v-if="c.revenue">; {{ money(c.revenue) }} no último ano</template></small>
             </li>
           </ul>
         </section>
       </div>
+
       <section v-if="showSales" class="related">
         <h2>Vendas {{ d.filters.product_name ? `de ${d.filters.product_name}` : '' }}{{ d.filters.customer_name ? ` para ${d.filters.customer_name}` : '' }}</h2>
         <LoadState
@@ -259,8 +340,8 @@ const best = computed(() => {
           <Pagination :page="sales.data.value?.page" :per-page="sales.data.value?.per_page" :total="sales.data.value?.total" @go="(p) => (salesPage = p)" />
         </LoadState>
       </section>
-      <p v-else class="muted hint">Clique num produto ou cliente para ver as vendas dele.</p>
-      <p class="muted source">Inclui o histórico de vendas do sistema antigo e as vendas finalizadas no RVendas.</p>
+      <p v-else class="muted hint">Clique num produto, marca, vendedor ou cliente para filtrar o painel por ele.</p>
+      <p class="muted source">Vendas: histórico do sistema antigo mais as vendas finalizadas no RVendas. Estoque e contagem: os de hoje.</p>
     </div>
   </LoadState>
 </template>
@@ -271,7 +352,7 @@ const best = computed(() => {
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 .dates {
   display: flex;
@@ -297,50 +378,138 @@ const best = computed(() => {
   opacity: 0.55;
   transition: opacity 0.2s;
 }
-.hero .range {
-  margin: 0;
+
+/* ---------- A placa: o faturamento é o número que o dono procura primeiro ---------- */
+.plate {
+  background: var(--plate);
+  color: var(--on-plate);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  margin-bottom: var(--space-3);
+  /* O gráfico no fundo escuro: traço claro, grade quase apagada. */
+  --chart-line: var(--on-plate);
+  --chart-grid: rgb(237 242 244 / 0.14);
+  --chart-text: var(--on-plate-muted);
+  --chart-ring: var(--plate);
+  --chart-link: var(--on-plate);
 }
-/* O número que o dono procura primeiro: o faturamento do período. */
-.revenue {
+.plate-top {
+  margin-bottom: var(--space-4);
+}
+.headline {
+  margin-bottom: var(--space-4);
+}
+.range {
   margin: 0;
-  font-size: clamp(2.2rem, 6vw, 3.4rem);
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--on-plate-muted);
+}
+.revenue {
+  margin: var(--space-1) 0;
+  font-size: clamp(2.4rem, 6vw, 4rem);
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 .compare {
-  margin: var(--space-1) 0 var(--space-3);
+  margin: 0;
+  color: var(--on-plate-muted);
 }
-.up {
-  color: var(--ok);
+.delta {
+  font-weight: 700;
+  white-space: nowrap;
 }
-.down {
-  color: var(--error);
+.plate .up {
+  color: var(--on-plate-up);
 }
-.facts-row {
+.plate .down {
+  color: var(--on-plate-down);
+}
+.facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-2) var(--space-3);
-  margin: 0 0 var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--border-light);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  align-content: start;
 }
-.facts-row dt {
-  color: var(--text-muted);
+.facts div {
+  padding-left: var(--space-3);
+  border-left: 1px solid rgb(237 242 244 / 0.2);
+}
+.facts div:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+.facts dt {
+  color: var(--on-plate-muted);
   font-size: 0.9rem;
 }
-.facts-row dd {
+.facts dd {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.4rem;
   font-weight: 600;
 }
-.facts-row small {
+.facts dd small {
   font-size: 0.85rem;
+}
+.facts .note {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--on-plate-muted);
+  margin-top: 2px;
+}
+/* O balão e a tabela do gráfico são claros: texto escuro, mesmo dentro da placa. */
+.plate :deep(.as-table table),
+.plate :deep(.tip) {
+  color: var(--text);
+}
+
+/* ---------- O que pede atenção ---------- */
+.attention {
+  background: var(--yellow-light);
+  border: 1px solid var(--yellow-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.attention h2 {
+  font-size: 1.1rem;
+  margin-bottom: var(--space-2);
+}
+.attention ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 0 var(--space-4);
+}
+.attention li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
   font-weight: 600;
+}
+.attention a {
+  min-height: var(--target);
+  display: inline-flex;
+  align-items: center;
+  font-weight: 400;
+}
+
+.section-title {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: 1.5rem;
+  scroll-margin-top: calc(var(--toolbar-height) + var(--space-3));
 }
 .insight {
-  margin: var(--space-3) 0;
-  font-size: 1.05rem;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+.block h3 {
+  font-size: 1.1rem;
+  margin-bottom: var(--space-2);
 }
 .grid {
   display: grid;
@@ -350,10 +519,6 @@ const best = computed(() => {
 }
 .grid .block {
   margin: 0;
-}
-.grid h2 {
-  font-size: 1.1rem;
-  margin-bottom: var(--space-2);
 }
 .hint {
   font-size: 0.9rem;
@@ -379,8 +544,34 @@ const best = computed(() => {
   font-size: 1.1rem;
 }
 .source {
-  margin-top: var(--space-3);
+  margin-top: var(--space-4);
   font-size: 0.9rem;
+}
+
+@media (max-width: 1299px) {
+  .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .facts div:nth-child(3n + 1) {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+@media (max-width: 699px) {
+  .plate {
+    padding: var(--space-3);
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .facts div:nth-child(n) {
+    padding-left: var(--space-3);
+    border-left: 1px solid rgb(237 242 244 / 0.2);
+  }
+  .facts div:nth-child(2n + 1) {
+    padding-left: 0;
+    border-left: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .board.stale {

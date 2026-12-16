@@ -12,6 +12,9 @@
  *   (pesos 400 a 700, só o alfabeto latino, 48 KB) servido pelo próprio app. Títulos e preços
  *   grandes se destacam por peso e tamanho.
  * - Alvos de 44px. Cantos curtos: 8px em blocos, 6px em controles. Sombra só no diálogo.
+ * - Painel de desempenho: o topo é a placa (marinho), com as variações em verde e rosa claros, que
+ *   passam no marinho (8,6:1 e 7,1:1) e sempre vêm com sinal e seta, nunca só a cor. A curva ABC
+ *   usa três tons do próprio marinho, do escuro (A) ao claro (C), com rótulo em texto.
  * Contrastes conferidos (WCAG AA): texto/branco 13,5:1, texto/fundo 12:1, suave/branco 6,5:1,
  * suave/fundo 5,8:1, branco/carmim 5,3:1, carmim/fundo 4,7:1, cinza-azulado na placa 4,7:1,
  * claro na placa 12:1, erro/fundo-erro 4,5:1, ok/branco 6,5:1, borda de campo/branco 4,6:1.
@@ -36,6 +39,11 @@
   --plate: #2b2d42;
   --on-plate: #edf2f4;
   --on-plate-muted: #8d99ae;
+  --on-plate-up: #7ee2a8;
+  --on-plate-down: #ffa3ad;
+  --rank-1: #2b2d42;
+  --rank-2: #6b768a;
+  --rank-3: #b8c1cf;
   --yellow-light: #fff1bf;
   --yellow-border: #9a7400;
   --bg: #edf2f4;
