@@ -1,43 +1,60 @@
 /*
- * RVendas, back-office, seguindo a Human Interface Guidelines da Apple:
- * - Deferência: o cromo (barra do topo, menu) fica neutro e recua; a cor vai para o conteúdo e a ação.
- * - Cores semânticas do sistema (fundo agrupado, rótulo, rótulo secundário, separador). Só tema
- *   claro, por decisão do produto, mesmo com o sistema em modo escuro.
- * - Uma cor de destaque (tint) para tudo que é tocável: links, botões, item atual, foco.
- * - Fonte do sistema (SF no Apple, Segoe no Windows) e escala de tipos da HIG: corpo 17px no toque
- *   (iOS), mais denso com mouse (macOS); títulos grandes em negrito.
- * - Alvos de 44pt no toque. Cantos contínuos: 10px em grupos, 8px em controles.
- * Contrastes conferidos (WCAG AA): texto suave/branco 5,2:1, texto suave/fundo 4,7:1,
- * destaque/branco 5,8:1, branco/destaque 5,8:1, erro/fundo-erro 4,7:1, ok/fundo-ok 4,8:1,
- * borda de campo/fundo 3,7:1.
+ * RVendas, back-office de loja de material de construção. Paleta escolhida pelo dono
+ * (#2b2d42, #8d99ae, #edf2f4, #ef233c, #d90429):
+ * - Fundo cinza-claro e superfícies brancas; a barra do topo é a placa da loja, em marinho.
+ * - Marinho para tudo que é tocável e para o texto: links, botões, foco.
+ * - Carmim de sinalização só em dois lugares: o total da venda (etiqueta de prateleira) e o item
+ *   atual do menu. O vermelho vivo (#ef233c) fica de fora: branco sobre ele dá 4,2:1.
+ * - O cinza-azulado (#8d99ae) só serve como texto secundário na placa: no branco dá 2,9:1.
+ * - Erro também em carmim, a paleta não tem outro vermelho legível. O verde de "concluído" vem de
+ *   fora da paleta: estado não pode depender de um vermelho que já é destaque.
+ * - Inter, escolha do dono: igual em qualquer aparelho e com números tabulares. Um arquivo variável
+ *   (pesos 400 a 700, só o alfabeto latino, 48 KB) servido pelo próprio app. Títulos e preços
+ *   grandes se destacam por peso e tamanho.
+ * - Alvos de 44px. Cantos curtos: 8px em blocos, 6px em controles. Sombra só no diálogo.
+ * Contrastes conferidos (WCAG AA): texto/branco 13,5:1, texto/fundo 12:1, suave/branco 6,5:1,
+ * suave/fundo 5,8:1, branco/carmim 5,3:1, carmim/fundo 4,7:1, cinza-azulado na placa 4,7:1,
+ * claro na placa 12:1, erro/fundo-erro 4,5:1, ok/branco 6,5:1, borda de campo/branco 4,6:1.
  */
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/inter.woff2') format('woff2');
+}
+
 :root {
   color-scheme: light;
-  --tint: #0062cc;
-  --tint-hover: #0051a8;
-  --tint-light: #e5effc;
-  --button-bg: #0062cc;
-  --button-bg-hover: #0051a8;
+  --tint: #2b2d42;
+  --tint-hover: #1e1f2e;
+  --tint-light: #e3e8ee;
+  --button-bg: #2b2d42;
+  --button-bg-hover: #1e1f2e;
   --on-button: #ffffff;
-  --yellow-light: #fff4d6;
-  --yellow-border: #c99400;
-  --bg: #f2f2f7;
+  --signal: #d90429;
+  --on-signal: #ffffff;
+  --plate: #2b2d42;
+  --on-plate: #edf2f4;
+  --on-plate-muted: #8d99ae;
+  --yellow-light: #fff1bf;
+  --yellow-border: #9a7400;
+  --bg: #edf2f4;
   --surface: #ffffff;
-  --table-header: #f9f9fb;
-  --glass: rgb(249 249 251 / 0.82);
-  --text: #1c1c1e;
-  --text-muted: #6c6c70;
-  --border: #7c7c80;
-  --border-light: #d1d1d6;
-  --error: #d70015;
-  --error-bg: #ffebec;
-  --ok: #1d7a34;
-  --ok-bg: #e7f5ea;
-  --scrim: rgb(0 0 0 / 0.4);
-  --shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  --table-header: #f5f7f9;
+  --hover: #dce3ea;
+  --text: #2b2d42;
+  --text-muted: #565e70;
+  --border: #6b768a;
+  --border-light: #d3d9e0;
+  --error: #d90429;
+  --error-bg: #fbeae8;
+  --ok: #1b6b3a;
+  --ok-bg: #e4f2e8;
+  --scrim: rgb(43 45 66 / 0.55);
+  --shadow: 0 12px 32px rgb(43 45 66 / 0.28);
 
-  --radius: 10px;
-  --radius-control: 8px;
+  --radius: 8px;
+  --radius-control: 6px;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
@@ -47,9 +64,10 @@
   --target: 44px;
   --toolbar-height: 3.25rem;
 
-  font-family: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, sans-serif;
-  font-size: 17px;
-  line-height: 1.35;
+  font-family: 'Inter', system-ui, 'Segoe UI', sans-serif;
+  /* A Inter é mais larga que a Segoe: 16px rende o mesmo tamanho de leitura sem quebrar mais linhas. */
+  font-size: 16px;
+  line-height: 1.4;
   color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
@@ -64,7 +82,6 @@ body {
   margin: 0;
 }
 
-/* Escala da HIG: Large Title, Title 2, Headline. */
 h1,
 h2,
 h3 {
@@ -72,14 +89,12 @@ h3 {
   margin: 0 0 var(--space-3);
 }
 h1 {
-  font-size: 2rem;
+  font-size: 2.1rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
 }
 h2 {
-  font-size: 1.3rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 1.35rem;
+  font-weight: 600;
 }
 h3 {
   font-size: 1rem;
@@ -183,6 +198,15 @@ button:disabled {
 .danger:hover {
   background: var(--error-bg);
   border-color: var(--error);
+}
+/* Ação destrutiva rara (cancelar a venda inteira): só o texto, no pé da tela, longe das ações do dia a dia. */
+.danger.quiet {
+  border-color: transparent;
+  background: none;
+  font-weight: 500;
+}
+.danger.quiet:hover {
+  background: var(--error-bg);
 }
 
 .link {
@@ -565,9 +589,10 @@ td .badge {
   border: 1px solid currentColor;
   white-space: nowrap;
 }
+/* Em andamento fica neutro: o verde da paleta já marca o que foi concluído. */
 .badge.open,
 .badge.validated {
-  color: var(--tint);
+  color: var(--text-muted);
 }
 .badge.completed,
 .badge.closed,
@@ -594,7 +619,7 @@ td .badge {
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-3);
-  background: var(--glass);
+  background: var(--surface);
   border-bottom: 1px solid var(--border-light);
 }
 @media print {

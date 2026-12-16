@@ -20,7 +20,7 @@ onMounted(() => props.open && dialog.value.showModal());
   <dialog ref="dialog" class="dialog" :class="{ wide }" :aria-label="title" @close="emit('close')">
     <div class="header">
       <h2 v-if="!wide">{{ title }}</h2>
-      <button type="button" class="link" @click="emit('close')">Fechar</button>
+      <button type="button" class="close" @click="emit('close')">Fechar</button>
     </div>
     <slot v-if="open" />
   </dialog>
@@ -29,7 +29,7 @@ onMounted(() => props.open && dialog.value.showModal());
 <style scoped>
 .dialog {
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius);
   padding: var(--space-3);
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
@@ -56,5 +56,14 @@ onMounted(() => props.open && dialog.value.showModal());
 }
 .header h2 {
   margin: 0;
+}
+/* Fechar é neutro: sai do caminho das ações do diálogo, que levam a cor de destaque. */
+.close {
+  color: var(--text);
+  border-color: var(--border-light);
+  font-weight: 500;
+}
+.close:hover {
+  background: var(--hover);
 }
 </style>

@@ -73,13 +73,11 @@ async function signOut() {
   grid-template-rows: auto 1fr;
 }
 
-/* Barra de ferramentas da HIG: material translúcido que recua; o único vidro do app. */
+/* A placa da loja: faixa firme no topo, na cor da marca. */
 .toolbar {
   grid-column: 1 / -1;
-  background: var(--glass);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid var(--border-light);
+  background: var(--plate);
+  color: var(--on-plate);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -89,11 +87,13 @@ async function signOut() {
   top: 0;
   z-index: 10;
 }
+.toolbar :focus-visible {
+  outline-color: var(--on-plate);
+}
 .brand {
-  color: var(--text);
+  color: var(--on-plate);
   font-weight: 700;
-  font-size: 1.1rem;
-  letter-spacing: -0.01em;
+  font-size: 1.3rem;
   text-decoration: none;
   padding: var(--space-1) 0;
 }
@@ -107,15 +107,21 @@ async function signOut() {
   font-size: 0.9rem;
 }
 .role {
-  color: var(--text-muted);
+  color: var(--on-plate-muted);
 }
-/* Botões de barra da HIG: só o texto na cor de destaque, sem borda. */
+/* Botões da placa: contorno claro, para ficarem visíveis no fundo escuro. */
 .menu-button,
 .toolbar-button {
   background: transparent;
-  border-color: transparent;
-  font-weight: 400;
-  padding: 0 var(--space-2);
+  border-color: var(--on-plate-muted);
+  color: var(--on-plate);
+  font-weight: 500;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+}
+.menu-button:hover,
+.toolbar-button:hover {
+  background: rgb(255 255 255 / 0.1);
 }
 
 .nav {
@@ -130,9 +136,9 @@ async function signOut() {
 .group + .group {
   margin-top: var(--space-2);
 }
-/* Cabeçalho de seção da barra lateral da HIG: pequeno, secundário, em semibold. */
+/* Cabeçalho de grupo do menu: pequeno e secundário, para não competir com os destinos. */
 .group-title {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--text-muted);
   margin: var(--space-3) var(--space-2) var(--space-1);
@@ -147,13 +153,13 @@ async function signOut() {
   text-decoration: none;
 }
 .item:hover {
-  background: var(--tint-light);
+  background: var(--hover);
 }
-/* Página atual: seleção preenchida da barra lateral (forma e peso, não só cor). */
+/* Página atual: faixa na cor de sinalização, com peso maior (forma e peso, não só cor). */
 .item.router-link-active {
   font-weight: 600;
-  background: var(--button-bg);
-  color: var(--on-button);
+  background: var(--signal);
+  color: var(--on-signal);
 }
 
 .content {

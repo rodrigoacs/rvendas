@@ -52,16 +52,20 @@ const list = useLoader(
       <RouterLink :to="{ name: 'sale' }" class="button primary">Nova venda</RouterLink>
     </div>
   </div>
-  <div class="segmented tabs" role="group" aria-label="Origem das vendas">
+  <div class="tabs" role="group" aria-label="Origem das vendas">
     <button v-for="[label, tab] in tabs" :key="label" type="button" :aria-pressed="route.query.tab === tab" @click="router.replace({ query: { tab } })">{{ label }}</button>
   </div>
   <LegacySales v-if="legacy" />
   <template v-else>
-  <div class="segmented days" role="group" aria-label="Dia">
-    <button v-for="d in days" :key="d.label" type="button" :aria-pressed="isDay(d.offset)" @click="pickDay(d.offset)">{{ d.label }}</button>
-  </div>
   <form class="filters" role="search" @submit.prevent>
     <div class="field"><label for="f-number">Nº da venda</label><input id="f-number" v-model="filters.number" inputmode="numeric" @input="page = 1" /></div>
+    <!-- Atalhos de dia ao lado das datas que eles preenchem. -->
+    <div class="field days" role="group" aria-labelledby="f-day">
+      <span id="f-day" class="group-label">Dia</span>
+      <div class="segmented">
+        <button v-for="d in days" :key="d.label" type="button" :aria-pressed="isDay(d.offset)" @click="pickDay(d.offset)">{{ d.label }}</button>
+      </div>
+    </div>
     <div class="field">
       <label for="f-status">Situação</label>
       <select id="f-status" v-model="filters.status" @change="page = 1">
@@ -110,8 +114,35 @@ const list = useLoader(
 </template>
 
 <style scoped>
-.days,
+/* Abas de origem: sublinhadas, para não se confundirem com os botões de ação do topo. */
 .tabs {
-  margin-bottom: var(--space-2);
+  display: flex;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: var(--space-3);
+}
+.tabs button {
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
+  padding: 0 var(--space-1);
+  margin-bottom: -1px;
+}
+.tabs button:hover {
+  color: var(--text);
+}
+.tabs button[aria-pressed='true'] {
+  color: var(--text);
+  border-bottom-color: var(--tint);
+}
+.days {
+  flex: 0 0 auto;
+}
+.group-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: var(--space-1);
 }
 </style>

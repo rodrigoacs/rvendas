@@ -45,7 +45,6 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
       <div class="page-header">
         <h2>Venda nº {{ order.data.value.number }} <span class="badge" :class="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</span></h2>
         <div class="actions">
-          <button v-if="canCancel" type="button" class="danger" @click="canceling = true">Cancelar venda</button>
           <RouterLink :to="{ name: 'receipt', params: { id }, query: { format: 'a4' } }" class="button" target="_blank">Notinha A4</RouterLink>
           <RouterLink
             :to="{ name: 'receipt', params: { id }, query: { format: '80mm' } }"
@@ -141,6 +140,9 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           <p v-if="order.data.value.margin.missing_cost" class="notice warning">Há item sem custo cadastrado: a margem real é menor do que a mostrada.</p>
         </section>
       </div>
+
+      <!-- Ação rara e destrutiva: no pé da ficha, longe da impressão da notinha. -->
+      <button v-if="canCancel" type="button" class="danger quiet" @click="canceling = true">Cancelar esta venda</button>
 
       <AppDialog :open="canceling" title="Cancelar esta venda?" @close="canceling = false">
         <form @submit.prevent="cancel">

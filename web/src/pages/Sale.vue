@@ -207,10 +207,7 @@ async function cancel() {
     <template v-if="order.data.value">
       <div class="page-header">
         <h1>Venda nº {{ order.data.value.number }}</h1>
-        <div v-if="order.data.value.status === 'open'" class="actions">
-          <button type="button" class="danger" @click="cancelOpen = true">Cancelar venda</button>
-          <RouterLink :to="{ name: 'receipt', params: { id } }" class="button" target="_blank">Imprimir orçamento</RouterLink>
-        </div>
+        <RouterLink v-if="order.data.value.status === 'open'" :to="{ name: 'receipt', params: { id } }" class="button" target="_blank">Imprimir orçamento</RouterLink>
       </div>
 
       <div v-if="order.data.value.status !== 'open'" class="notice warning">
@@ -327,9 +324,11 @@ async function cancel() {
 
           <aside class="summary" aria-label="Total e pagamento">
             <!-- Total e pagamento: o foco da tela. -->
-            <section class="block billing">
-              <p class="total-label">Total</p>
-              <p class="total-big num" aria-live="polite">{{ money(total) }}</p>
+            <section id="billing" class="block billing">
+              <div class="price-tag">
+                <p class="total-label">Total</p>
+                <p class="total-big num" aria-live="polite">{{ money(total) }}</p>
+              </div>
               <dl class="values">
                 <dt>Subtotal</dt><dd>{{ money(order.data.value.subtotal) }}</dd>
                 <dt><label for="order-discount">Desconto na venda (R$)</label></dt>
@@ -399,7 +398,15 @@ async function cancel() {
                 <button type="button" class="link" @click="registerOpen = true">Cliente novo? Cadastrar</button>
               </template>
             </section>
+
+            <button type="button" class="danger quiet" @click="cancelOpen = true">Cancelar esta venda</button>
           </aside>
+        </div>
+
+        <!-- Celular: o total fica sempre à vista e leva ao pagamento, que fica no fim da tela. -->
+        <div v-if="hasItems" class="mobile-total">
+          <span class="num"><span class="muted">Total</span> <strong>{{ money(total) }}</strong></span>
+          <a href="#billing" class="button primary">Receber</a>
         </div>
       </template>
 
@@ -633,18 +640,23 @@ async function cancel() {
   margin: 0;
 }
 
-/* Total: o maior texto da tela, para o operador e o cliente lerem de longe. */
+/* Total: etiqueta de prateleira na cor de sinalização, o maior texto da tela, para o operador e o cliente lerem de longe. */
+.price-tag {
+  background: var(--signal);
+  color: var(--on-signal);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-3);
+}
 .total-label {
   margin: 0;
-  color: var(--text-muted);
   font-weight: 600;
 }
 .total-big {
-  font-size: 2.75rem;
+  font-size: 2.9rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  margin: 0 0 var(--space-3);
+  line-height: 1;
+  margin: 0;
 }
 .billing .values {
   margin-bottom: var(--space-3);
@@ -715,6 +727,44 @@ async function cancel() {
 }
 .customer p {
   margin-bottom: var(--space-2);
+}
+
+.mobile-total {
+  display: none;
+}
+@media (max-width: 1099px) {
+  /* Barra presa no pé da tela: total à vista e atalho para o pagamento, que fica abaixo dos itens. */
+  .mobile-total {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: var(--space-3) calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+    padding: var(--space-2) var(--space-3);
+    background: var(--plate);
+    color: var(--on-plate);
+  }
+  .mobile-total .muted {
+    color: var(--on-plate-muted);
+  }
+  .mobile-total strong {
+    font-size: 1.35rem;
+  }
+  /* Na barra da cor dos botões, o botão sumiria: vai na cor de sinalização. */
+  .mobile-total .primary {
+    background: var(--signal);
+    border-color: var(--signal);
+    color: var(--on-signal);
+  }
+  .mobile-total :focus-visible {
+    outline-color: var(--on-plate);
+  }
+  #billing {
+    scroll-margin-top: calc(var(--toolbar-height) + var(--space-3));
+  }
 }
 
 .address {
