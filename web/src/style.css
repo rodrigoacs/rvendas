@@ -1,68 +1,65 @@
 /*
- * RVendas, back-office de loja de material de construção. Paleta escolhida pelo dono
- * (#2b2d42, #8d99ae, #edf2f4, #ef233c, #d90429):
- * - Fundo cinza-claro e superfícies brancas; a barra do topo é a placa da loja, em marinho.
- * - Marinho para tudo que é tocável e para o texto: links, botões, foco.
- * - Carmim de sinalização só em dois lugares: o total da venda (etiqueta de prateleira) e o item
- *   atual do menu. O vermelho vivo (#ef233c) fica de fora: branco sobre ele dá 4,2:1.
- * - O cinza-azulado (#8d99ae) só serve como texto secundário na placa: no branco dá 2,9:1.
- * - Erro também em carmim, a paleta não tem outro vermelho legível. O verde de "concluído" vem de
- *   fora da paleta: estado não pode depender de um vermelho que já é destaque.
- * - Inter, escolha do dono: igual em qualquer aparelho e com números tabulares. Um arquivo variável
- *   (pesos 400 a 700, só o alfabeto latino, 48 KB) servido pelo próprio app. Títulos e preços
- *   grandes se destacam por peso e tamanho.
- * - Alvos de 44px. Cantos curtos: 8px em blocos, 6px em controles. Sombra só no diálogo.
- * - Painel de desempenho: o topo é a placa (marinho), com as variações em verde e rosa claros, que
- *   passam no marinho (8,6:1 e 7,1:1) e sempre vêm com sinal e seta, nunca só a cor. A curva ABC
- *   usa três tons do próprio marinho, do escuro (A) ao claro (C), com rótulo em texto.
- * Contrastes conferidos (WCAG AA): texto/branco 13,5:1, texto/fundo 12:1, suave/branco 6,5:1,
- * suave/fundo 5,8:1, branco/carmim 5,3:1, carmim/fundo 4,7:1, cinza-azulado na placa 4,7:1,
- * claro na placa 12:1, erro/fundo-erro 4,5:1, ok/branco 6,5:1, borda de campo/branco 4,6:1.
+ * RVendas, back-office de loja de material de construção. Visual de app da Apple (HIG), escolha
+ * do dono em 16/12/2026, no lugar da paleta marinho e carmim com a Inter:
+ * - Fonte do sistema: San Francisco no iPhone e no Mac, Segoe no Windows, Roboto no Android.
+ *   Nada para baixar e números tabulares em todas. Escala de texto da HIG: corpo 17px, título
+ *   grande 34px, título 22px, cabeçalho 17px em semibold, notas 13px.
+ * - Fundo agrupado (#f2f2f7) com grupos brancos, como os Ajustes do iPhone. Separadores finos.
+ * - Azul para tudo que é tocável. O azul de sistema (#007aff) com texto branco dá 4,0:1 e não
+ *   passa; fica o azul que a Apple usa nos sites, #0066cc (5,6:1), o mais próximo que passa.
+ * - Botões: o principal preenchido em azul; os outros "tingidos" (fundo azul claro, texto azul).
+ * - Vermelho só para erro e ação destrutiva (#d70015, o vermelho de alto contraste do iOS);
+ *   verde de concluído #1f7a35 (o verde do iOS, #248a3d, dá 4,4:1 no branco e não passa).
+ * - Barra do topo e barra de abas translúcidas (material da HIG): as duas únicas com desfoque.
+ * - Alvos de 44px. Cantos de 12px nos grupos e 10px nos controles. Sombra só em folha e balão.
+ * - Painel de desempenho: o topo é um painel escuro (#1d1d1f) com as variações em verde e
+ *   vermelho de modo escuro do iOS, sempre com sinal e seta. A curva ABC usa três tons de azul.
+ * Contrastes conferidos (WCAG AA): texto/branco 16,8:1, texto/fundo 15,1:1, secundário/branco
+ * 5,1:1, secundário/fundo 4,5:1, branco/azul 5,6:1, azul/fundo 5,0:1, azul/azul claro 4,8:1,
+ * erro/branco 5,4:1, erro/fundo-erro 4,7:1, ok/branco 5,4:1, ok/fundo-ok 4,8:1, borda de
+ * campo/branco 3,3:1, claro no painel 15,5:1, secundário no painel 6,5:1, verde 8,3:1, vermelho 6,0:1.
  */
-@font-face {
-  font-family: 'Inter';
-  font-weight: 400 700;
-  font-display: swap;
-  src: url('/fonts/inter.woff2') format('woff2');
-}
 
 :root {
   color-scheme: light;
-  --tint: #2b2d42;
-  --tint-hover: #1e1f2e;
-  --tint-light: #e3e8ee;
-  --button-bg: #2b2d42;
-  --button-bg-hover: #1e1f2e;
+  --tint: #0066cc;
+  --tint-hover: #004f9e;
+  --tint-light: #e5efff;
+  --tint-light-hover: #d9e7fd;
+  --button-bg: #0066cc;
+  --button-bg-hover: #004f9e;
   --on-button: #ffffff;
-  --signal: #d90429;
+  --signal: #0066cc;
   --on-signal: #ffffff;
-  --plate: #2b2d42;
-  --on-plate: #edf2f4;
-  --on-plate-muted: #8d99ae;
-  --on-plate-up: #7ee2a8;
-  --on-plate-down: #ffa3ad;
-  --rank-1: #2b2d42;
-  --rank-2: #6b768a;
-  --rank-3: #b8c1cf;
-  --yellow-light: #fff1bf;
+  --plate: #1d1d1f;
+  --on-plate: #f5f5f7;
+  --on-plate-muted: #a1a1a6;
+  --on-plate-up: #30d158;
+  --on-plate-down: #ff6961;
+  --rank-1: #0066cc;
+  --rank-2: #7fb0e8;
+  --rank-3: #c4dbf6;
+  --bar-bg: rgb(249 249 249 / 0.92);
+  --bar-border: rgb(0 0 0 / 0.16);
+  --yellow-light: #fff4d6;
   --yellow-border: #9a7400;
-  --bg: #edf2f4;
+  --bg: #f2f2f7;
   --surface: #ffffff;
-  --table-header: #f5f7f9;
-  --hover: #dce3ea;
-  --text: #2b2d42;
-  --text-muted: #565e70;
-  --border: #6b768a;
-  --border-light: #d3d9e0;
-  --error: #d90429;
-  --error-bg: #fbeae8;
-  --ok: #1b6b3a;
-  --ok-bg: #e4f2e8;
-  --scrim: rgb(43 45 66 / 0.55);
-  --shadow: 0 12px 32px rgb(43 45 66 / 0.28);
+  --table-header: #f9f9fb;
+  --hover: #ececf0;
+  --text: #1d1d1f;
+  --text-muted: #6e6e73;
+  --border: #8e8e93;
+  --border-light: #d2d2d7;
+  --error: #d70015;
+  --error-bg: #fdecee;
+  --ok: #1f7a35;
+  --ok-bg: #e8f5ec;
+  --scrim: rgb(0 0 0 / 0.4);
+  --shadow: 0 10px 30px rgb(0 0 0 / 0.18);
 
-  --radius: 8px;
-  --radius-control: 6px;
+  --radius: 12px;
+  --radius-control: 10px;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
@@ -71,11 +68,13 @@
   /* Altura de botão e campo: 44px em qualquer tela, o balcão pede controles grandes. */
   --target: 44px;
   --toolbar-height: 3.25rem;
+  --tabbar-height: 3.1rem;
 
-  font-family: 'Inter', system-ui, 'Segoe UI', sans-serif;
-  /* A Inter é mais larga que a Segoe: 16px rende o mesmo tamanho de leitura sem quebrar mais linhas. */
-  font-size: 16px;
-  line-height: 1.4;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Corpo da HIG: 17px. Os rem do app inteiro partem daqui. */
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   color: var(--text);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
@@ -96,13 +95,15 @@ h3 {
   line-height: 1.2;
   margin: 0 0 var(--space-3);
 }
+/* Escala da HIG: título grande (34px), título 2 (22px), cabeçalho (17px semibold). */
 h1 {
-  font-size: 2.1rem;
+  font-size: 2rem;
   font-weight: 700;
+  letter-spacing: 0.005em;
 }
 h2 {
-  font-size: 1.35rem;
-  font-weight: 600;
+  font-size: 1.3rem;
+  font-weight: 700;
 }
 h3 {
   font-size: 1rem;
@@ -113,8 +114,12 @@ p {
   margin: 0 0 var(--space-3);
 }
 
+/* Link em azul com sublinhado fino: o sublinhado separa o link do texto sem depender da cor. */
 a {
   color: var(--tint);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  text-decoration-color: rgb(0 102 204 / 0.4);
 }
 
 .num {
@@ -136,7 +141,7 @@ a {
 
 :focus-visible {
   outline: 3px solid var(--tint);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 /* Escondido até receber o foco do teclado; aparece por cima da barra do topo. */
@@ -180,8 +185,8 @@ button,
   min-height: var(--target);
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid transparent;
+  background: var(--tint-light);
   color: var(--tint);
   cursor: pointer;
   display: inline-flex;
@@ -192,13 +197,16 @@ button,
   white-space: nowrap;
   touch-action: manipulation;
 }
+/* Botão "tingido" da HIG: fundo azul claro, texto azul; escurece no toque. */
 button:hover,
 .button:hover {
-  background: var(--tint-light);
+  background: var(--tint-light-hover);
+  color: var(--tint-hover);
 }
 button:active,
 .button:active {
-  background: var(--border-light);
+  background: var(--tint-light-hover);
+  filter: brightness(0.94);
 }
 button:disabled {
   cursor: not-allowed;
@@ -214,19 +222,22 @@ button:disabled {
 .primary:hover {
   background: var(--button-bg-hover);
   border-color: var(--button-bg-hover);
+  color: var(--on-button);
 }
 .primary:active {
   background: var(--button-bg);
   filter: brightness(0.9);
 }
 
+/* Destrutivo da HIG: texto vermelho, fundo vermelho claro. */
 .danger {
-  border-color: var(--error);
+  background: var(--error-bg);
   color: var(--error);
 }
 .danger:hover {
   background: var(--error-bg);
-  border-color: var(--error);
+  color: var(--error);
+  filter: brightness(0.96);
 }
 /* Ação destrutiva rara (cancelar a venda inteira): só o texto, no pé da tela, longe das ações do dia a dia. */
 .danger.quiet {
@@ -244,12 +255,19 @@ button:disabled {
   padding: 0 var(--space-1);
   color: var(--tint);
   font-weight: 400;
-  text-decoration: underline;
+  text-decoration: none; /* botão de texto da HIG: solto, fora de frase, não precisa de sublinhado */
 }
 .link:hover,
 .link:active {
   background: none;
   color: var(--tint-hover);
+  text-decoration: underline;
+  filter: none;
+}
+/* Ação destrutiva dentro de uma linha (Remover): texto vermelho, como no iOS. */
+.link.destructive,
+.link.destructive:hover {
+  color: var(--error);
 }
 
 /* ---------- Formulários ---------- */
@@ -383,7 +401,7 @@ fieldset.section > legend + * {
 dialog .action-bar {
   bottom: calc(-1 * var(--space-3));
 }
-/* Rodapé de diálogo: mesma ordem, sem prender. */
+/* Rodapé de diálogo: mesma ordem, sem prender. No celular os botões dividem a largura, como num alerta do iOS. */
 .dialog-footer {
   display: flex;
   flex-wrap: wrap;
@@ -391,12 +409,17 @@ dialog .action-bar {
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
+@media (max-width: 600px) {
+  .dialog-footer > * {
+    flex: 1 1 8rem;
+  }
+}
 
 /* ---------- Blocos ---------- */
 
+/* Grupo branco sobre o fundo cinza, como as seções dos Ajustes: sem borda, o fundo separa. */
 .block {
   background: var(--surface);
-  border: 1px solid var(--border-light);
   border-radius: var(--radius);
   padding: var(--space-3);
   margin-bottom: var(--space-3);
@@ -490,8 +513,7 @@ dialog .action-bar {
   align-items: flex-end;
   padding: var(--space-2) var(--space-3);
   background: var(--surface);
-  border: 1px solid var(--border-light);
-  border-bottom: none;
+  border-bottom: 1px solid var(--border-light);
   border-radius: var(--radius) var(--radius) 0 0;
 }
 .filters .field {
@@ -515,7 +537,6 @@ dialog .action-bar {
 .table-scroll {
   overflow: auto;
   background: var(--surface);
-  border: 1px solid var(--border-light);
   border-radius: var(--radius);
   margin-bottom: var(--space-2);
 }
@@ -538,7 +559,7 @@ th {
   top: 0;
   z-index: 1;
   background: var(--table-header);
-  font-size: 0.8rem;
+  font-size: 0.765rem; /* nota da HIG: 13px */
   color: var(--text-muted);
   font-weight: 500;
   white-space: nowrap;
@@ -637,7 +658,7 @@ td .badge {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
   margin-bottom: var(--space-3);
-  border: 1px solid;
+  border: 1px solid transparent;
 }
 .notice p:last-child {
   margin-bottom: 0;
@@ -712,14 +733,32 @@ td .badge {
   }
 }
 
-/* Grupo de atalhos (período, dia): o escolhido fica cheio, na cor de destaque. */
+/* Controle segmentado da HIG: trilho cinza, o escolhido em branco, elevado e em negrito
+   (peso e sombra marcam a escolha, não só a cor). */
 .segmented {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: 2px;
+  padding: 2px;
+  background: var(--hover);
+  border-radius: var(--radius-control);
+  width: fit-content;
+  max-width: 100%;
+}
+.segmented button {
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  border-radius: 8px;
+}
+.segmented button:hover {
+  background: rgb(255 255 255 / 0.5);
+  color: var(--text);
 }
 .segmented button[aria-pressed='true'] {
-  background: var(--button-bg);
-  color: var(--on-button);
-  border-color: var(--button-bg);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  border-color: var(--border-light);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
 }

@@ -7,7 +7,7 @@ const { user, isAdmin, logout } = useSession();
 const router = useRouter();
 const route = useRoute();
 const menuOpen = ref(false);
-const menuButton = ref(null);
+const moreButton = ref(null);
 
 const groups = computed(() => [
   { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['customers', 'Clientes']] },
@@ -17,11 +17,23 @@ const groups = computed(() => [
     : []),
 ]);
 
+// Barra de abas do celular (HIG: no máximo 5). As quatro telas do dia a dia, e "Mais" abre o menu inteiro.
+const tabs = [
+  { name: 'sale', text: 'Venda', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v8M8 12h8' },
+  { name: 'orders', text: 'Vendas', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
+  { name: 'products', text: 'Produtos', icon: 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9' },
+  { name: 'count', text: 'Contagem', icon: 'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17' },
+];
+// Menu e abas acendem pela primeira parte do caminho (os nomes das rotas são essa parte):
+// /sale/37 ainda é Venda. Fora das quatro abas, acende "Mais".
+const section = computed(() => route.path.split('/')[1]);
+const onOtherTab = computed(() => !tabs.some((t) => t.name === section.value));
+
 watch(() => route.fullPath, () => (menuOpen.value = false));
 
 function closeMenu() {
   menuOpen.value = false;
-  menuButton.value?.focus();
+  moreButton.value?.focus();
 }
 
 async function signOut() {
@@ -35,35 +47,46 @@ async function signOut() {
     <!-- Teclado: sem isto, cada tela começa passando por todos os itens do menu. -->
     <a href="#content" class="skip-link">Pular para o conteúdo</a>
     <header class="toolbar">
-      <button
-        ref="menuButton"
-        type="button"
-        class="menu-button"
-        :aria-expanded="menuOpen"
-        aria-controls="navigation"
-        @click="menuOpen = !menuOpen"
-      >
-        {{ menuOpen ? 'Fechar' : 'Menu' }}
-      </button>
       <RouterLink :to="{ name: 'sale' }" class="brand">RVendas</RouterLink>
       <div class="account">
         <span class="who">{{ user?.name }} <span class="role">· Loja {{ user?.branch_name }}</span></span>
-        <button type="button" class="toolbar-button" @click="signOut">Sair</button>
+        <button type="button" class="link toolbar-button" @click="signOut">Sair</button>
       </div>
     </header>
 
     <nav id="navigation" class="nav" :class="{ open: menuOpen }" aria-label="Principal">
       <div v-for="group in groups" :key="group.title" class="group">
         <p class="group-title">{{ group.title }}</p>
-        <RouterLink v-for="[name, text] in group.links" :key="name" :to="{ name }" class="item">
-          {{ text }}
-        </RouterLink>
+        <div class="group-links">
+          <RouterLink v-for="[name, text] in group.links" :key="name" :to="{ name }" class="item" :class="{ current: section === name }">
+            {{ text }}
+          </RouterLink>
+        </div>
       </div>
     </nav>
 
     <main id="content" class="content" tabindex="-1">
       <RouterView />
     </main>
+
+    <nav class="tabbar" aria-label="Atalhos">
+      <RouterLink v-for="t in tabs" :key="t.name" :to="{ name: t.name }" class="tab" :class="{ current: !menuOpen && section === t.name }">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>
+        <span>{{ t.text }}</span>
+      </RouterLink>
+      <button
+        ref="moreButton"
+        type="button"
+        class="tab"
+        :class="{ current: menuOpen || onOtherTab }"
+        :aria-expanded="menuOpen"
+        aria-controls="navigation"
+        @click="menuOpen = !menuOpen"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" class="dots" /></svg>
+        <span>{{ menuOpen ? 'Fechar' : 'Mais' }}</span>
+      </button>
+    </nav>
   </div>
 </template>
 
@@ -75,11 +98,13 @@ async function signOut() {
   grid-template-rows: auto 1fr;
 }
 
-/* A placa da loja: faixa firme no topo, na cor da marca. */
+/* Barra do topo translúcida (material da HIG): o conteúdo passa por baixo, desfocado. */
 .toolbar {
   grid-column: 1 / -1;
-  background: var(--plate);
-  color: var(--on-plate);
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--bar-border);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -89,13 +114,10 @@ async function signOut() {
   top: 0;
   z-index: 10;
 }
-.toolbar :focus-visible {
-  outline-color: var(--on-plate);
-}
 .brand {
-  color: var(--on-plate);
+  color: var(--text);
   font-weight: 700;
-  font-size: 1.3rem;
+  font-size: 1.15rem;
   text-decoration: none;
   padding: var(--space-1) 0;
 }
@@ -106,40 +128,24 @@ async function signOut() {
   gap: var(--space-3);
 }
 .who {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  color: var(--text);
 }
 .role {
-  color: var(--on-plate-muted);
+  color: var(--text-muted);
 }
-/* Botões da placa: contorno claro, para ficarem visíveis no fundo escuro. */
-.menu-button,
 .toolbar-button {
-  background: transparent;
-  border-color: var(--on-plate-muted);
-  color: var(--on-plate);
-  font-weight: 500;
-  padding: 0 var(--space-3);
-}
-.menu-button:hover,
-.toolbar-button:hover {
-  background: rgb(255 255 255 / 0.1);
+  min-height: var(--target);
 }
 
 .nav {
   display: none;
   background: var(--bg);
-  border-bottom: 1px solid var(--border-light);
-  padding: var(--space-2) var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
 }
-.nav.open {
-  display: block;
-}
-.group + .group {
-  margin-top: var(--space-2);
-}
-/* Cabeçalho de grupo do menu: pequeno e secundário, para não competir com os destinos. */
+/* Cabeçalho de grupo: nota pequena e cinza acima do grupo, como nos Ajustes. */
 .group-title {
-  font-size: 0.85rem;
+  font-size: 0.765rem;
   font-weight: 600;
   color: var(--text-muted);
   margin: var(--space-3) var(--space-2) var(--space-1);
@@ -148,16 +154,15 @@ async function signOut() {
   display: flex;
   align-items: center;
   min-height: var(--target);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-control);
+  padding: 0 var(--space-3);
   color: var(--text);
   text-decoration: none;
 }
 .item:hover {
   background: var(--hover);
 }
-/* Página atual: faixa na cor de sinalização, com peso maior (forma e peso, não só cor). */
-.item.router-link-active {
+/* Página atual (inclusive a venda aberta ou o inventário aberto): preenchida em azul e em negrito. */
+.item.current {
   font-weight: 600;
   background: var(--signal);
   color: var(--on-signal);
@@ -169,31 +174,115 @@ async function signOut() {
   min-width: 0;
 }
 
+/* Celular: barra de abas embaixo e o menu inteiro numa folha que cobre a tela. */
+@media (max-width: 899px) {
+  .content {
+    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-4));
+  }
+  .nav.open {
+    display: block;
+    position: fixed;
+    inset: var(--toolbar-height) 0 calc(var(--tabbar-height) + env(safe-area-inset-bottom)) 0;
+    z-index: 9;
+    overflow-y: auto;
+  }
+  /* Grupos brancos de cantos redondos, cada destino separado por um fio. */
+  .nav .group-links {
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .nav .item + .item {
+    border-top: 0.5px solid var(--border-light);
+  }
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--bar-bg);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-top: 0.5px solid var(--bar-border);
+  }
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: var(--tabbar-height);
+    padding: var(--space-1) 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .tab:hover,
+  .tab:active {
+    background: none;
+    filter: none;
+    color: var(--text);
+  }
+  .tab svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tab .dots {
+    stroke-width: 3.2;
+  }
+  /* Aba atual: azul e negrito, e o ícone mais grosso (forma, não só cor). */
+  .tab.current {
+    color: var(--tint);
+    font-weight: 700;
+  }
+  .tab.current svg {
+    stroke-width: 2.4;
+  }
+}
+
 @media (max-width: 600px) {
   .who {
     display: none;
   }
 }
 
-/* A partir de tablet deitado, o menu vira coluna fixa à esquerda. */
+/* A partir de tablet deitado, o menu vira barra lateral fixa e a barra de abas some. */
 @media (min-width: 900px) {
   .app {
-    grid-template-columns: 13rem 1fr;
+    grid-template-columns: 14rem 1fr;
   }
-  .menu-button {
+  .tabbar {
     display: none;
   }
   .nav {
     display: block;
-    border-bottom: none;
-    border-right: 1px solid var(--border-light);
+    border-right: 0.5px solid var(--bar-border);
     position: sticky;
-    top: calc(var(--toolbar-height) + 1px);
-    height: calc(100dvh - var(--toolbar-height) - 1px);
+    top: var(--toolbar-height);
+    height: calc(100dvh - var(--toolbar-height));
     overflow-y: auto;
+    padding: var(--space-1) var(--space-2) var(--space-3);
+  }
+  .item {
+    border-radius: 8px;
+    padding: 0 var(--space-2);
   }
   .content {
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    max-width: 90rem;
   }
 }
 </style>

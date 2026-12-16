@@ -435,7 +435,7 @@ const best = computed(() => {
 }
 .facts div {
   padding-left: var(--space-3);
-  border-left: 1px solid rgb(237 242 244 / 0.2);
+  border-left: 1px solid rgb(245 245 247 / 0.2);
 }
 .facts div:first-child {
   padding-left: 0;
@@ -449,6 +449,7 @@ const best = computed(() => {
   margin: 0;
   font-size: 1.4rem;
   font-weight: 600;
+  overflow-wrap: normal; /* número não quebra no meio ("R$ 318,6 / 5"); a variação desce inteira */
 }
 .facts dd small {
   font-size: 0.85rem;
@@ -548,7 +549,7 @@ const best = computed(() => {
   font-size: 0.9rem;
 }
 
-@media (max-width: 1299px) {
+@media (max-width: 1499px) {
   .facts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -566,7 +567,7 @@ const best = computed(() => {
   }
   .facts div:nth-child(n) {
     padding-left: var(--space-3);
-    border-left: 1px solid rgb(237 242 244 / 0.2);
+    border-left: 1px solid rgb(245 245 247 / 0.2);
   }
   .facts div:nth-child(2n + 1) {
     padding-left: 0;

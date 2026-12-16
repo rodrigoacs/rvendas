@@ -44,7 +44,6 @@ const average = computed(() => (totals.value?.orders ? totals.value.total / tota
 /* Uma faixa só, sem cartões: os números são contexto, a ação da tela continua sendo Começar venda. */
 .day {
   background: var(--surface);
-  border: 1px solid var(--border-light);
   border-radius: var(--radius);
   padding: var(--space-3);
   margin-bottom: var(--space-4);

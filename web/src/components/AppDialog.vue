@@ -20,7 +20,7 @@ onMounted(() => props.open && dialog.value.showModal());
   <dialog ref="dialog" class="dialog" :class="{ wide }" :aria-label="title" @close="emit('close')">
     <div class="header">
       <h2 v-if="!wide">{{ title }}</h2>
-      <button type="button" class="close" @click="emit('close')">Fechar</button>
+      <button type="button" class="link close" @click="emit('close')">Fechar</button>
     </div>
     <slot v-if="open" />
   </dialog>
@@ -57,18 +57,58 @@ onMounted(() => props.open && dialog.value.showModal());
 .header h2 {
   margin: 0;
 }
-/* Fechar é neutro: sai do caminho das ações do diálogo, que levam a cor de destaque. */
-.close {
-  color: var(--text);
-  border-color: var(--border-light);
-  font-weight: 500;
+/* Fechar é neutro: botão de texto, como o "Fechar" das folhas do iOS, fora do caminho das ações. */
+.close,
+.close:hover {
+  color: var(--text-muted);
+  min-height: var(--target);
+  padding: 0 var(--space-2);
 }
 .close:hover {
-  background: var(--hover);
+  color: var(--text);
 }
 
-/* Celular: a ficha ocupa a tela toda, como uma página, e o Fechar fica preso no topo enquanto rola. */
+/* Abrir anima como folha: sobe no celular, aproxima no computador. Responde ao toque, nunca em loop. */
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: sheet-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .dialog[open]::backdrop {
+    animation: fade-in 0.22s ease-out;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Celular: diálogo curto vira folha presa embaixo, perto do polegar; a ficha ocupa a tela toda,
+   como uma página, e o Fechar fica preso no topo enquanto rola. */
 @media (max-width: 600px) {
+  .dialog:not(.wide) {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dialog:not(.wide)[open] {
+      animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
   .dialog.wide {
     width: 100vw;
     max-width: 100vw;
@@ -87,7 +127,7 @@ onMounted(() => props.open && dialog.value.showModal());
     margin: 0 calc(-1 * var(--space-3)) var(--space-2);
     padding: var(--space-2) var(--space-3);
     background: var(--surface);
-    border-bottom: 1px solid var(--border-light);
+    border-bottom: 0.5px solid var(--bar-border);
   }
 }
 </style>
