@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import DaySummary from '../components/DaySummary.vue';
 import LoadState from '../components/LoadState.vue';
 import { dateTime, money } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
@@ -28,6 +29,8 @@ async function start() {
     <button type="button" class="primary" @click="start">Começar venda</button>
   </div>
   <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+
+  <DaySummary />
 
   <h2>Vendas em aberto e orçamentos</h2>
   <LoadState
