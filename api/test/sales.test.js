@@ -220,8 +220,8 @@ describe('loja e formas de pagamento', () => {
   it('só o admin altera; o CNPJ é validado', async () => {
     assert.equal((await operator.request('/api/store', { method: 'PATCH', body: { phone: '1' } })).status, 403);
     assert.equal((await admin.request('/api/store', { method: 'PATCH', body: { cnpj: '11.222.333/0001-82' } })).status, 422);
-    const r = await admin.request('/api/store', { method: 'PATCH', body: { cnpj: '11.222.333/0001-81', receipt_format: 'a5' } });
-    assert.deepEqual([r.body.cnpj, r.body.receipt_format], ['11222333000181', 'a5']);
+    const r = await admin.request('/api/store', { method: 'PATCH', body: { cnpj: '11.222.333/0001-81', receipt_format: 'a4' } });
+    assert.deepEqual([r.body.cnpj, r.body.receipt_format], ['11222333000181', 'a4']);
     assert.equal((await operator.request('/api/store')).body.cnpj, '11222333000181');
 
     const branch = (await admin.request('/api/auth/me')).body.user.branch_id;

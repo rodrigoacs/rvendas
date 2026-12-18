@@ -18,8 +18,19 @@ const loader = useLoader(async () => {
   return { order, store: { ...company, ...Object.fromEntries(own.map((k) => [k, order.branch[k]])) } };
 });
 
-const format = computed(() => (['80mm', 'a5'].includes(route.query.format) ? route.query.format : loader.data.value?.store.receipt_format ?? '80mm'));
+const format = computed(() => (['80mm', 'a4'].includes(route.query.format) ? route.query.format : loader.data.value?.store.receipt_format ?? '80mm'));
 const print = () => window.print();
+
+// O navegador sugere o título da página como nome do PDF: data da venda e cliente (ex.: 2026-12-18-Maria_Silva).
+function savePdf() {
+  const { order } = loader.data.value;
+  const day = new Date(order.completed_at ?? order.created_at).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const customer = (order.customer?.name ?? 'Consumidor').trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_');
+  const title = document.title;
+  document.title = `${day}-${customer}`;
+  window.addEventListener('afterprint', () => { document.title = title; }, { once: true });
+  window.print();
+}
 
 // Térmica pelo programa de impressão do caixa (texto puro, como o sistema antigo).
 const agent = useLoader(agentStatus);
@@ -44,23 +55,11 @@ async function printThermal() {
 const pageStyle = document.createElement('style');
 document.head.append(pageStyle);
 const MM_PER_PX = 25.4 / 96;
-// A5 deitada: 210 × 148mm, com 7mm de margem sobram 196 × 134mm. Venda comprida encolhe
-// (zoom) até caber, para nunca passar de uma folha.
-const A5 = { width: 196, height: 134 };
 function fitPage() {
   const receipt = document.querySelector('.receipt');
-  if (format.value === 'a5') {
-    pageStyle.textContent = '@page { size: A5 landscape; margin: 7mm; }';
-    if (!receipt) return;
-    const { width, padding } = receipt.style;
-    Object.assign(receipt.style, { width: `${A5.width}mm`, padding: '0', zoom: '1' });
-    // Folga de 5%: na impressão o Chrome abre um pouco as linhas da tabela.
-    const height = receipt.scrollHeight * MM_PER_PX * 1.05;
-    Object.assign(receipt.style, { width, padding });
-    // Encolhida, a notinha fica mais larga na mesma proporção para continuar ocupando a folha toda.
-    const zoom = (A5.height / height).toFixed(3);
-    pageStyle.textContent += height > A5.height ? ` @media print { .receipt { zoom: ${zoom}; width: calc(${A5.width}mm / ${zoom}) !important; } }` : '';
-    receipt.style.zoom = '';
+  // A4 em pé, no tamanho real: venda comprida continua na folha seguinte em vez de encolher.
+  if (format.value === 'a4') {
+    pageStyle.textContent = '@page { size: A4 portrait; margin: 10mm; }';
     return;
   }
   let height = 297;
@@ -92,8 +91,9 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
       {{ sending ? 'Imprimindo…' : 'Imprimir na térmica' }}
     </button>
     <button type="button" :class="{ primary: !agent.data.value }" @click="print">{{ agent.data.value ? 'Imprimir pelo navegador' : 'Imprimir' }}</button>
-    <RouterLink :to="{ name: 'receipt', query: { format: format === 'a5' ? '80mm' : 'a5' } }" class="button" replace>
-      Trocar para {{ format === 'a5' ? 'térmica 80mm' : 'folha A5' }}
+    <button type="button" :disabled="!loader.data.value" @click="savePdf">Salvar como PDF</button>
+    <RouterLink :to="{ name: 'receipt', query: { format: format === 'a4' ? '80mm' : 'a4' } }" class="button" replace>
+      Trocar para {{ format === 'a4' ? 'térmica 80mm' : 'folha A4' }}
     </RouterLink>
     <RouterLink v-if="loader.data.value" :to="{ name: 'order', params: { id: route.params.id } }" class="button">Voltar para a venda</RouterLink>
     <p v-if="agentMessage" class="agent" role="status">{{ agentMessage }}</p>
@@ -175,7 +175,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
   flex-basis: 100%;
   margin: 0;
 }
-/* Papel: preto no branco, sem cor da marca. Térmica imprime só preto e a A5 sai em impressora comum. */
+/* Papel: preto no branco, sem cor da marca. Térmica imprime só preto e a A4 sai em impressora comum. */
 .receipt {
   background: #fff;
   color: #000;
@@ -193,9 +193,9 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
   line-height: 1.3;
   padding: 3mm;
 }
-/* A5 deitada: meia folha. A empresa à esquerda e o número da venda à direita, numa faixa só,
-   para sobrar altura para os itens. */
-.f-a5 {
+/* A4 compacta: a empresa à esquerda e o número da venda à direita, numa faixa só, para a venda
+   comum caber no alto da folha. */
+.f-a4 {
   width: 210mm;
   max-width: 100%;
   font-size: 11px;
@@ -205,38 +205,38 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
   grid-template-columns: 1fr 1fr;
   column-gap: 6mm;
 }
-.f-a5 > * {
+.f-a4 > * {
   grid-column: 1 / -1;
 }
-.f-a5 > .store {
+.f-a4 > .store {
   grid-column: 1;
   grid-row: 2 / span 3;
   text-align: left;
   margin: 0;
 }
-.f-a5 > .title,
-.f-a5 > .meta {
+.f-a4 > .title,
+.f-a4 > .meta {
   grid-column: 2;
   text-align: right;
 }
-.f-a5 > .title {
+.f-a4 > .title {
   border: none;
   margin: 0;
   padding: 0;
 }
-.f-a5 > .customer {
+.f-a4 > .customer {
   border-top: 1px dashed #000;
   padding-top: 4px;
   margin-top: 6px;
 }
-.f-a5 > .totals {
+.f-a4 > .totals {
   justify-self: end;
   width: 50%;
 }
-.f-a5 > .not-fiscal {
+.f-a4 > .not-fiscal {
   font-size: 0.9em;
 }
-.f-a5 .sku {
+.f-a4 .sku {
   display: inline;
   margin-left: 6px;
 }

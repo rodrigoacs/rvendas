@@ -132,7 +132,7 @@ async function saveNew() {
       </div>
       <div class="grid">
         <FormField v-slot="f" label="Formato padrão da notinha">
-          <select :id="f.id" v-model="form.receipt_format"><option value="80mm">Impressora térmica 80mm</option><option value="a5">Folha A5 deitada (meia folha)</option></select>
+          <select :id="f.id" v-model="form.receipt_format"><option value="80mm">Impressora térmica 80mm</option><option value="a4">Folha A4</option></select>
         </FormField>
       </div>
       <FormField v-slot="f" label="Rodapé da notinha" hint="Ex.: troca em até 7 dias com a notinha." :error="e(error, 'receipt_footer')">
@@ -184,7 +184,7 @@ async function saveNew() {
         <FormField v-slot="f" label="CNPJ" :error="e(branchError, 'cnpj')"><input :id="f.id" v-model="branch.cnpj" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
       </div>
       <FormField v-slot="f" label="Formato da notinha">
-        <select :id="f.id" v-model="branch.receipt_format"><option value="">O da empresa</option><option value="80mm">Impressora térmica 80mm</option><option value="a5">Folha A5 deitada (meia folha)</option></select>
+        <select :id="f.id" v-model="branch.receipt_format"><option value="">O da empresa</option><option value="80mm">Impressora térmica 80mm</option><option value="a4">Folha A4</option></select>
       </FormField>
       <FormField v-slot="f" label="Rodapé da notinha" :error="e(branchError, 'receipt_footer')">
         <textarea :id="f.id" v-model="branch.receipt_footer" :aria-describedby="f.describedby" />
