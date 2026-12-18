@@ -476,7 +476,7 @@ async function cancel() {
               >
                 {{ completing ? 'Finalizando...' : pending ? 'Atualizando o total...' : `Finalizar venda · ${money(total)}` }}
               </button>
-              <button v-if="outOfStock && isAdmin" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
+              <button v-if="outOfStock" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
             </section>
 
             <!-- Cliente: consumidor final por padrão, então fica discreto. -->

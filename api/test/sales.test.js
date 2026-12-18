@@ -102,7 +102,7 @@ describe('venda no balcão', () => {
     assert.equal((await complete(operator, order, { payments: [{ method: 'pix', amount: 10 }] })).status, 200);
   });
 
-  it('sem estoque dá 409 listando os itens; o admin força com motivo', async () => {
+  it('sem estoque dá 409 listando os itens; o operador força com motivo', async () => {
     const p = await product({ price: 10, stock: 1 });
     const order = await open();
     await addItem(operator, order, { product_id: p, quantity: 2 });
@@ -110,8 +110,8 @@ describe('venda no balcão', () => {
     const r = await complete(operator, order, { payments });
     assert.equal(r.status, 409);
     assert.deepEqual(Object.keys(r.body.error.fields), [`V-${sequence}`]);
-    assert.equal((await complete(operator, order, { payments, force: true, reason: 'x' })).status, 403);
-    const forced = await complete(admin, order, { payments, force: true, reason: 'chegou mercadoria, falta lançar a nota' });
+    assert.equal((await complete(operator, order, { payments, force: true })).status, 422);
+    const forced = await complete(operator, order, { payments, force: true, reason: 'chegou mercadoria, falta lançar a nota' });
     assert.equal(forced.status, 200);
     assert.equal(forced.body.forced, true);
     assert.equal(await stockOf(p), -1);

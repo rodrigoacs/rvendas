@@ -242,7 +242,6 @@ function validateCompletion(body, user, methods) {
   v.boolean('force', { fallback: false });
   v.text('reason', { max: 500 });
   const { force, reason } = v.finish();
-  if (force && !isAdmin(user)) throw forbidden('Só o admin pode vender sem estoque');
   if (force && !reason) throw invalidData({ reason: 'Obrigatório para vender sem estoque' });
 
   const active = new Map(methods.filter((m) => m.active).map((m) => [m.code, m]));
