@@ -9,7 +9,8 @@ import { find as findCustomer } from '../customers/repository.js';
 import { findById as findProduct } from '../products/repository.js';
 import { insertMovement, lockWithStock } from '../stock/repository.js';
 import { listMethods, listTerms } from '../store/repository.js';
-import { can, isAdmin } from '../../lib/permissions.js';
+import { can, canSeeBranch, visibleBranch } from '../../lib/permissions.js';
+import { orderHasPayments } from '../signed-notes/repository.js';
 import * as repo from './repository.js';
 
 const STATUS_LABELS = { open: 'aberto', completed: 'finalizado', canceled: 'cancelado' };
@@ -32,7 +33,7 @@ function summarizeMargin(rows) {
 /** O operador só enxerga os pedidos da loja dele; o admin, os de todas. */
 async function findVisible(db, id, user, options) {
   const order = await repo.find(db, id, options);
-  if (!order || (!isAdmin(user) && order.branch_id !== user.branch_id)) throw notFound('Pedido não encontrado');
+  if (!order || !canSeeBranch(user, order.branch_id)) throw notFound('Pedido não encontrado');
   return order;
 }
 
@@ -138,12 +139,10 @@ function validateItem(body, { partial, terms = [] }) {
   return v.finish();
 }
 
-// O operador só vê a própria loja; o admin escolhe (ou vê todas).
-const branchFor = (query, user) => (isAdmin(user) ? Number(query.branch_id) || undefined : user.branch_id);
 
 export async function list(query, user) {
   const page = parsePagination(query);
-  return pagedResponse(await repo.list(pool, { ...query, branch_id: branchFor(query, user) }, page), page);
+  return pagedResponse(await repo.list(pool, { ...query, branch_id: visibleBranch(query, user) }, page), page);
 }
 
 /**
@@ -156,7 +155,7 @@ export async function cashClosing(query, user) {
   const date = v.date('date', { fallback: today });
   v.id('branch_id');
   v.finish();
-  const branchId = branchFor(query, user) ?? null;
+  const branchId = visibleBranch(query, user) ?? null;
   return { date, ...(await repo.cashClosing(pool, date, branchId)) };
 }
 
@@ -320,6 +319,7 @@ export async function cancel(id, body, user) {
     if (order.status === 'completed') {
       if (!can(user, 'cancel_sale')) throw forbidden('Você não tem permissão para cancelar venda finalizada');
       if (!reason) throw invalidData({ reason: 'Obrigatório para cancelar venda finalizada' });
+      if (await orderHasPayments(db, id)) throw conflict('A nota assinada desta venda já tem recebimento: estorne os recebimentos antes de cancelar');
       const items = await repo.items(db, id);
       await lockWithStock(db, items.map((i) => Number(i.product_id)));
       for (const i of items) {

@@ -41,7 +41,7 @@ onMounted(() => props.open && dialog.value.showModal());
   width: min(60rem, calc(100vw - 2rem));
 }
 /* Na ficha, o Fechar fica à direita, na linha do título do item. */
-.wide .header {
+.wide > .header {
   float: right;
   margin-left: var(--space-3);
 }
@@ -118,7 +118,7 @@ onMounted(() => props.open && dialog.value.showModal());
     border-radius: 0;
     padding-top: 0;
   }
-  .wide .header {
+  .wide > .header {
     float: none;
     position: sticky;
     top: 0;

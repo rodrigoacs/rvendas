@@ -208,7 +208,13 @@ export async function cashClosing(db, date, branchId) {
           SELECT d.id, d.number, d.completed_at, d.total, c.name AS customer, u.name AS seller,
                  (SELECT json_agg(json_build_object('name', m.name, 'amount', p.amount))
                     FROM order_payments p JOIN payment_methods m ON m.code = p.method WHERE p.order_id = d.id) AS payments
-            FROM done d LEFT JOIN customers c ON c.id = d.customer_id JOIN users u ON u.id = d.user_id) x) AS orders`,
+            FROM done d LEFT JOIN customers c ON c.id = d.customer_id JOIN users u ON u.id = d.user_id) x) AS orders,
+       -- Dinheiro de nota assinada recebido no dia, neste caixa (não é venda do dia).
+       (SELECT coalesce(json_agg(x ORDER BY x.total DESC), '[]') FROM (
+          SELECT m.code, m.name, count(*) AS payments, sum(r.amount) AS total
+            FROM signed_note_payments r JOIN payment_methods m ON m.code = r.method
+           WHERE r.canceled_at IS NULL AND ${LOCAL_DAY('r.received_at')} = $1 AND ($2::bigint IS NULL OR r.branch_id = $2)
+           GROUP BY m.code, m.name) x) AS note_payments`,
     [date, branchId],
   );
   return rows[0];

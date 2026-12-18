@@ -17,3 +17,6 @@ export const PERMISSION_CODES = PERMISSIONS.map((p) => p.code);
 
 export const isAdmin = (user) => user.role === 'admin';
 export const can = (user, permission) => isAdmin(user) || (user.permissions ?? []).includes(permission);
+// Loja cujas vendas a pessoa vê: o operador só a dele; o admin escolhe por ?branch_id= (ou todas).
+export const visibleBranch = (query, user) => (isAdmin(user) ? Number(query.branch_id) || undefined : user.branch_id);
+export const canSeeBranch = (user, branchId) => isAdmin(user) || branchId === user.branch_id;

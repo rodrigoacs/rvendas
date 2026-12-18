@@ -35,6 +35,9 @@ const printOrders = ref(true);
 const now = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 // Dinheiro que deve estar na gaveta: o que foi pago em dinheiro (o troco já saiu do recebido).
 const cash = computed(() => r.value?.payments.find((p) => p.code === 'cash'));
+// Nota assinada paga em dinheiro também está na gaveta.
+const noteCash = computed(() => r.value?.note_payments.find((p) => p.code === 'cash')?.total ?? 0);
+const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
 </script>
 
 <template>
@@ -82,9 +85,21 @@ const cash = computed(() => r.value?.payments.find((p) => p.code === 'cash'));
           </tr>
         </tbody>
       </table>
-      <p v-if="cash" class="drawer">
-        <strong>Dinheiro na gaveta: {{ money(cash.total) }}</strong>
-        <span v-if="cash.received" class="muted"> (recebido {{ money(cash.received) }}, troco {{ money(cash.change) }})</span>
+
+      <template v-if="r.note_payments.length">
+        <h2>Recebido de notas assinadas</h2>
+        <p class="muted">Não entram no total vendido: a venda já foi contada no dia em que foi feita.</p>
+        <table>
+          <thead><tr><th>Forma</th><th class="right">Recebimentos</th><th class="right">Valor</th></tr></thead>
+          <tbody>
+            <tr v-for="p in r.note_payments" :key="p.code"><td>{{ p.name }}</td><td class="right">{{ p.payments }}</td><td class="right">{{ money(p.total) }}</td></tr>
+          </tbody>
+        </table>
+      </template>
+      <p v-if="drawer" class="drawer">
+        <strong>Dinheiro na gaveta: {{ money(drawer) }}</strong>
+        <span v-if="cash?.received" class="muted"> (vendas: recebido {{ money(cash.received) }}, troco {{ money(cash.change) }})</span>
+        <span v-if="noteCash" class="muted"> (notas assinadas: {{ money(noteCash) }})</span>
       </p>
 
       <section :class="{ 'screen-only': !printSellers }">

@@ -16,7 +16,7 @@ const administration = computed(() => [
   isAdmin.value && ['users', 'Usuários'],
 ].filter(Boolean));
 const groups = computed(() => [
-  { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['customers', 'Clientes']] },
+  { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['signed-notes', 'Notas assinadas'], ['customers', 'Clientes']] },
   { title: 'Estoque', links: [['count', 'Contagem'], ['products', 'Produtos'], ['stock', 'Entrada e saída'], ['inventories', 'Inventários']] },
   ...(administration.value.length ? [{ title: 'Administração', links: administration.value }] : []),
 ]);

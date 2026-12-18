@@ -25,6 +25,7 @@ export const router = createRouter({
         { path: 'sale/:id', name: 'sale-order', component: page('Sale') },
         { path: 'orders', name: 'orders', component: page('Orders') },
         { path: 'orders/:id', name: 'order', redirect: overList('orders') },
+        { path: 'signed-notes', name: 'signed-notes', component: page('SignedNotes') },
         { path: 'customers', name: 'customers', component: page('Customers') },
         { path: 'customers/new', name: 'customer-new', redirect: overList('customers', 'edit') },
         { path: 'customers/:id', name: 'customer', redirect: overList('customers') },

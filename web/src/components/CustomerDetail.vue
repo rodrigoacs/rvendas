@@ -13,6 +13,8 @@ import { useSession } from '../composables/useSession.js';
 const { isAdmin, can } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
 const customer = useLoader(() => api.get(`/customers/${id}`));
+// Quanto falta receber nas notas assinadas dele (o operador vê as da própria loja).
+const owed = useLoader(() => api.get(`/signed-notes?customer_id=${id}&per_page=1`));
 
 const address = ref(null); // em edição: { id?, ...campos, is_primary }
 const addressError = ref(null);
@@ -76,6 +78,10 @@ async function anonymize() {
 
       <section class="block">
         <dl class="facts">
+          <div v-if="owed.data.value?.total">
+            <dt>Deve em notas assinadas</dt>
+            <dd><strong>{{ money(owed.data.value.balance) }}</strong> · <RouterLink :to="{ name: 'signed-notes', query: { q: customer.data.value.name } }">{{ owed.data.value.total }} {{ owed.data.value.total === 1 ? 'nota em aberto' : 'notas em aberto' }}</RouterLink></dd>
+          </div>
           <div><dt>{{ customer.data.value.type === 'PF' ? 'CPF' : 'CNPJ' }}</dt><dd>{{ document(customer.data.value.document) || 'não informado' }}</dd></div>
           <div v-if="customer.data.value.trade_name"><dt>Nome fantasia</dt><dd>{{ customer.data.value.trade_name }}</dd></div>
           <div v-if="customer.data.value.state_registration"><dt>Inscrição estadual</dt><dd>{{ customer.data.value.state_registration }}</dd></div>
