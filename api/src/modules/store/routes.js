@@ -17,6 +17,10 @@ branchRoutes.patch('/:id', admin, async (req, res) => res.json(await service.upd
 export const priceTermRoutes = Router();
 priceTermRoutes.get('/', async (req, res) => res.json(await service.listTerms(req.query, req.user)));
 priceTermRoutes.post('/', admin, async (req, res) => res.status(201).json(await service.createTerm(req.body, req.user)));
+priceTermRoutes.delete('/:code', admin, async (req, res) => {
+  await service.deleteTerm(req.params.code);
+  res.status(204).end();
+});
 priceTermRoutes.patch('/:code', admin, async (req, res) => res.json(await service.updateTerm(req.params.code, req.body)));
 priceTermRoutes.patch('/:code/branches/:branch_id', admin, async (req, res) =>
   res.json(await service.updateBranchTerm(req.params.code, req.params.branch_id, req.body)),
@@ -25,6 +29,10 @@ priceTermRoutes.patch('/:code/branches/:branch_id', admin, async (req, res) =>
 export const paymentMethodRoutes = Router();
 paymentMethodRoutes.get('/', async (req, res) => res.json(await service.listMethods(req.query, req.user)));
 paymentMethodRoutes.post('/', admin, async (req, res) => res.status(201).json(await service.createMethod(req.body, req.user)));
+paymentMethodRoutes.delete('/:code', admin, async (req, res) => {
+  await service.deleteMethod(req.params.code);
+  res.status(204).end();
+});
 paymentMethodRoutes.patch('/:code', admin, async (req, res) => res.json(await service.updateMethod(req.params.code, req.body)));
 paymentMethodRoutes.patch('/:code/branches/:branch_id', admin, async (req, res) =>
   res.json(await service.updateBranchMethod(req.params.code, req.params.branch_id, req.body)),

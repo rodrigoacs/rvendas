@@ -102,3 +102,30 @@ export async function seedBranch(db, branchId) {
   await db.query('INSERT INTO branch_price_terms (branch_id, term) SELECT $1, code FROM price_terms', [branchId]);
   await db.query('INSERT INTO branch_payment_methods (branch_id, method) SELECT $1, code FROM payment_methods', [branchId]);
 }
+
+/**
+ * Exclui de vez uma forma de pagamento ou condição que nenhuma venda usou. Usada em venda não sai
+ * (a venda antiga perderia a forma ou a condição): devolve { used: nº de vendas } e não mexe em nada.
+ * A condição leva junto os preços dos produtos nela.
+ */
+async function deleteUnused(db, { usage, tables, code }) {
+  const { rows } = await db.query(usage, [code]);
+  if (rows[0].used) return { used: rows[0].used };
+  for (const [table, column] of tables) await db.query(`DELETE FROM ${table} WHERE ${column} = $1`, [code]);
+  return { deleted: true };
+}
+
+export const deleteMethod = (db, code) =>
+  deleteUnused(db, {
+    code,
+    usage: `SELECT (SELECT count(DISTINCT order_id) FROM order_payments WHERE method = $1)
+                 + (SELECT count(*) FROM signed_note_payments WHERE method = $1) AS used`,
+    tables: [['branch_payment_methods', 'method'], ['payment_methods', 'code']],
+  });
+
+export const deleteTerm = (db, code) =>
+  deleteUnused(db, {
+    code,
+    usage: 'SELECT count(DISTINCT order_id) AS used FROM order_items WHERE price_term = $1',
+    tables: [['product_prices', 'price_term'], ['branch_price_terms', 'term'], ['price_terms', 'code']],
+  });

@@ -34,13 +34,13 @@ describe('migrations', () => {
     const { applyMigrations } = await import('../src/db/migrations.js');
     assert.deepEqual(await applyMigrations(ctx.pool), []);
     const names = (await ctx.pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name);
-    assert.deepEqual(names, ['001_init.sql', '002_branches.sql', '003_price_terms.sql', '004_sales_history.sql', '005_signed_note.sql', '006_credit_price_term.sql', '007_min_stock.sql', '008_volume_price_terms.sql', '009_sale_hour.sql', '010_item_price_change.sql', '011_user_permissions.sql', '012_settings_by_branch.sql', '013_receipt_a5.sql', '014_signed_note_payments.sql']);
+    assert.deepEqual(names, ['001_init.sql', '002_branches.sql', '003_price_terms.sql', '004_sales_history.sql', '005_signed_note.sql', '006_credit_price_term.sql', '007_min_stock.sql', '008_volume_price_terms.sql', '009_sale_hour.sql', '010_item_price_change.sql', '011_user_permissions.sql', '012_settings_by_branch.sql', '013_receipt_a5.sql', '014_signed_note_payments.sql', '015_drop_store_credit.sql']);
   });
 
   it('cadastram a loja e as formas de pagamento', async () => {
     assert.equal(await oneValue('SELECT trade_name FROM store'), 'Minha loja');
     const methods = (await ctx.pool.query('SELECT code FROM payment_methods ORDER BY code')).rows;
-    assert.deepEqual(methods.map((m) => m.code), ['cash', 'credit', 'debit', 'pix', 'signed_note', 'store_credit']);
+    assert.deepEqual(methods.map((m) => m.code), ['cash', 'credit', 'debit', 'pix', 'signed_note']);
   });
 });
 

@@ -1,5 +1,5 @@
 import { inTransaction, pool } from '../../db/pool.js';
-import { invalidData, notFound } from '../../lib/errors.js';
+import { conflict, invalidData, notFound } from '../../lib/errors.js';
 import { isAdmin } from '../../lib/permissions.js';
 import { createValidator, isValidCnpj } from '../../lib/validation.js';
 import * as repo from './repository.js';
@@ -109,3 +109,19 @@ export const updateMethod = async (code, body) =>
 
 export const updateBranchMethod = async (code, branchId, body) =>
   required(await repo.updateBranchMethod(pool, branchId, code, validateBranchSetting(body, { fee: true })), 'Forma de pagamento ou loja não encontrada');
+
+// O sistema usa estas pelo código: à vista é a condição padrão, dinheiro tem troco e gaveta, nota assinada vira conta a receber.
+const SYSTEM = { method: ['cash', 'signed_note'], term: ['cash'] };
+
+async function remove(kind, code, removeFn, label) {
+  if (SYSTEM[kind].includes(code)) throw conflict(`${label} é usada pelo sistema e não pode ser excluída`);
+  const result = await inTransaction(async (db) => {
+    const exists = kind === 'method' ? await repo.listMethods(db) : await repo.listTerms(db);
+    if (!exists.some((x) => x.code === code)) throw notFound(`${label} não encontrada`);
+    return removeFn(db, code);
+  });
+  if (result.used) throw conflict(`${label} já foi usada em ${result.used} ${result.used === 1 ? 'venda' : 'vendas'}: desligue em vez de excluir`);
+}
+
+export const deleteMethod = (code) => remove('method', code, repo.deleteMethod, 'Esta forma de pagamento');
+export const deleteTerm = (code) => remove('term', code, repo.deleteTerm, 'Esta condição');

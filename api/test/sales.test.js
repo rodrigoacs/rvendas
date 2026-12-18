@@ -268,19 +268,6 @@ describe('condições de preço', () => {
     assert.equal(unknown.status, 422);
     assert.match(unknown.body.error.fields.price_term, /Crédito à vista/);
   });
-
-  it('crediário exige cliente na venda', async () => {
-    const id = await product({ price: 20 });
-    const order = await open();
-    await addItem(operator, order, { product_id: id, quantity: 1, price_term: 'credit' });
-    const denied = await complete(operator, order, { payments: [{ method: 'store_credit', amount: 20 }] });
-    assert.equal(denied.status, 422);
-    assert.ok(denied.body.error.fields.customer_id);
-    const customer = await operator.request('/api/customers', { method: 'POST', body: { type: 'PF', name: 'Cliente do crediário' } });
-    await operator.request(`/api/orders/${order}`, { method: 'PATCH', body: { customer_id: customer.body.id } });
-    const done = await complete(operator, order, { payments: [{ method: 'store_credit', amount: 20 }] });
-    assert.equal(done.status, 200);
-  });
 });
 
 describe('nota assinada, filtro por pagamento e fechamento de caixa', () => {

@@ -78,6 +78,25 @@ async function saveRow(kind, row) {
   }
 }
 
+// Excluir apaga de todas as lojas. A API recusa o que alguma venda usou (a venda antiga perderia o nome).
+const SYSTEM = { method: ['cash', 'signed_note'], term: ['cash'] };
+const removing = ref(null); // { kind, row }
+const removeError = ref('');
+function startRemove(kind, row) {
+  removeError.value = '';
+  removing.value = { kind, row };
+}
+async function confirmRemove() {
+  const { kind, row } = removing.value;
+  try {
+    await api.delete(`${KINDS[kind].path}/${row.code}`);
+    removing.value = null;
+    (kind === 'method' ? methods : terms).reload();
+  } catch (x) {
+    removeError.value = x.message;
+  }
+}
+
 // Cadastro de forma ou condição nova: entra ligada em todas as lojas.
 const adding = ref(null); // { kind, name, requires_customer?, fee_percent?, admin_only? }
 const addError = ref(null);
@@ -186,7 +205,7 @@ async function saveNew() {
       </select>
     </div>
   </div>
-  <p class="muted">Nome e regras valem para todas as lojas. Ligada e taxa valem só para a loja {{ branchName }}. O que fica desligado some da venda nesta loja; nada é apagado.</p>
+  <p class="muted">Nome e regras valem para todas as lojas. Ligada e taxa valem só para a loja {{ branchName }}. O que fica desligado some da venda nesta loja. Excluir apaga de todas as lojas, e só vale para o que nenhuma venda usou.</p>
 
   <div class="page-header">
     <h3>Formas de pagamento</h3>
@@ -205,6 +224,7 @@ async function saveNew() {
             <td>
               <button type="button" @click="saveRow('method', m)">Salvar</button>
               <span v-if="savedRow === `method-${m.code}`" class="saved" role="status"> Salvo.</span>
+              <button v-if="!SYSTEM.method.includes(m.code)" type="button" class="link destructive" @click="startRemove('method', m)">Excluir</button>
               <span v-if="rowError[`method-${m.code}`]" class="negative-value" role="alert"> {{ rowError[`method-${m.code}`] }}</span>
             </td>
           </tr>
@@ -230,6 +250,7 @@ async function saveNew() {
             <td>
               <button type="button" @click="saveRow('term', t)">Salvar</button>
               <span v-if="savedRow === `term-${t.code}`" class="saved" role="status"> Salvo.</span>
+              <button v-if="!SYSTEM.term.includes(t.code)" type="button" class="link destructive" @click="startRemove('term', t)">Excluir</button>
               <span v-if="rowError[`term-${t.code}`]" class="negative-value" role="alert"> {{ rowError[`term-${t.code}`] }}</span>
             </td>
           </tr>
@@ -237,6 +258,19 @@ async function saveNew() {
       </table>
     </div>
   </LoadState>
+
+  <AppDialog :open="!!removing" :title="`Excluir ${removing?.row.name}?`" @close="removing = null">
+    <div v-if="removing">
+      <p v-if="removing.kind === 'method'">A forma de pagamento sai de todas as lojas.</p>
+      <p v-else>A condição sai de todas as lojas, e os preços dos produtos nela são apagados.</p>
+      <p class="muted">Se alguma venda já usou, ela não é excluída: desligue nas lojas.</p>
+      <p v-if="removeError" class="negative-value" role="alert">{{ removeError }}</p>
+      <div class="dialog-footer">
+        <button type="button" @click="removing = null">Voltar</button>
+        <button type="button" class="danger" @click="confirmRemove">Excluir</button>
+      </div>
+    </div>
+  </AppDialog>
 
   <AppDialog :open="!!adding" :title="adding?.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição'" @close="adding = null">
     <form v-if="adding" novalidate @submit.prevent="saveNew">

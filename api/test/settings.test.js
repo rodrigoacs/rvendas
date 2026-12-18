@@ -72,3 +72,28 @@ describe('configurações por loja', () => {
     assert.deepEqual([r.body.cnpj, r.body.receipt_footer], ['11222333000181', 'Trocas em 7 dias']);
   });
 });
+
+describe('excluir forma de pagamento e condição', () => {
+  it('exclui a que nunca foi usada, com os preços dos produtos; a usada em venda só desliga', async () => {
+    const method = (await admin.request('/api/payment-methods', { method: 'POST', body: { name: 'Boleto' } })).body.code;
+    assert.equal((await first.request(`/api/payment-methods/${method}`, { method: 'DELETE' })).status, 403);
+    assert.equal((await admin.request(`/api/payment-methods/${method}`, { method: 'DELETE' })).status, 204);
+    assert.ok(!(await admin.request('/api/payment-methods')).body.some((m) => m.code === method));
+    assert.equal((await admin.request('/api/payment-methods/cash', { method: 'DELETE' })).status, 409);
+    assert.equal((await admin.request('/api/payment-methods/nao_existe', { method: 'DELETE' })).status, 404);
+
+    const term = (await admin.request('/api/price-terms', { method: 'POST', body: { name: 'Atacado' } })).body.code;
+    const product = (await admin.request('/api/products', { method: 'POST', body: { sku: 'X-1', name: 'Areia', price: 10, prices: { [term]: 8 } } })).body;
+    assert.equal((await admin.request(`/api/products/${product.id}`)).body.prices[term], 8);
+    assert.equal((await admin.request(`/api/price-terms/${term}`, { method: 'DELETE' })).status, 204);
+    assert.equal((await admin.request(`/api/products/${product.id}`)).body.prices[term], undefined);
+
+    // Usada em venda: não sai.
+    await admin.request('/api/stock/movements', { method: 'POST', body: { product_id: product.id, type: 'in', quantity: 1 } });
+    const order = (await first.request('/api/orders', { method: 'POST', body: {} })).body.id;
+    await first.request(`/api/orders/${order}/items`, { method: 'POST', body: { product_id: product.id, quantity: 1, price_term: 'pickup' } });
+    const used = await admin.request('/api/price-terms/pickup', { method: 'DELETE' });
+    assert.equal(used.status, 409);
+    assert.match(used.body.error.message, /desligue/);
+  });
+});
