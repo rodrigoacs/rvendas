@@ -1,13 +1,22 @@
 import { Router } from 'express';
-import { requireRole } from '../../middlewares/requireRole.js';
+import { forbidden } from '../../lib/errors.js';
+import { can } from '../../lib/permissions.js';
+import { requirePermission } from '../../middlewares/requireRole.js';
 import * as service from './service.js';
 
 export const productRoutes = Router();
-const admin = requireRole('admin');
+// Cadastro exige a permissão de produtos; gravar custo exige também a de ver custo.
+const admin = [
+  requirePermission('manage_products'),
+  (req, _res, next) => {
+    if (req.body?.cost !== undefined && !can(req.user, 'view_cost')) throw forbidden('Você não tem permissão para ver ou gravar o custo');
+    next();
+  },
+];
 
-// O operador nunca vê custo (SPEC, seção 2).
+// Sem a permissão de ver custo, o produto sai sem custo (SPEC, seção 2).
 const forRole = (req, product) => {
-  if (req.user.role === 'admin') return product;
+  if (can(req.user, 'view_cost')) return product;
   const { cost, ...rest } = product;
   return rest;
 };

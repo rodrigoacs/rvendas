@@ -10,7 +10,7 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const router = useRouter();
-const { isAdmin } = useSession();
+const { can } = useSession();
 const page = ref(1);
 const list = useLoader(() => api.get(`/inventories?page=${page.value}`), { watchSource: () => page.value });
 const opening = ref(false);
@@ -32,13 +32,13 @@ const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
 <template>
   <div class="page-header">
     <h1>Inventários</h1>
-    <button v-if="isAdmin && list.data.value && !hasOpen()" type="button" class="primary" @click="(error = ''), (opening = true)">Abrir inventário</button>
+    <button v-if="can('manage_inventory') && list.data.value && !hasOpen()" type="button" class="primary" @click="(error = ''), (opening = true)">Abrir inventário</button>
   </div>
   <LoadState
     :loading="list.loading.value && !list.data.value"
     :error="list.error.value"
     :empty="list.data.value?.total === 0"
-    :empty-message="isAdmin ? 'Nenhum inventário ainda. Use Abrir inventário; a equipe conta pela tela Contagem.' : 'Nenhum inventário ainda. O administrador abre e a equipe conta pela tela Contagem.'"
+    :empty-message="can('manage_inventory') ? 'Nenhum inventário ainda. Use Abrir inventário; a equipe conta pela tela Contagem.' : 'Nenhum inventário ainda. O administrador abre e a equipe conta pela tela Contagem.'"
     @retry="list.reload"
   >
     <div class="table-scroll">

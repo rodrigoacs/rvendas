@@ -10,7 +10,7 @@ import { MOVEMENT_TYPES, dateTime, fieldError, money, quantity as qty, withBrand
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
-const { isAdmin } = useSession();
+const { can } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
 const product = useLoader(() => api.get(`/products/${id}`));
 const page = ref(1);
@@ -53,9 +53,9 @@ async function merge() {
       <div class="page-header">
         <h2>{{ withBrand(product.data.value) }} <span v-if="!product.data.value.active" class="badge canceled">inativo</span></h2>
         <div class="actions">
-          <button v-if="isAdmin && product.data.value.active" type="button" @click="startMerge">Unir outro produto</button>
+          <button v-if="can('manage_products') && product.data.value.active" type="button" @click="startMerge">Unir outro produto</button>
           <RouterLink :to="{ name: 'stock', query: { product: id } }" class="button">Lançar entrada ou saída</RouterLink>
-          <RouterLink v-if="isAdmin" :to="{ name: 'product-edit', params: { id } }" class="button primary">Editar produto</RouterLink>
+          <RouterLink v-if="can('manage_products')" :to="{ name: 'product-edit', params: { id } }" class="button primary">Editar produto</RouterLink>
         </div>
       </div>
 
@@ -64,7 +64,7 @@ async function merge() {
           <div><dt>Estoque</dt><dd class="highlight num" :class="{ 'negative-value': product.data.value.stock < 0 }">{{ qty(product.data.value.stock, product.data.value.unit) }}</dd></div>
           <div><dt>Preço</dt><dd class="highlight num">{{ product.data.value.price === null ? 'sem preço' : money(product.data.value.price) }}</dd></div>
           <div v-for="t in prices" :key="t.code"><dt>{{ t.name }}</dt><dd class="num">{{ money(product.data.value.prices[t.code]) }}</dd></div>
-          <div v-if="isAdmin"><dt>Custo</dt><dd class="num">{{ money(product.data.value.cost) || 'sem custo' }}</dd></div>
+          <div v-if="can('view_cost')"><dt>Custo</dt><dd class="num">{{ money(product.data.value.cost) || 'sem custo' }}</dd></div>
           <div><dt>SKU</dt><dd>{{ product.data.value.sku }}</dd></div>
           <div><dt>Código de barras</dt><dd>{{ product.data.value.ean || 'não tem' }}</dd></div>
           <div v-if="product.data.value.legacy_code"><dt>Código no ERP antigo</dt><dd>{{ product.data.value.legacy_code }}</dd></div>
@@ -84,7 +84,7 @@ async function merge() {
         </dl>
       </section>
 
-      <p v-if="isAdmin"><RouterLink :to="{ name: 'performance', query: { product_id: id, from: 'all' } }">Ver vendas deste produto no Desempenho</RouterLink></p>
+      <p v-if="can('view_analytics')"><RouterLink :to="{ name: 'performance', query: { product_id: id, from: 'all' } }">Ver vendas deste produto no Desempenho</RouterLink></p>
       <h3>Movimentações de estoque</h3>
       <LoadState
         :loading="movements.loading.value && !movements.data.value"

@@ -13,7 +13,7 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const router = useRouter();
-const { isAdmin } = useSession();
+const { can } = useSession();
 const categories = useLoader(() => api.get('/categories'));
 const filters = reactive({ q: '', category_id: '', below: '', missing_shipping_data: false, inactive: false });
 const page = ref(1);
@@ -33,7 +33,7 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
 <template>
   <div class="page-header">
     <h1>Produtos</h1>
-    <RouterLink v-if="isAdmin" :to="{ name: 'product-new' }" class="button primary">Cadastrar produto</RouterLink>
+    <RouterLink v-if="can('manage_products')" :to="{ name: 'product-new' }" class="button primary">Cadastrar produto</RouterLink>
   </div>
   <FilterBar role="search" @input="page = 1" @change="page = 1">
     <template #main>
@@ -60,7 +60,7 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
     <div class="table-scroll">
       <table v-stack="'Produto'">
         <thead>
-          <tr><th>Produto</th><th class="wide-only">Categoria</th><th class="right">Estoque</th><th class="right">Preço</th><th v-if="isAdmin" class="right wide-only">Custo</th></tr>
+          <tr><th>Produto</th><th class="wide-only">Categoria</th><th class="right">Estoque</th><th class="right">Preço</th><th v-if="can('view_cost')" class="right wide-only">Custo</th></tr>
         </thead>
         <tbody>
           <tr v-for="p in list.data.value?.items" :key="p.id" class="clickable" @click="router.push({ name: 'product', params: { id: p.id } })">
@@ -72,12 +72,12 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
             <td class="wide-only">{{ p.category }}</td>
             <td class="right" :class="{ 'negative-value': p.stock < 0 }">{{ qty(p.stock, p.unit) }}</td>
             <td class="right">{{ p.price === null ? 'sem preço' : money(p.price) }}</td>
-            <td v-if="isAdmin" class="right wide-only">{{ money(p.cost) }}</td>
+            <td v-if="can('view_cost')" class="right wide-only">{{ money(p.cost) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
   </LoadState>
-  <DetailDialog title="Produto" :component="ProductDetail" :form="isAdmin ? ProductForm : null" @closed="list.reload" />
+  <DetailDialog title="Produto" :component="ProductDetail" :form="can('manage_products') ? ProductForm : null" @closed="list.reload" />
 </template>

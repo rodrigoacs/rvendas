@@ -4,6 +4,7 @@ import { useSession } from './composables/useSession.js';
 
 const page = (name) => () => import(`./pages/${name}.vue`);
 const admin = { admin: true };
+const needs = (permission) => ({ permission });
 // A ficha de produto, cliente e venda abre em modal por cima da lista: o endereço antigo vira ?open=<id>.
 // O formulário também: ?edit=<id>, ou ?edit=new no cadastro.
 const overList = (list, key = 'open') => (to) => ({ name: list, query: { ...to.query, [key]: to.params.id ?? 'new' } });
@@ -36,8 +37,8 @@ export const router = createRouter({
         { path: 'stock', name: 'stock', component: page('Stock') },
         { path: 'inventories', name: 'inventories', component: page('Inventories') },
         { path: 'inventories/:id', name: 'inventory', component: page('Inventory') },
-        { path: 'performance', name: 'performance', component: page('Performance'), meta: admin },
-        { path: 'margin', name: 'margin', component: page('Margin'), meta: admin },
+        { path: 'performance', name: 'performance', component: page('Performance'), meta: needs('view_analytics') },
+        { path: 'margin', name: 'margin', component: page('Margin'), meta: needs('view_cost') },
         { path: 'store', name: 'store', component: page('Store'), meta: admin },
         { path: 'users', name: 'users', component: page('Users'), meta: admin },
         { path: ':path(.*)*', name: 'not-found', component: page('NotFound') },
@@ -48,9 +49,10 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   if (to.meta.public) return true;
-  const { load, isAdmin } = useSession();
+  const { load, isAdmin, can } = useSession();
   if (!(await load())) return { name: 'login', query: { back: to.fullPath } };
   if (to.matched.some((r) => r.meta.admin) && !isAdmin.value) return { name: 'sale' };
+  if (to.meta.permission && !can(to.meta.permission)) return { name: 'sale' };
   return true;
 });
 

@@ -10,7 +10,7 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const route = useRoute();
-const { isAdmin } = useSession();
+const { can } = useSession();
 const product = ref(null);
 if (route.query.product) api.get(`/products/${route.query.product}`).then((p) => (product.value = p)).catch(() => {});
 
@@ -55,7 +55,7 @@ async function post() {
       <legend>Tipo</legend>
       <label class="check"><input v-model="form.type" type="radio" value="in" /> Entrada (chegou mercadoria)</label>
       <label class="check"><input v-model="form.type" type="radio" value="out" /> Saída (perda, quebra, uso)</label>
-      <label v-if="isAdmin" class="check"><input v-model="form.type" type="radio" value="adjustment" /> Ajuste (corrige um lançamento errado)</label>
+      <label v-if="can('stock_adjust')" class="check"><input v-model="form.type" type="radio" value="adjustment" /> Ajuste (corrige um lançamento errado)</label>
     </fieldset>
 
     <div class="grid">
@@ -66,7 +66,7 @@ async function post() {
         <input :id="f.id" v-model="form.reason" :placeholder="form.type === 'in' ? 'Ex.: nota 1234 do fornecedor' : ''" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
     </div>
-    <label v-if="isAdmin && form.type === 'out'" class="check"><input v-model="form.force" type="checkbox" /> Permitir estoque negativo (exige motivo)</label>
+    <label v-if="can('stock_adjust') && form.type === 'out'" class="check"><input v-model="form.force" type="checkbox" /> Permitir estoque negativo (exige motivo)</label>
     <p v-if="e(error, 'product_id')" class="notice error">Escolha o produto.</p>
     <div class="action-bar">
       <button type="submit" class="primary" :disabled="!product || form.quantity === ''">Lançar {{ MOVEMENT_TYPES[form.type].toLowerCase() }}</button>

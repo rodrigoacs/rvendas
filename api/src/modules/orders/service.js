@@ -9,12 +9,10 @@ import { find as findCustomer } from '../customers/repository.js';
 import { findById as findProduct } from '../products/repository.js';
 import { insertMovement, lockWithStock } from '../stock/repository.js';
 import { listMethods, listTerms } from '../store/repository.js';
+import { can, isAdmin } from '../../lib/permissions.js';
 import * as repo from './repository.js';
 
 const STATUS_LABELS = { open: 'aberto', completed: 'finalizado', canceled: 'cancelado' };
-const isAdmin = (user) => user.role === 'admin';
-// Formas de pagamento em que o cliente paga depois: a venda precisa dizer quem é.
-const NEEDS_CUSTOMER = new Set(['store_credit', 'signed_note']);
 
 /** Soma receita, custo, taxa e margem de várias linhas (itens ou pedidos) em centavos. */
 function summarizeMargin(rows) {
@@ -38,7 +36,7 @@ async function findVisible(db, id, user, options) {
   return order;
 }
 
-/** Pedido completo. O operador não recebe custo nem margem. */
+/** Pedido completo. Sem a permissão de ver custo, vai sem custo e sem margem. */
 async function detail(db, id, user) {
   const order = await findVisible(db, id, user);
   const items = await repo.items(db, id);
@@ -48,7 +46,7 @@ async function detail(db, id, user) {
     items,
     payments: await repo.payments(db, id),
   };
-  if (!isAdmin(user)) {
+  if (!can(user, 'view_cost')) {
     return { ...full, items: items.map(({ unit_cost, allocated_discount, ...item }) => item) };
   }
   const itemMargins = await repo.itemMargins(db, id);
@@ -82,8 +80,8 @@ async function recalculate(db, orderId, user, newDiscount) {
 
   const gross = items.reduce((t, i) => t + i.gross, 0);
   const totalDiscount = gross - subtotal + orderDiscount;
-  if (!isAdmin(user) && totalDiscount * 100 > gross * config.operatorMaxDiscount) {
-    throw forbidden(`O desconto passa de ${config.operatorMaxDiscount}% do valor: só o admin pode dar.`);
+  if (!can(user, 'discount_over_limit') && totalDiscount * 100 > gross * config.operatorMaxDiscount) {
+    throw forbidden(`O desconto passa de ${config.operatorMaxDiscount}% do valor: você não tem permissão para dar.`);
   }
 
   // Rateio proporcional ao total de cada item; os centavos que sobram do arredondamento vão
@@ -198,8 +196,11 @@ export async function addItem(id, body, user) {
   const terms = await listTerms(pool);
   const data = validateItem(body, { partial: false, terms });
   const term = terms.find((t) => t.code === data.price_term);
-  if (term.admin_only && !isAdmin(user)) throw forbidden(`Só o admin libera o preço "${term.name}"`);
-  return change(id, user, async (db) => {
+  if (term.admin_only && !can(user, 'discount_over_limit')) throw forbidden(`Você não tem permissão para o preço "${term.name}"`);
+  return change(id, user, async (db, order) => {
+    // A condição precisa estar ligada na loja do pedido.
+    const inBranch = (await listTerms(db, order.branch_id)).find((t) => t.code === term.code);
+    if (!inBranch?.active) throw invalidData({ price_term: `A condição "${term.name}" não é usada nesta loja` });
     const existing = (await repo.items(db, id)).find(
       (i) => Number(i.product_id) === data.product_id && i.price_term === term.code,
     );
@@ -224,6 +225,7 @@ async function requireItem(db, orderId, itemId) {
 
 export function updateItem(id, itemId, body, user) {
   const data = validateItem(body, { partial: true });
+  if (data.unit_price !== undefined && !can(user, 'change_price')) throw forbidden('Você não tem permissão para alterar o preço');
   return change(id, user, async (db) => {
     await requireItem(db, id, itemId);
     await repo.updateItem(db, itemId, { ...data, ...(data.discount === null && { discount: 0 }) });
@@ -242,6 +244,7 @@ function validateCompletion(body, user, methods) {
   v.boolean('force', { fallback: false });
   v.text('reason', { max: 500 });
   const { force, reason } = v.finish();
+  if (force && !can(user, 'sell_without_stock')) throw forbidden('Você não tem permissão para vender sem estoque');
   if (force && !reason) throw invalidData({ reason: 'Obrigatório para vender sem estoque' });
 
   const active = new Map(methods.filter((m) => m.active).map((m) => [m.code, m]));
@@ -262,14 +265,16 @@ function validateCompletion(body, user, methods) {
 }
 
 export async function complete(id, body, user) {
-  const methods = await listMethods(pool);
-  const { force, reason, payments } = validateCompletion(body, user, methods);
   return inTransaction(async (db) => {
     const order = await lockOpen(db, id, user);
+    // Formas de pagamento e taxas da loja do pedido.
+    const methods = await listMethods(db, order.branch_id);
+    const { force, reason, payments } = validateCompletion(body, user, methods);
     const items = await repo.items(db, id);
     if (!items.length) throw invalidData({ items: 'O pedido não tem itens' });
 
-    const later = payments.find((p) => NEEDS_CUSTOMER.has(p.method));
+    // Forma em que o cliente paga depois (crediário, nota assinada): a venda precisa dizer quem é.
+    const later = payments.find((p) => methods.find((m) => m.code === p.method).requires_customer);
     if (!order.customer_id && later) {
       const name = methods.find((m) => m.code === later.method).name;
       throw invalidData({ customer_id: `Venda com ${name.toLowerCase()} precisa de cliente` });
@@ -304,7 +309,7 @@ export async function complete(id, body, user) {
   });
 }
 
-/** Pedido aberto: qualquer vendedor cancela. Finalizado: só o admin, com motivo, e o estoque volta. */
+/** Pedido aberto: qualquer vendedor cancela. Finalizado: só com permissão, com motivo, e o estoque volta. */
 export async function cancel(id, body, user) {
   const v = createValidator(body);
   const reason = v.text('reason', { max: 500 });
@@ -313,7 +318,7 @@ export async function cancel(id, body, user) {
     const order = await findVisible(db, id, user, { lock: true });
     if (order.status === 'canceled') throw conflict(`O pedido nº ${order.number} já está cancelado`);
     if (order.status === 'completed') {
-      if (!isAdmin(user)) throw forbidden('Só o admin cancela venda finalizada');
+      if (!can(user, 'cancel_sale')) throw forbidden('Você não tem permissão para cancelar venda finalizada');
       if (!reason) throw invalidData({ reason: 'Obrigatório para cancelar venda finalizada' });
       const items = await repo.items(db, id);
       await lockWithStock(db, items.map((i) => Number(i.product_id)));

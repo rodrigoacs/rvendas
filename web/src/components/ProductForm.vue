@@ -7,10 +7,12 @@ import LoadState from '../components/LoadState.vue';
 import SuggestedValues from '../components/SuggestedValues.vue';
 import { fieldError as e, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
+import { useSession } from '../composables/useSession.js';
 
 // id null: cadastro. Salvar devolve o item salvo; quem abriu o formulário decide o que mostrar.
 const { id } = defineProps({ id: { type: String, default: null } });
 const emit = defineEmits(['saved', 'cancel']);
+const { can } = useSession();
 const FIELDS = ['name', 'sku', 'ean', 'brand', 'category_id', 'unit', 'ncm', 'price', 'cost', 'description',
   'weight_kg', 'height_cm', 'width_cm', 'length_cm', 'counter_reserve', 'min_stock', 'sell_online', 'active'];
 
@@ -28,7 +30,8 @@ async function save() {
   saving.value = true;
   error.value = null;
   try {
-    const body = Object.fromEntries(Object.entries(form.value).map(([k, v]) => [k, v === '' ? null : v]));
+    // Sem a permissão de ver custo, o custo nem vai: a API recusaria.
+    const body = Object.fromEntries(Object.entries(form.value).filter(([k]) => k !== 'cost' || can('view_cost')).map(([k, v]) => [k, v === '' ? null : v]));
     const p = id ? await api.patch(`/products/${id}`, body) : await api.post('/products', body);
     emit('saved', p);
   } catch (x) {
@@ -106,7 +109,7 @@ async function createCategory() {
             <FormField v-slot="f" label="Preço de venda (R$)" :error="e(error, 'price')" hint="Sem preço, o produto não entra na venda.">
               <input :id="f.id" v-model="form.price" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
-            <FormField v-slot="f" label="Custo (R$)" :error="e(error, 'cost')" hint="Só o administrador vê. Usado na margem.">
+            <FormField v-if="can('view_cost')" v-slot="f" label="Custo (R$)" :error="e(error, 'cost')" hint="Só quem tem a permissão de ver custo vê. Usado na margem.">
               <input :id="f.id" v-model="form.cost" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
             <FormField v-slot="f" label="Estoque mínimo" :error="e(error, 'min_stock')" hint="Chegando nele, o produto entra na lista de compra do Desempenho.">

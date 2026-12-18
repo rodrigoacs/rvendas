@@ -36,8 +36,8 @@ export async function login(body, { ip, userAgent }) {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + config.sessionHours * 3600 * 1000);
   await sessions.create(pool, { userId: user.id, tokenHash: hashToken(token), ip, userAgent, expiresAt });
-  const { id, name, role, branch_id, branch_name } = user;
-  return { token, expiresAt, user: { id, name, login: loginName, role, branch_id, branch_name } };
+  const { id, name, role, permissions, branch_id, branch_name } = user;
+  return { token, expiresAt, user: { id, name, login: loginName, role, permissions, branch_id, branch_name } };
 }
 
 export const logout = (sessionId) => sessions.remove(pool, sessionId);

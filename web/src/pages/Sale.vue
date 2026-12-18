@@ -16,13 +16,19 @@ import { useSession } from '../composables/useSession.js';
 
 const route = useRoute();
 const router = useRouter();
-const { isAdmin } = useSession();
+const { can } = useSession();
 const id = route.params.id;
 
 const order = useLoader(() => api.get(`/orders/${id}`));
-const methods = useLoader(async () => (await api.get('/payment-methods')).filter((m) => m.active));
-// "Valor autorizado" é preço abaixo do à vista: a API só aceita do admin, então só ele vê.
-const terms = useLoader(async () => (await api.get('/price-terms')).filter((t) => !t.admin_only || isAdmin.value));
+// Formas e condições ligadas na loja da venda (o admin pode abrir venda de outra loja).
+const branchQuery = () => (order.data.value ? `?branch_id=${order.data.value.branch_id}` : '');
+const branchSettings = (path) => async () => (order.data.value ? (await api.get(`${path}${branchQuery()}`)).filter((x) => x.active) : []);
+const methods = useLoader(branchSettings('/payment-methods'), { watchSource: () => order.data.value?.branch_id });
+// Condição restrita (como "Valor autorizado") só aparece para quem pode usá-la.
+const terms = useLoader(
+  async () => (await branchSettings('/price-terms')()).filter((t) => !t.admin_only || can('discount_over_limit')),
+  { watchSource: () => order.data.value?.branch_id },
+);
 
 const STATUS_LABELS = { completed: 'finalizada', canceled: 'cancelada' };
 const notice = ref(null);
@@ -338,8 +344,11 @@ async function cancel() {
                       <td>
                         {{ withBrand(item) }}<br />
                         <span class="price-line muted num">
-                          {{ itemCode(item) }} · R$
+                          {{ itemCode(item) }} ·
+                          <template v-if="!can('change_price')">{{ money(item.unit_price) }}</template>
+                          <template v-else>R$</template>
                           <input
+                            v-if="can('change_price')"
                             class="price"
                             :value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
                             inputmode="decimal" enterkeyhint="done"
@@ -476,7 +485,7 @@ async function cancel() {
               >
                 {{ completing ? 'Finalizando...' : pending ? 'Atualizando o total...' : `Finalizar venda · ${money(total)}` }}
               </button>
-              <button v-if="outOfStock" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
+              <button v-if="outOfStock && can('sell_without_stock')" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
             </section>
 
             <!-- Cliente: consumidor final por padrão, então fica discreto. -->

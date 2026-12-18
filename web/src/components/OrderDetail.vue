@@ -11,13 +11,13 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const route = useRoute();
-const { isAdmin } = useSession();
+const { can } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
 const order = useLoader(() => api.get(`/orders/${id}`));
 
 const canCancel = computed(() => {
   const s = order.data.value?.status;
-  return s === 'open' || (s === 'completed' && isAdmin.value);
+  return s === 'open' || (s === 'completed' && can('cancel_sale'));
 });
 const canceling = ref(false);
 const reason = ref('');

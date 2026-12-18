@@ -1,7 +1,7 @@
 import { createFilters, insert, queryPage, updateById } from '../../db/sql.js';
 
-const COLUMNS = ['name', 'login', 'password_hash', 'role', 'active', 'branch_id'];
-const PUBLIC = `id, name, login, role, active, branch_id, created_at, updated_at,
+const COLUMNS = ['name', 'login', 'password_hash', 'role', 'permissions', 'active', 'branch_id'];
+const PUBLIC = `id, name, login, role, permissions, active, branch_id, created_at, updated_at,
   (SELECT b.name FROM branches b WHERE b.id = users.branch_id) AS branch_name`;
 
 /** Tira o hash da senha de tudo que sai do repositório para a API. */

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
@@ -29,11 +29,12 @@ async function save() {
 
 // Lojas (frentes de venda): cada uma com o endereço e o telefone que saem na notinha dela.
 const branches = useLoader(() => api.get('/branches'));
-const branch = ref(null); // em edição: { id?, name, address, phone, whatsapp }
+const BRANCH_FIELDS = ['name', 'address', 'phone', 'whatsapp', 'legal_name', 'cnpj', 'receipt_format', 'receipt_footer'];
+const branch = ref(null); // em edição: { id?, ...BRANCH_FIELDS }
 const branchError = ref(null);
 function editBranch(b) {
   branchError.value = null;
-  branch.value = { id: b?.id, name: b?.name ?? '', address: b?.address ?? '', phone: b?.phone ?? '', whatsapp: b?.whatsapp ?? '' };
+  branch.value = { id: b?.id, ...Object.fromEntries(BRANCH_FIELDS.map((k) => [k, b?.[k] ?? ''])) };
 }
 async function saveBranch() {
   branchError.value = null;
@@ -49,17 +50,50 @@ async function saveBranch() {
   }
 }
 
-const methods = useLoader(() => api.get('/payment-methods'));
-const methodError = ref({});
-const savedMethod = ref('');
-async function saveMethod(m) {
-  methodError.value = {};
-  savedMethod.value = '';
+// Formas de pagamento e condições: nome e regras valem para a empresa; ligada e taxa, para a loja escolhida.
+const settingsBranch = ref(null);
+const forBranch = (path) => () => (settingsBranch.value ? api.get(`${path}?branch_id=${settingsBranch.value}`) : []);
+const methods = useLoader(forBranch('/payment-methods'), { watchSource: () => settingsBranch.value });
+const terms = useLoader(forBranch('/price-terms'), { watchSource: () => settingsBranch.value });
+watch(() => branches.data.value, (list) => (settingsBranch.value ??= list?.[0]?.id ?? null));
+const branchName = computed(() => branches.data.value?.find((b) => b.id === settingsBranch.value)?.name ?? '');
+
+const rowError = ref({});
+const savedRow = ref('');
+const KINDS = {
+  method: { path: '/payment-methods', global: (m) => ({ name: m.name, requires_customer: m.requires_customer }), local: (m) => ({ active: m.active, fee_percent: m.fee_percent }) },
+  term: { path: '/price-terms', global: (t) => ({ name: t.name, admin_only: t.admin_only }), local: (t) => ({ active: t.active }) },
+};
+async function saveRow(kind, row) {
+  const { path, global, local } = KINDS[kind];
+  const key = `${kind}-${row.code}`;
+  rowError.value = {};
+  savedRow.value = '';
   try {
-    await api.patch(`/payment-methods/${m.code}`, { name: m.name, fee_percent: m.fee_percent, active: m.active });
-    savedMethod.value = m.code;
+    await api.patch(`${path}/${row.code}`, global(row));
+    await api.patch(`${path}/${row.code}/branches/${settingsBranch.value}`, local(row));
+    savedRow.value = key;
   } catch (x) {
-    methodError.value = { [m.code]: x.fields ? Object.values(x.fields).join(' ') : x.message };
+    rowError.value = { [key]: x.fields ? Object.values(x.fields).join(' ') : x.message };
+  }
+}
+
+// Cadastro de forma ou condição nova: entra ligada em todas as lojas.
+const adding = ref(null); // { kind, name, requires_customer?, fee_percent?, admin_only? }
+const addError = ref(null);
+function startAdd(kind) {
+  addError.value = null;
+  adding.value = kind === 'method' ? { kind, name: '', requires_customer: false, fee_percent: '' } : { kind, name: '', admin_only: false };
+}
+async function saveNew() {
+  addError.value = null;
+  const { kind, ...body } = adding.value;
+  try {
+    await api.post(KINDS[kind].path, { ...body, ...(body.fee_percent === '' && { fee_percent: 0 }) });
+    adding.value = null;
+    (kind === 'method' ? methods : terms).reload();
+  } catch (x) {
+    addError.value = x;
   }
 }
 </script>
@@ -69,7 +103,7 @@ async function saveMethod(m) {
   <LoadState :loading="store.loading.value" :error="store.error.value" @retry="store.reload">
     <form class="block form" novalidate @submit.prevent="save">
       <h2>Empresa</h2>
-      <p class="muted">Saem na notinha de todas as lojas.</p>
+      <p class="muted">Saem na notinha de todas as lojas. A loja que preencher razão social, CNPJ, formato ou rodapé próprios usa os dela.</p>
       <p v-if="ok" class="notice ok" role="status">Dados da empresa salvos.</p>
       <p v-if="error && !error.fields" class="notice error" role="alert">{{ error.message }}</p>
       <div class="grid">
@@ -95,7 +129,7 @@ async function saveMethod(m) {
     <h2>Lojas</h2>
     <button type="button" @click="editBranch()">Adicionar loja</button>
   </div>
-  <p class="muted">O estoque é um só para todas. Cada venda sai na notinha com o endereço e o telefone da loja onde foi feita.</p>
+  <p class="muted">Estoque, preços e produtos são um só para todas. Vendas, caixa, formas de pagamento e condições são de cada loja.</p>
   <LoadState :loading="branches.loading.value" :error="branches.error.value" @retry="branches.reload">
     <div class="table-scroll">
       <table v-stack="'Loja'">
@@ -125,6 +159,17 @@ async function saveMethod(m) {
         <FormField v-slot="f" label="Telefone" :error="e(branchError, 'phone')"><input :id="f.id" v-model="branch.phone" type="tel" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
         <FormField v-slot="f" label="WhatsApp" :error="e(branchError, 'whatsapp')"><input :id="f.id" v-model="branch.whatsapp" type="tel" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
       </div>
+      <p class="muted">Notinha desta loja. Em branco, vale o que está nos dados da empresa.</p>
+      <div class="grid">
+        <FormField v-slot="f" label="Razão social" :error="e(branchError, 'legal_name')"><input :id="f.id" v-model="branch.legal_name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+        <FormField v-slot="f" label="CNPJ" :error="e(branchError, 'cnpj')"><input :id="f.id" v-model="branch.cnpj" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+      </div>
+      <FormField v-slot="f" label="Formato da notinha">
+        <select :id="f.id" v-model="branch.receipt_format"><option value="">O da empresa</option><option value="80mm">Impressora térmica 80mm</option><option value="a4">Folha A4</option></select>
+      </FormField>
+      <FormField v-slot="f" label="Rodapé da notinha" :error="e(branchError, 'receipt_footer')">
+        <textarea :id="f.id" v-model="branch.receipt_footer" :aria-describedby="f.describedby" />
+      </FormField>
       <div class="dialog-footer">
         <button type="button" @click="branch = null">Cancelar</button>
         <button type="submit" class="primary">Salvar loja</button>
@@ -132,27 +177,86 @@ async function saveMethod(m) {
     </form>
   </AppDialog>
 
-  <h2>Formas de pagamento</h2>
-  <p class="muted">A taxa entra no cálculo da margem. Forma inativa some da tela de venda.</p>
-  <LoadState :loading="methods.loading.value" :error="methods.error.value" @retry="methods.reload">
+  <div class="page-header settings-header">
+    <h2>Formas de pagamento e condições</h2>
+    <div class="field inline">
+      <label for="settings-branch">Loja</label>
+      <select id="settings-branch" v-model="settingsBranch">
+        <option v-for="b in branches.data.value" :key="b.id" :value="b.id">{{ b.name }}</option>
+      </select>
+    </div>
+  </div>
+  <p class="muted">Nome e regras valem para todas as lojas. Ligada e taxa valem só para a loja {{ branchName }}. O que fica desligado some da venda nesta loja; nada é apagado.</p>
+
+  <div class="page-header">
+    <h3>Formas de pagamento</h3>
+    <button type="button" @click="startAdd('method')">Adicionar forma de pagamento</button>
+  </div>
+  <LoadState :loading="methods.loading.value && !methods.data.value" :error="methods.error.value" @retry="methods.reload">
     <div class="table-scroll">
-      <table v-stack>
-        <thead><tr><th>Nome</th><th>Taxa (%)</th><th>Ativa</th><th><span class="visually-hidden">Salvar</span></th></tr></thead>
+      <table v-stack="'Nome'">
+        <thead><tr><th>Nome</th><th>Exige cliente</th><th>Taxa (%)</th><th>Ligada</th><th><span class="visually-hidden">Salvar</span></th></tr></thead>
         <tbody>
           <tr v-for="m in methods.data.value" :key="m.code">
             <td><input v-model="m.name" :aria-label="`Nome da forma ${m.code}`" /></td>
-            <td><input v-model="m.fee_percent" class="short" inputmode="decimal" :aria-label="`Taxa de ${m.name}`" /></td>
-            <td><input v-model="m.active" type="checkbox" :aria-label="`${m.name} ativa`" /></td>
+            <td><input v-model="m.requires_customer" type="checkbox" :aria-label="`${m.name} exige cliente`" /></td>
+            <td><input v-model="m.fee_percent" class="short" inputmode="decimal" :aria-label="`Taxa de ${m.name} na loja ${branchName}`" /></td>
+            <td><input v-model="m.active" type="checkbox" :aria-label="`${m.name} ligada na loja ${branchName}`" /></td>
             <td>
-              <button type="button" @click="saveMethod(m)">Salvar</button>
-              <span v-if="savedMethod === m.code" class="saved" role="status"> Salvo.</span>
-              <span v-if="methodError[m.code]" class="negative-value" role="alert"> {{ methodError[m.code] }}</span>
+              <button type="button" @click="saveRow('method', m)">Salvar</button>
+              <span v-if="savedRow === `method-${m.code}`" class="saved" role="status"> Salvo.</span>
+              <span v-if="rowError[`method-${m.code}`]" class="negative-value" role="alert"> {{ rowError[`method-${m.code}`] }}</span>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
   </LoadState>
+
+  <div class="page-header">
+    <h3>Condições de preço</h3>
+    <button type="button" @click="startAdd('term')">Adicionar condição</button>
+  </div>
+  <p class="muted">Condição restrita só aparece na venda para quem tem a permissão de desconto acima do limite.</p>
+  <LoadState :loading="terms.loading.value && !terms.data.value" :error="terms.error.value" @retry="terms.reload">
+    <div class="table-scroll">
+      <table v-stack="'Nome'">
+        <thead><tr><th>Nome</th><th>Restrita</th><th>Ligada</th><th><span class="visually-hidden">Salvar</span></th></tr></thead>
+        <tbody>
+          <tr v-for="t in terms.data.value" :key="t.code">
+            <td><input v-model="t.name" :aria-label="`Nome da condição ${t.code}`" /></td>
+            <td><input v-model="t.admin_only" type="checkbox" :aria-label="`${t.name} restrita`" /></td>
+            <td><input v-model="t.active" type="checkbox" :disabled="t.code === 'cash'" :aria-label="`${t.name} ligada na loja ${branchName}`" /></td>
+            <td>
+              <button type="button" @click="saveRow('term', t)">Salvar</button>
+              <span v-if="savedRow === `term-${t.code}`" class="saved" role="status"> Salvo.</span>
+              <span v-if="rowError[`term-${t.code}`]" class="negative-value" role="alert"> {{ rowError[`term-${t.code}`] }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </LoadState>
+
+  <AppDialog :open="!!adding" :title="adding?.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição'" @close="adding = null">
+    <form v-if="adding" novalidate @submit.prevent="saveNew">
+      <p v-if="addError && !addError.fields" class="notice error" role="alert">{{ addError.message }}</p>
+      <FormField v-slot="f" label="Nome" :hint="adding.kind === 'method' ? 'Ex.: Boleto' : 'Ex.: Cartão 18x'" :error="e(addError, 'name')">
+        <input :id="f.id" v-model="adding.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+      </FormField>
+      <template v-if="adding.kind === 'method'">
+        <FormField v-slot="f" label="Taxa (%)" hint="Entra ligada em todas as lojas com esta taxa; ajuste loja por loja depois." :error="e(addError, 'fee_percent')">
+          <input :id="f.id" v-model="adding.fee_percent" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+        </FormField>
+        <label class="check"><input v-model="adding.requires_customer" type="checkbox" /> Exige cliente na venda (o cliente paga depois)</label>
+      </template>
+      <label v-else class="check"><input v-model="adding.admin_only" type="checkbox" /> Restrita (só para quem pode dar desconto acima do limite)</label>
+      <div class="dialog-footer">
+        <button type="button" @click="adding = null">Cancelar</button>
+        <button type="submit" class="primary">Adicionar</button>
+      </div>
+    </form>
+  </AppDialog>
 </template>
 
 <style scoped>
@@ -165,5 +269,14 @@ async function saveMethod(m) {
 }
 .saved {
   color: var(--ok);
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.inline label {
+  margin: 0;
 }
 </style>

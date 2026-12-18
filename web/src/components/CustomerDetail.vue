@@ -10,7 +10,7 @@ import { ORDER_STATUS, dateTime, document, money, phone, postalCode } from '../c
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
-const { isAdmin } = useSession();
+const { isAdmin, can } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
 const customer = useLoader(() => api.get(`/customers/${id}`));
 
@@ -120,7 +120,7 @@ async function anonymize() {
       <section>
         <div class="page-header">
           <h3>Últimas compras</h3>
-          <RouterLink v-if="isAdmin" :to="{ name: 'performance', query: { customer_id: id, from: 'all' } }">Ver compras no Desempenho</RouterLink>
+          <RouterLink v-if="can('view_analytics')" :to="{ name: 'performance', query: { customer_id: id, from: 'all' } }">Ver compras no Desempenho</RouterLink>
         </div>
         <p v-if="!customer.data.value.recent_orders.length" class="block muted">Este cliente ainda não comprou.</p>
         <div v-else class="table-scroll">

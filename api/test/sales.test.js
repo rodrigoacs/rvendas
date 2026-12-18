@@ -9,7 +9,8 @@ before(async () => {
   ctx = await startApp();
   admin = await ctx.loginAs('admin');
   operator = await ctx.loginAs('operator');
-  await admin.request('/api/payment-methods/credit', { method: 'PATCH', body: { fee_percent: 3 } });
+  const branch = (await admin.request('/api/auth/me')).body.user.branch_id;
+  await admin.request(`/api/payment-methods/credit/branches/${branch}`, { method: 'PATCH', body: { active: true, fee_percent: 3 } });
 });
 after(() => ctx.stop());
 
@@ -223,9 +224,11 @@ describe('loja e formas de pagamento', () => {
     assert.deepEqual([r.body.cnpj, r.body.receipt_format], ['11222333000181', 'a4']);
     assert.equal((await operator.request('/api/store')).body.cnpj, '11222333000181');
 
-    assert.equal((await operator.request('/api/payment-methods/pix', { method: 'PATCH', body: { fee_percent: 1 } })).status, 403);
-    assert.equal((await admin.request('/api/payment-methods/pix', { method: 'PATCH', body: { fee_percent: 101 } })).status, 422);
-    assert.equal((await admin.request('/api/payment-methods/boleto', { method: 'PATCH', body: { active: false } })).status, 404);
+    const branch = (await admin.request('/api/auth/me')).body.user.branch_id;
+    const fee = (who, code, body) => who.request(`/api/payment-methods/${code}/branches/${branch}`, { method: 'PATCH', body });
+    assert.equal((await fee(operator, 'pix', { active: true, fee_percent: 1 })).status, 403);
+    assert.equal((await fee(admin, 'pix', { active: true, fee_percent: 101 })).status, 422);
+    assert.equal((await fee(admin, 'boleto', { active: false, fee_percent: 0 })).status, 404);
   });
 });
 

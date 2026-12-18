@@ -8,6 +8,8 @@ export function useSession() {
   return {
     user,
     isAdmin: computed(() => user.value?.role === 'admin'),
+    /** Permissão da lista do admin (api/src/lib/permissions.js); o admin pode tudo. */
+    can: (permission) => user.value?.role === 'admin' || !!user.value?.permissions?.includes(permission),
 
     /** Pergunta à API quem está logado, uma vez por carga da página (ou de novo, com `force`). */
     async load({ force = false } = {}) {

@@ -9,7 +9,7 @@ import { dateTime, quantity as qty } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
-const { isAdmin } = useSession();
+const { can } = useSession();
 const inventory = useLoader(async () => {
   const open = (await api.get('/inventories?status=open')).items[0];
   return open ? api.get(`/inventories/${open.id}`) : null;
@@ -99,7 +99,7 @@ watch(() => inventory.data.value, (inv) => inv && !product.value && focus(codeIn
     <div v-if="!inventory.data.value" class="block">
       <h2>Nenhum inventário aberto</h2>
       <p>A contagem entra num inventário. Abra um para começar; as diferenças só mexem no estoque quando o admin fechar.</p>
-      <button v-if="isAdmin" type="button" class="primary" @click="openInventory">Abrir inventário agora</button>
+      <button v-if="can('manage_inventory')" type="button" class="primary" @click="openInventory">Abrir inventário agora</button>
       <p v-else class="muted">Peça ao administrador para abrir o inventário.</p>
     </div>
 

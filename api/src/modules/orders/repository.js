@@ -36,7 +36,7 @@ export function list(db, { status, customer_id, user_id, branch_id, from, to, nu
 export async function find(db, id, { lock } = {}) {
   const { rows } = await db.query(
     `SELECT o.*, u.name AS seller, cb.name AS canceled_by_name,
-            json_build_object('id', b.id, 'name', b.name, 'address', b.address, 'phone', b.phone, 'whatsapp', b.whatsapp) AS branch
+            to_jsonb(b) AS branch
        FROM orders o
        JOIN users u ON u.id = o.user_id
        JOIN branches b ON b.id = o.branch_id

@@ -1,19 +1,21 @@
-import { pool } from '../../db/pool.js';
-import { notFound } from '../../lib/errors.js';
+import { inTransaction, pool } from '../../db/pool.js';
+import { invalidData, notFound } from '../../lib/errors.js';
+import { isAdmin } from '../../lib/permissions.js';
 import { createValidator, isValidCnpj } from '../../lib/validation.js';
 import * as repo from './repository.js';
 
 export const findStore = () => repo.findStore(pool);
-export const listMethods = () => repo.listMethods(pool);
-export const listTerms = () => repo.listTerms(pool);
+
+// O operador vê só a própria loja; o admin escolhe pelo branch_id (padrão: a loja dele).
+const branchOf = (query, user) => (isAdmin(user) && Number(query.branch_id)) || user.branch_id;
+export const listMethods = (query, user) => repo.listMethods(pool, branchOf(query, user));
+export const listTerms = (query, user) => repo.listTerms(pool, branchOf(query, user));
 
 export function updateStore(body) {
   const v = createValidator(body, { partial: true });
   v.text('trade_name', { required: true, max: 120 });
   v.text('legal_name', { max: 200 });
-  const cnpj = v.text('cnpj', { max: 20 })?.replace(/[\s.\-/]/g, '').toUpperCase();
-  if (cnpj && !isValidCnpj(cnpj)) v.error('cnpj', 'CNPJ inválido');
-  else if (cnpj) v.data.cnpj = cnpj;
+  validateCnpj(v);
   v.text('receipt_footer', { max: 500 });
   v.option('receipt_format', ['80mm', 'a4']);
   return repo.updateStore(pool, v.finish());
@@ -21,15 +23,32 @@ export function updateStore(body) {
 
 export const listBranches = () => repo.listBranches(pool);
 
+function validateCnpj(v) {
+  const cnpj = v.text('cnpj', { max: 20 })?.replace(/[\s.\-/]/g, '').toUpperCase();
+  if (cnpj && !isValidCnpj(cnpj)) v.error('cnpj', 'CNPJ inválido');
+  else if (cnpj) v.data.cnpj = cnpj;
+}
+
 function validateBranch(body, { partial }) {
   const v = createValidator(body, { partial });
   v.text('name', { required: true, max: 80 });
   v.text('address', { max: 300 });
   for (const c of ['phone', 'whatsapp']) v.text(c, { max: 30 });
+  v.text('legal_name', { max: 200 });
+  validateCnpj(v);
+  v.text('receipt_footer', { max: 500 });
+  v.option('receipt_format', ['80mm', 'a4']);
   return v.finish();
 }
 
-export const createBranch = (body) => repo.createBranch(pool, validateBranch(body, { partial: false }));
+export function createBranch(body) {
+  const data = validateBranch(body, { partial: false });
+  return inTransaction(async (db) => {
+    const branch = await repo.createBranch(db, data);
+    await repo.seedBranch(db, branch.id);
+    return branch;
+  });
+}
 
 export async function updateBranch(id, body) {
   const branch = await repo.updateBranch(pool, id, validateBranch(body, { partial: true }));
@@ -37,12 +56,56 @@ export async function updateBranch(id, body) {
   return branch;
 }
 
-export async function updateMethod(code, body) {
-  const v = createValidator(body, { partial: true });
+// ---------- Formas de pagamento e condições: cadastro na empresa, liga/desliga e taxa por loja ----------
+
+function validateTerm(body, { partial }) {
+  const v = createValidator(body, { partial });
   v.text('name', { required: true, max: 60 });
-  v.decimal('fee_percent', { required: true, min: 0, max: 100, places: 2 });
-  v.boolean('active', { required: true });
-  const method = await repo.updateMethod(pool, code, v.finish());
-  if (!method) throw notFound('Forma de pagamento não encontrada');
-  return method;
+  v.boolean('admin_only', { fallback: partial ? undefined : false });
+  return v.finish();
 }
+
+function validateMethod(body, { partial }) {
+  const v = createValidator(body, { partial });
+  v.text('name', { required: true, max: 60 });
+  v.boolean('requires_customer', { fallback: partial ? undefined : false });
+  if (!partial) v.decimal('fee_percent', { min: 0, max: 100, places: 2 });
+  return v.finish();
+}
+
+function validateBranchSetting(body, { fee }) {
+  const v = createValidator(body, { partial: true });
+  v.boolean('active', { required: true });
+  if (fee) v.decimal('fee_percent', { required: true, min: 0, max: 100, places: 2 });
+  return v.finish();
+}
+
+const required = (row, message) => {
+  if (!row) throw notFound(message);
+  return row;
+};
+
+export async function createTerm(body, user) {
+  const code = await inTransaction((db) => repo.createTerm(db, validateTerm(body, { partial: false })));
+  return (await listTerms({}, user)).find((t) => t.code === code);
+}
+
+export const updateTerm = async (code, body) =>
+  required(await repo.updateTerm(pool, code, validateTerm(body, { partial: true })), 'Condição não encontrada');
+
+export async function updateBranchTerm(code, branchId, body) {
+  const data = validateBranchSetting(body, { fee: false });
+  if (code === 'cash' && data.active === false) throw invalidData({ active: 'À vista é a condição padrão: não pode ser desligada' });
+  return required(await repo.updateBranchTerm(pool, branchId, code, data), 'Condição ou loja não encontrada');
+}
+
+export async function createMethod(body, user) {
+  const code = await inTransaction((db) => repo.createMethod(db, validateMethod(body, { partial: false })));
+  return (await listMethods({}, user)).find((m) => m.code === code);
+}
+
+export const updateMethod = async (code, body) =>
+  required(await repo.updateMethod(pool, code, validateMethod(body, { partial: true })), 'Forma de pagamento não encontrada');
+
+export const updateBranchMethod = async (code, branchId, body) =>
+  required(await repo.updateBranchMethod(pool, branchId, code, validateBranchSetting(body, { fee: true })), 'Forma de pagamento ou loja não encontrada');

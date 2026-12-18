@@ -11,14 +11,15 @@ import { useSession } from '../composables/useSession.js';
 const { user: me, load: reloadSession } = useSession();
 const list = useLoader(() => api.get('/users?per_page=200'));
 const branches = useLoader(() => api.get('/branches'));
-const editing = ref(null); // { id?, name, login, role, branch_id, active, password }
+const permissions = useLoader(() => api.get('/users/permissions'));
+const editing = ref(null); // { id?, name, login, role, branch_id, permissions, active, password }
 const error = ref(null);
 
 function edit(u) {
   error.value = null;
   editing.value = u
-    ? { id: u.id, name: u.name, login: u.login, role: u.role, branch_id: u.branch_id, active: u.active, password: '' }
-    : { name: '', login: '', role: 'operator', branch_id: branches.data.value?.[0]?.id, password: '' };
+    ? { id: u.id, name: u.name, login: u.login, role: u.role, branch_id: u.branch_id, permissions: [...u.permissions], active: u.active, password: '' }
+    : { name: '', login: '', role: 'operator', branch_id: branches.data.value?.[0]?.id, permissions: ['change_price', 'sell_without_stock', 'count'], password: '' };
 }
 
 async function save() {
@@ -50,7 +51,7 @@ async function save() {
           <tr v-for="u in list.data.value?.items" :key="u.id">
             <td>{{ u.name }} <span v-if="!u.active" class="badge canceled">inativo</span><span v-if="u.id === me?.id" class="muted"> (você)</span></td>
             <td>{{ u.login }}</td>
-            <td>{{ u.role === 'admin' ? 'Administrador' : 'Operador' }}</td>
+            <td>{{ u.role === 'admin' ? 'Administrador' : `Operador · ${u.permissions.length} ${u.permissions.length === 1 ? 'permissão' : 'permissões'}` }}</td>
             <td>{{ u.branch_name }}</td>
             <td class="wide-only">{{ dateTime(u.created_at) }}</td>
             <td><button type="button" class="link" :aria-label="`Editar ${u.name}`" @click="edit(u)">Editar</button></td>
@@ -67,8 +68,8 @@ async function save() {
       <FormField v-slot="f" label="Usuário (para entrar)" :error="e(error, 'login')" hint="Letras sem acento, números, ponto, hífen ou _. Ex.: joana"><input :id="f.id" v-model="editing.login" autocomplete="off" autocapitalize="none" spellcheck="false" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
       <FormField v-slot="f" label="Papel">
         <select :id="f.id" v-model="editing.role" :disabled="editing.id === me?.id">
-          <option value="operator">Operador (vende, conta, cadastra clientes)</option>
-          <option value="admin">Administrador (vê custo e margem, configura)</option>
+          <option value="operator">Operador (vende e cadastra clientes, mais as permissões marcadas)</option>
+          <option value="admin">Administrador (pode tudo, configura e cuida dos usuários)</option>
         </select>
       </FormField>
       <FormField v-slot="f" label="Loja" :error="e(error, 'branch_id')" hint="O operador vende e vê as vendas só desta loja. O administrador vê todas; as vendas dele saem por esta loja.">
@@ -76,6 +77,13 @@ async function save() {
           <option v-for="b in branches.data.value" :key="b.id" :value="b.id">{{ b.name }}</option>
         </select>
       </FormField>
+      <fieldset v-if="editing.role === 'operator'" class="permissions">
+        <legend>O que pode fazer</legend>
+        <p v-if="e(error, 'permissions')" class="error" role="alert">{{ e(error, 'permissions') }}</p>
+        <label v-for="p in permissions.data.value" :key="p.code" class="check">
+          <input v-model="editing.permissions" type="checkbox" :value="p.code" /> {{ p.name }}
+        </label>
+      </fieldset>
       <FormField v-slot="f" :label="editing.id ? 'Nova senha (deixe vazio para manter)' : 'Senha'" :error="e(error, 'password')" hint="Mínimo de 8 caracteres.">
         <input :id="f.id" v-model="editing.password" type="password" autocomplete="new-password" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
@@ -88,3 +96,15 @@ async function save() {
     </form>
   </AppDialog>
 </template>
+
+<style scoped>
+.permissions {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: none;
+}
+.permissions legend {
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+</style>

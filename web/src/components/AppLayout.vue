@@ -3,18 +3,22 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSession } from '../composables/useSession.js';
 
-const { user, isAdmin, logout } = useSession();
+const { user, isAdmin, can, logout } = useSession();
 const router = useRouter();
 const route = useRoute();
 const menuOpen = ref(false);
 const moreButton = ref(null);
 
+const administration = computed(() => [
+  can('view_analytics') && ['performance', 'Desempenho'],
+  can('view_cost') && ['margin', 'Margem'],
+  isAdmin.value && ['store', 'Empresa e lojas'],
+  isAdmin.value && ['users', 'Usuários'],
+].filter(Boolean));
 const groups = computed(() => [
   { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['customers', 'Clientes']] },
   { title: 'Estoque', links: [['count', 'Contagem'], ['products', 'Produtos'], ['stock', 'Entrada e saída'], ['inventories', 'Inventários']] },
-  ...(isAdmin.value
-    ? [{ title: 'Administração', links: [['performance', 'Desempenho'], ['margin', 'Margem'], ['store', 'Empresa e lojas'], ['users', 'Usuários']] }]
-    : []),
+  ...(administration.value.length ? [{ title: 'Administração', links: administration.value }] : []),
 ]);
 
 // Barra de abas do celular (HIG: no máximo 5). As quatro telas do dia a dia, e "Mais" abre o menu inteiro.

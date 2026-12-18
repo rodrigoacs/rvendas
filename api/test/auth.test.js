@@ -16,7 +16,7 @@ describe('login', () => {
     const u = await ctx.createUser();
     const r = await login(u.login.toUpperCase(), u.password);
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.body.user).sort(), ['branch_id', 'branch_name', 'id', 'login', 'name', 'role']);
+    assert.deepEqual(Object.keys(r.body.user).sort(), ['branch_id', 'branch_name', 'id', 'login', 'name', 'permissions', 'role']);
 
     const cookie = r.headers.get('set-cookie');
     assert.match(cookie, /^rv_session=[\w-]{43};/);

@@ -2,6 +2,7 @@ import { inTransaction, pool } from '../../db/pool.js';
 import { invalidData, notFound } from '../../lib/errors.js';
 import { pagedResponse, parsePagination } from '../../lib/pagination.js';
 import { hashPassword } from '../../lib/password.js';
+import { PERMISSION_CODES } from '../../lib/permissions.js';
 import { createValidator } from '../../lib/validation.js';
 import * as sessions from '../auth/repository.js';
 import * as repo from './repository.js';
@@ -17,6 +18,12 @@ function validate(body, { partial }) {
   });
   v.option('role', ['admin', 'operator'], { required: true, labels: ['administrador', 'operador'] });
   v.id('branch_id'); // sem loja, o banco põe o usuário na primeira
+  // Lista de códigos; sem ela, o operador novo fica com as permissões padrão do banco.
+  if (body?.permissions !== undefined) {
+    const list = body.permissions;
+    if (!Array.isArray(list) || list.some((p) => !PERMISSION_CODES.includes(p))) v.error('permissions', 'Permissão desconhecida');
+    else v.data.permissions = [...new Set(list)];
+  }
   if (partial) v.boolean('active', { required: true });
   // Senha não passa por v.text: espaços no começo e no fim fazem parte dela.
   if (!partial || body?.password !== undefined) {
@@ -67,7 +74,8 @@ export async function update(id, body, { actor, sessionId }) {
   return inTransaction(async (db) => {
     const user = await repo.update(db, id, withHash);
     if (!user) throw notFound('Usuário não encontrado');
-    // Senha nova, desativação ou troca de papel valem na hora: as outras sessões caem.
+    // Senha nova, desativação ou troca de papel valem na hora: as outras sessões caem. Permissão
+    // não precisa: a sessão lê as permissões do banco a cada requisição.
     if (data.password !== undefined || data.active === false || data.role !== undefined) {
       await sessions.removeForUser(db, user.id, sessionId);
     }

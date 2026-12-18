@@ -11,7 +11,7 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const route = useRoute();
-const { isAdmin } = useSession();
+const { can } = useSession();
 const id = route.params.id;
 const inv = useLoader(() => api.get(`/inventories/${id}`));
 const onlyDifferences = ref(true);
@@ -38,9 +38,9 @@ async function run() {
       <div class="page-header">
         <h1>Inventário nº {{ inv.data.value.id }} <span class="badge" :class="inv.data.value.status">{{ INVENTORY_STATUS[inv.data.value.status] }}</span></h1>
         <div v-if="inv.data.value.status === 'open'" class="actions">
-          <button v-if="isAdmin" type="button" class="danger" @click="confirming = 'cancel'">Cancelar inventário</button>
-          <RouterLink :to="{ name: 'count' }" class="button" :class="{ primary: !isAdmin }">Ir para a contagem</RouterLink>
-          <button v-if="isAdmin" type="button" class="primary" :disabled="!inv.data.value.items.length" @click="confirming = 'close'">Fechar e ajustar estoque</button>
+          <button v-if="can('manage_inventory')" type="button" class="danger" @click="confirming = 'cancel'">Cancelar inventário</button>
+          <RouterLink :to="{ name: 'count' }" class="button" :class="{ primary: !can('manage_inventory') }">Ir para a contagem</RouterLink>
+          <button v-if="can('manage_inventory')" type="button" class="primary" :disabled="!inv.data.value.items.length" @click="confirming = 'close'">Fechar e ajustar estoque</button>
         </div>
       </div>
       <p v-if="inv.data.value.description">{{ inv.data.value.description }}</p>

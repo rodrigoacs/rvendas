@@ -1,6 +1,7 @@
 import { inTransaction, pool } from '../../db/pool.js';
 import { conflict, forbidden, notFound } from '../../lib/errors.js';
 import { pagedResponse, parsePagination } from '../../lib/pagination.js';
+import { can } from '../../lib/permissions.js';
 import { createValidator } from '../../lib/validation.js';
 import * as repo from './repository.js';
 
@@ -14,9 +15,9 @@ function validate(body, user) {
   v.boolean('force', { fallback: false });
   const data = v.finish();
 
-  const admin = user.role === 'admin';
-  if (data.type === 'adjustment' && !admin) throw forbidden('Só o admin lança ajuste');
-  if (data.force && !admin) throw forbidden('Só o admin pode forçar estoque negativo');
+  const allowed = can(user, 'stock_adjust');
+  if (data.type === 'adjustment' && !allowed) throw forbidden('Você não tem permissão para lançar ajuste');
+  if (data.force && !allowed) throw forbidden('Você não tem permissão para forçar estoque negativo');
   if ((data.type === 'adjustment' || data.force) && !data.reason) {
     v.error('reason', data.force ? 'Obrigatório para forçar estoque negativo' : 'Obrigatório no ajuste');
     v.finish();

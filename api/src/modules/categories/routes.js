@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { requireRole } from '../../middlewares/requireRole.js';
+import { requirePermission } from '../../middlewares/requireRole.js';
 import * as service from './service.js';
 
 export const categoryRoutes = Router();
-const admin = requireRole('admin');
+const admin = requirePermission('manage_products');
 
 categoryRoutes.get('/', async (_req, res) => res.json(await service.list()));
 categoryRoutes.post('/', admin, async (req, res) => res.status(201).json(await service.create(req.body)));
