@@ -1,9 +1,12 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
+import AppDialog from '../components/AppDialog.vue';
+import Autocomplete from '../components/Autocomplete.vue';
+import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
-import { MOVEMENT_TYPES, dateTime, money, quantity as qty, withBrand } from '../composables/format.js';
+import { MOVEMENT_TYPES, dateTime, fieldError, money, quantity as qty, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -12,6 +15,36 @@ const { id } = defineProps({ id: { type: String, required: true } });
 const product = useLoader(() => api.get(`/products/${id}`));
 const page = ref(1);
 const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per_page=20&page=${page.value}`), { watchSource: () => page.value });
+const terms = useLoader(() => api.get('/price-terms'));
+const otherTerms = computed(() => (terms.data.value ?? []).filter((t) => t.code !== 'cash'));
+const prices = computed(() => otherTerms.value.filter((t) => product.data.value?.prices?.[t.code] != null));
+
+// Unir: outro produto (a variação que o SIC tinha como produto à parte) vira uma condição deste.
+const merging = ref(false);
+const source = ref(null);
+const mergeTerm = ref('');
+const mergeError = ref(null);
+function startMerge() {
+  source.value = null;
+  mergeTerm.value = '';
+  mergeError.value = null;
+  merging.value = true;
+}
+function pickSource(p) {
+  const self = String(p.id) === String(id);
+  source.value = self ? null : p;
+  mergeError.value = self ? { fields: { product_id: 'Este é o próprio produto: escolha outro' } } : null;
+}
+async function merge() {
+  mergeError.value = null;
+  try {
+    product.data.value = await api.post(`/products/${id}/merge`, { product_id: source.value?.id, price_term: mergeTerm.value });
+    merging.value = false;
+    movements.reload();
+  } catch (e) {
+    mergeError.value = e;
+  }
+}
 </script>
 
 <template>
@@ -20,6 +53,7 @@ const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per
       <div class="page-header">
         <h2>{{ withBrand(product.data.value) }} <span v-if="!product.data.value.active" class="badge canceled">inativo</span></h2>
         <div class="actions">
+          <button v-if="isAdmin && product.data.value.active" type="button" @click="startMerge">Unir outro produto</button>
           <RouterLink :to="{ name: 'stock', query: { product: id } }" class="button">Lançar entrada ou saída</RouterLink>
           <RouterLink v-if="isAdmin" :to="{ name: 'product-edit', params: { id } }" class="button primary">Editar produto</RouterLink>
         </div>
@@ -29,6 +63,7 @@ const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per
         <dl class="facts">
           <div><dt>Estoque</dt><dd class="highlight num" :class="{ 'negative-value': product.data.value.stock < 0 }">{{ qty(product.data.value.stock, product.data.value.unit) }}</dd></div>
           <div><dt>Preço</dt><dd class="highlight num">{{ product.data.value.price === null ? 'sem preço' : money(product.data.value.price) }}</dd></div>
+          <div v-for="t in prices" :key="t.code"><dt>{{ t.name }}</dt><dd class="num">{{ money(product.data.value.prices[t.code]) }}</dd></div>
           <div v-if="isAdmin"><dt>Custo</dt><dd class="num">{{ money(product.data.value.cost) || 'sem custo' }}</dd></div>
           <div><dt>SKU</dt><dd>{{ product.data.value.sku }}</dd></div>
           <div><dt>Código de barras</dt><dd>{{ product.data.value.ean || 'não tem' }}</dd></div>
@@ -80,6 +115,30 @@ const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per
       </LoadState>
     </template>
   </LoadState>
+
+  <AppDialog :open="merging" title="Unir outro produto" @close="merging = false">
+    <form @submit.prevent="merge">
+      <p v-if="mergeError && !mergeError.fields" class="notice error" role="alert">{{ mergeError.message }}</p>
+      <p>O preço à vista do outro produto vira o preço da condição escolhida aqui. Ele sai de linha e o estoque e a contagem aberta passam para este.</p>
+      <Autocomplete label="Produto que vai ser unido" path="/products" placeholder="SKU ou nome" @select="pickSource">
+        <template #default="{ item }">{{ withBrand(item) }}<br /><small class="muted">{{ item.sku }} · {{ money(item.price) || 'sem preço' }}</small></template>
+      </Autocomplete>
+      <p v-if="source" class="muted">Escolhido: {{ withBrand(source) }} ({{ source.sku }}), {{ money(source.price) || 'sem preço' }}</p>
+      <p v-if="fieldError(mergeError, 'product_id')" class="error" role="alert">{{ fieldError(mergeError, 'product_id') }}</p>
+      <FormField v-slot="f" label="Vira a condição" :error="fieldError(mergeError, 'price_term')">
+        <select :id="f.id" v-model="mergeTerm" :aria-invalid="f.invalid" :aria-describedby="f.describedby">
+          <option value="" disabled>Escolha</option>
+          <option v-for="t in otherTerms" :key="t.code" :value="t.code" :disabled="product.data.value?.prices?.[t.code] != null">
+            {{ t.name }}{{ product.data.value?.prices?.[t.code] != null ? ' (já tem preço)' : '' }}
+          </option>
+        </select>
+      </FormField>
+      <div class="dialog-footer">
+        <button type="button" @click="merging = false">Cancelar</button>
+        <button type="submit" class="primary" :disabled="!source || !mergeTerm">Unir</button>
+      </div>
+    </form>
+  </AppDialog>
 </template>
 
 <style scoped>

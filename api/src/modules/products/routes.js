@@ -19,4 +19,5 @@ productRoutes.get('/', async (req, res) => {
 productRoutes.get('/code/:code', async (req, res) => res.json(forRole(req, await service.findByCode(req.params.code))));
 productRoutes.get('/:id', async (req, res) => res.json(forRole(req, await service.find(req.params.id))));
 productRoutes.post('/', admin, async (req, res) => res.status(201).json(await service.create(req.body)));
+productRoutes.post('/:id/merge', admin, async (req, res) => res.json(await service.merge(req.params.id, req.body, req.user)));
 productRoutes.patch('/:id', admin, async (req, res) => res.json(await service.update(req.params.id, req.body)));

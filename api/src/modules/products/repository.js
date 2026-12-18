@@ -78,3 +78,34 @@ export async function savePrices(db, productId, prices) {
     );
   }
 }
+
+/**
+ * Tira `sourceId` de linha porque ele passou a ser uma condição de `targetId`: a contagem do
+ * inventário aberto e o saldo de estoque vão para o produto que fica (o saldo por dois ajustes).
+ * Vendas e movimentações antigas continuam no produto que saiu. Devolve false se a contagem não
+ * pôde ir (o outro produto já tinha sido contado).
+ */
+export async function retireInto(db, sourceId, targetId, userId) {
+  await db.query(
+    `UPDATE inventory_items i SET product_id = $2 FROM inventories v
+      WHERE v.id = i.inventory_id AND v.status = 'open' AND i.product_id = $1
+        AND NOT EXISTS (SELECT 1 FROM inventory_items x WHERE x.inventory_id = i.inventory_id AND x.product_id = $2)`,
+    [sourceId, targetId],
+  );
+  const { rows: left } = await db.query(
+    `SELECT 1 FROM inventory_items i JOIN inventories v ON v.id = i.inventory_id
+      WHERE v.status = 'open' AND i.product_id = $1`,
+    [sourceId],
+  );
+  const { rows: [{ stock }] } = await db.query('SELECT stock FROM stock_levels WHERE product_id = $1', [sourceId]);
+  if (Number(stock) !== 0) {
+    const reason = 'Produto unido a outro como condição de preço';
+    await db.query(
+      `INSERT INTO stock_movements (product_id, type, quantity, reason, user_id)
+       VALUES ($1, 'adjustment', $3, $4, $5), ($2, 'adjustment', $6, $4, $5)`,
+      [sourceId, targetId, -stock, reason, userId, stock],
+    );
+  }
+  await db.query('UPDATE products SET legacy_code = NULL, active = false WHERE id = $1', [sourceId]);
+  return !left.length;
+}

@@ -125,7 +125,28 @@ describe('preços por condição', () => {
     const brands = await admin.request('/api/products?name=CIMENTO');
     assert.deepEqual(brands.body.items.map((p) => p.sku).sort(), ['COND-1', 'COND-2']);
     const terms = await admin.request('/api/price-terms');
-    assert.deepEqual(terms.body.map((t) => t.code), ['cash', 'debit', 'credit', 'installments_3', 'installments_6', 'installments_12', 'pickup', 'authorized']);
+    assert.deepEqual(terms.body.map((t) => t.code), ['cash', 'debit', 'credit', 'installments_3', 'installments_6', 'installments_12', 'pickup', 'above_50', 'above_100', 'authorized']);
+  });
+});
+
+describe('unir produtos', () => {
+  it('o outro produto vira condição deste, sai de linha e leva estoque e contagem; só o admin', async () => {
+    const main = (await createProduct({ sku: 'FER-12', name: 'Ferragem 1/2', price: 80 })).body;
+    const ac50 = (await createProduct({ sku: 'FER-12-AC50', name: 'Ferragem 1/2 AC50', price: 78.5 })).body;
+    await admin.request('/api/stock/movements', { method: 'POST', body: { product_id: ac50.id, type: 'in', quantity: 4 } });
+    const merge = (who, body) => who.request(`/api/products/${main.id}/merge`, { method: 'POST', body });
+
+    assert.equal((await merge(operator, { product_id: ac50.id, price_term: 'above_50' })).status, 403);
+    assert.equal((await merge(admin, { product_id: ac50.id, price_term: 'cash' })).status, 422);
+    assert.equal((await merge(admin, { product_id: main.id, price_term: 'above_50' })).status, 422);
+    const done = await merge(admin, { product_id: ac50.id, price_term: 'above_50' });
+    assert.equal(done.status, 200);
+    assert.deepEqual([done.body.prices, done.body.stock], [{ above_50: 78.5 }, 4]);
+    const gone = (await admin.request(`/api/products/${ac50.id}`)).body;
+    assert.deepEqual([gone.active, gone.stock], [false, 0]);
+    // Já tem preço nessa condição: não sobrescreve.
+    const other = (await createProduct({ sku: 'FER-12-B', name: 'Ferragem 1/2 B', price: 77 })).body;
+    assert.equal((await merge(admin, { product_id: other.id, price_term: 'above_50' })).status, 409);
   });
 });
 

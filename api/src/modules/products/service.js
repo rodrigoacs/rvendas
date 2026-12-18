@@ -1,5 +1,5 @@
 import { inTransaction, pool } from '../../db/pool.js';
-import { invalidData, notFound } from '../../lib/errors.js';
+import { conflict, invalidData, notFound } from '../../lib/errors.js';
 import { pagedResponse, parsePagination } from '../../lib/pagination.js';
 import { createValidator, isValidGtin } from '../../lib/validation.js';
 import { listTerms } from '../store/repository.js';
@@ -95,6 +95,36 @@ export async function update(id, body) {
   return inTransaction(async (db) => {
     await repo.update(db, id, data);
     if (prices) await repo.savePrices(db, id, prices);
+    return repo.findById(db, id);
+  });
+}
+
+/**
+ * Une `product_id` a este produto como a condição `price_term`: o preço à vista dele vira o preço
+ * da condição aqui, e ele sai de linha (como a importação faz com o AC50 do SIC).
+ */
+export async function merge(id, body, user) {
+  const terms = (await listTerms(pool)).filter((t) => t.code !== 'cash');
+  const v = createValidator(body);
+  v.id('product_id', { required: true });
+  v.option('price_term', terms.map((t) => t.code), { required: true, labels: terms.map((t) => t.name) });
+  const data = v.finish();
+  if (String(data.product_id) === String(id)) throw invalidData({ product_id: 'Escolha outro produto' });
+  return inTransaction(async (db) => {
+    const { rows } = await db.query('SELECT id, sku, price, legacy_code, active FROM products WHERE id IN ($1, $2) FOR UPDATE', [id, data.product_id]);
+    const target = rows.find((r) => String(r.id) === String(id));
+    const source = rows.find((r) => String(r.id) === String(data.product_id));
+    if (!target) throw notFound('Produto não encontrado');
+    if (!source || !source.active) throw invalidData({ product_id: 'Produto não encontrado ou inativo' });
+    if (source.price === null) throw invalidData({ product_id: `${source.sku} está sem preço à vista para virar a condição` });
+    const term = terms.find((t) => t.code === data.price_term);
+    const taken = await db.query('SELECT price FROM product_prices WHERE product_id = $1 AND price_term = $2', [id, term.code]);
+    if (taken.rows.length) throw conflict(`Este produto já tem preço ${term.name}: apague esse preço antes de unir`);
+    await db.query(
+      'INSERT INTO product_prices (product_id, price_term, price, legacy_code) VALUES ($1, $2, $3, $4)',
+      [id, term.code, source.price, source.legacy_code],
+    );
+    await repo.retireInto(db, source.id, id, user.id);
     return repo.findById(db, id);
   });
 }
