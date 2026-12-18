@@ -44,7 +44,9 @@ export function list(db, filters, pagination) {
   if (filters.q) {
     const q = f.param(filters.q);
     similarity = `, word_similarity(normalize_search(${q}), normalize_search(p.name)) AS similarity`;
-    f.add(`(normalize_search(p.name) LIKE '%' || normalize_search(${q}) || '%'
+    // Cada palavra em qualquer ordem: "tinta branca" acha "TINTA ACRILICA BRANCA".
+    const words = filters.q.trim().split(/\s+/).map((w) => `normalize_search(p.name) LIKE '%' || normalize_search(${f.param(w)}) || '%'`);
+    f.add(`((${words.join(' AND ')})
             OR normalize_search(${q}) <% normalize_search(p.name)
             OR p.sku ILIKE ${q} || '%' OR p.ean = ${q})`);
   }

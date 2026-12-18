@@ -89,6 +89,9 @@ describe('produtos', () => {
     assert.deepEqual(await search('tinta acrilca'), ['TINTA-18']);
     assert.deepEqual(await search('tinta-1'), ['TINTA-18']);
     assert.deepEqual(await search('7896005800010'), ['TINTA-18']);
+    // Palavras soltas, em qualquer ordem.
+    assert.deepEqual(await search('tinta branco'), ['TINTA-18']);
+    assert.deepEqual(await search('18l  neve fosca'), ['TINTA-18']);
   });
 
   it('filtra quem está sem dado de envio e esconde inativos', async () => {
