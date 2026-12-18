@@ -224,6 +224,13 @@ describe('loja e formas de pagamento', () => {
     assert.deepEqual([r.body.cnpj, r.body.receipt_format], ['11222333000181', 'a4']);
     assert.equal((await operator.request('/api/store')).body.cnpj, '11222333000181');
 
+    // Logo: imagem em data URL; outra coisa é recusada; null tira.
+    const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
+    assert.equal((await admin.request('/api/store', { method: 'PATCH', body: { logo } })).body.logo, logo);
+    assert.equal((await admin.request('/api/store', { method: 'PATCH', body: { logo: 'javascript:alert(1)' } })).status, 422);
+    assert.equal((await admin.request('/api/store', { method: 'PATCH', body: { logo: `data:image/png;base64,${'A'.repeat(400_001)}` } })).status, 422);
+    assert.equal((await admin.request('/api/store', { method: 'PATCH', body: { logo: null } })).body.logo, null);
+
     const branch = (await admin.request('/api/auth/me')).body.user.branch_id;
     const fee = (who, code, body) => who.request(`/api/payment-methods/${code}/branches/${branch}`, { method: 'PATCH', body });
     assert.equal((await fee(operator, 'pix', { active: true, fee_percent: 1 })).status, 403);

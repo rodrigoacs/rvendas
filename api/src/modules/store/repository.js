@@ -1,6 +1,6 @@
 import { insert, updateById } from '../../db/sql.js';
 
-const STORE_COLUMNS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format'];
+const STORE_COLUMNS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo'];
 const BRANCH_COLUMNS = ['name', 'address', 'phone', 'whatsapp', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format'];
 
 export async function findStore(db) {

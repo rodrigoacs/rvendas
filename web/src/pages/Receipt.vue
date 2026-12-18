@@ -141,6 +141,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
       <p class="not-fiscal">NÃO É DOCUMENTO FISCAL</p>
 
       <header class="store">
+        <img v-if="loader.data.value.store.logo" class="logo" :src="loader.data.value.store.logo" :alt="`Logo de ${loader.data.value.store.trade_name}`" />
         <h1>{{ loader.data.value.store.trade_name }}</h1>
         <p v-if="loader.data.value.store.legal_name">{{ loader.data.value.store.legal_name }}</p>
         <p v-if="loader.data.value.store.cnpj">CNPJ {{ formatDocument(loader.data.value.store.cnpj) }}</p>
@@ -284,6 +285,18 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 .store {
   text-align: center;
   margin-bottom: 8px;
+}
+/* Altura fixa: a notinha não pula quando a imagem carrega, e logo largo ou alto cabe igual. */
+.logo {
+  display: block;
+  height: 16mm;
+  max-width: 100%;
+  object-fit: contain;
+  margin: 0 auto 4px;
+}
+.f-a4 .logo {
+  margin-left: 0;
+  object-position: left;
 }
 .store h1 {
   font-size: 1.35em;

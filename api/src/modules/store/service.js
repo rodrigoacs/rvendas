@@ -6,6 +6,9 @@ import * as repo from './repository.js';
 
 export const findStore = () => repo.findStore(pool);
 
+const LOGO_FORMAT = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+const LOGO_MAX = 400_000; // 300 KB de imagem viram uns 400 mil caracteres em base64
+
 // O operador vê só a própria loja; o admin escolhe pelo branch_id (padrão: a loja dele).
 const branchOf = (query, user) => (isAdmin(user) && Number(query.branch_id)) || user.branch_id;
 export const listMethods = (query, user) => repo.listMethods(pool, branchOf(query, user));
@@ -18,6 +21,13 @@ export function updateStore(body) {
   validateCnpj(v);
   v.text('receipt_footer', { max: 500 });
   v.option('receipt_format', ['80mm', 'a4']);
+  // Logo: imagem em data URL (o navegador já reduz); null tira o logo.
+  if (body?.logo !== undefined) {
+    const logo = body.logo;
+    if (logo !== null && (typeof logo !== 'string' || logo.length > LOGO_MAX || !LOGO_FORMAT.test(logo))) {
+      v.error('logo', 'Use uma imagem PNG, JPG ou WebP de até 300 KB');
+    } else v.data.logo = logo;
+  }
   return repo.updateStore(pool, v.finish());
 }
 

@@ -7,7 +7,7 @@ import LoadState from '../components/LoadState.vue';
 import { fieldError as e, phone } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 
-const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format'];
+const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo'];
 const form = ref({});
 const store = useLoader(async () => {
   const s = await api.get('/store');
@@ -28,6 +28,33 @@ async function save() {
 }
 
 // Lojas (frentes de venda): cada uma com o endereço e o telefone que saem na notinha dela.
+// Logo: reduzido aqui para no máximo 600 × 200 px (sobra para a notinha) e guardado como imagem.
+const logoError = ref('');
+async function pickLogo(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  logoError.value = '';
+  if (!file) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    logoError.value = 'Use uma imagem PNG, JPG ou WebP.';
+    return;
+  }
+  try {
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 600 / image.width, 200 / image.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    // PNG mantém o fundo transparente; foto grande demais vai em JPG.
+    let url = canvas.toDataURL('image/png');
+    if (url.length > 400_000) url = canvas.toDataURL('image/jpeg', 0.85);
+    form.value.logo = url;
+  } catch {
+    logoError.value = 'Não deu para abrir esta imagem.';
+  }
+}
+
 const branches = useLoader(() => api.get('/branches'));
 const BRANCH_FIELDS = ['name', 'address', 'phone', 'whatsapp', 'legal_name', 'cnpj', 'receipt_format', 'receipt_footer'];
 const branch = ref(null); // em edição: { id?, ...BRANCH_FIELDS }
@@ -129,6 +156,15 @@ async function saveNew() {
         <FormField v-slot="f" label="Nome fantasia" :error="e(error, 'trade_name')"><input :id="f.id" v-model="form.trade_name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
         <FormField v-slot="f" label="Razão social" :error="e(error, 'legal_name')"><input :id="f.id" v-model="form.legal_name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
         <FormField v-slot="f" label="CNPJ" :error="e(error, 'cnpj')"><input :id="f.id" v-model="form.cnpj" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+      </div>
+      <div class="logo-field">
+        <FormField v-slot="f" label="Logo na notinha" hint="Sai na notinha em folha e no PDF. A térmica imprime só texto." :error="logoError || e(error, 'logo')">
+          <input :id="f.id" type="file" accept="image/png,image/jpeg,image/webp" :aria-invalid="f.invalid" :aria-describedby="f.describedby" @change="pickLogo" />
+        </FormField>
+        <div v-if="form.logo" class="logo-preview">
+          <img :src="form.logo" alt="Logo atual" />
+          <button type="button" class="danger quiet" @click="form.logo = ''">Tirar o logo</button>
+        </div>
       </div>
       <div class="grid">
         <FormField v-slot="f" label="Formato padrão da notinha">
@@ -312,5 +348,26 @@ async function saveNew() {
 }
 .inline label {
   margin: 0;
+}
+.logo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+.logo-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.logo-preview img {
+  height: 48px;
+  max-width: 180px;
+  object-fit: contain;
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-control);
+  padding: 4px;
 }
 </style>
