@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireRole } from '../../middlewares/requireRole.js';
 import * as service from './service.js';
 
 export const orderRoutes = Router();
@@ -18,6 +19,10 @@ orderRoutes.delete('/:id/items/:item_id', async (req, res) =>
   res.json(await service.removeItem(req.params.id, req.params.item_id, req.user)),
 );
 orderRoutes.post('/:id/complete', async (req, res) => res.json(await service.complete(req.params.id, req.body, req.user)));
+orderRoutes.delete('/:id', requireRole('admin'), async (req, res) => {
+  await service.remove(req.params.id, req.body, req.user);
+  res.status(204).end();
+});
 orderRoutes.post('/:id/cancel', async (req, res) => res.json(await service.cancel(req.params.id, req.body, req.user)));
 
 export const reportRoutes = Router();

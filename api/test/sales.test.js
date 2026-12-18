@@ -317,3 +317,30 @@ describe('nota assinada, filtro por pagamento e fechamento de caixa', () => {
     assert.equal((await admin.request('/api/orders/cash-closing?date=ontem')).status, 422);
   });
 });
+
+describe('excluir venda', () => {
+  it('só o admin exclui; a finalizada devolve o estoque e some das listas', async () => {
+    const id = await product({ price: 10, stock: 5 });
+    const order = await open();
+    await addItem(operator, order, { product_id: id, quantity: 2 });
+    assert.equal((await complete(operator, order, { payments: [{ method: 'cash', amount: 20 }] })).status, 200);
+    assert.equal(await stockOf(id), 3);
+    assert.equal((await operator.request(`/api/orders/${order}`, { method: 'DELETE', body: { reason: 'teste' } })).status, 403);
+    assert.equal((await admin.request(`/api/orders/${order}`, { method: 'DELETE', body: {} })).status, 422);
+    assert.equal((await admin.request(`/api/orders/${order}`, { method: 'DELETE', body: { reason: 'lançada errado' } })).status, 204);
+    assert.equal(await stockOf(id), 5);
+    assert.equal((await admin.request(`/api/orders/${order}`)).status, 404);
+    assert.ok(!(await admin.request('/api/orders?per_page=200')).body.items.some((o) => o.id === order));
+    assert.ok(!(await admin.request('/api/orders/cash-closing')).body.orders.some((o) => o.id === order));
+
+    // Aberta e cancelada também saem; a cancelada não mexe no estoque de novo.
+    const open2 = await open();
+    assert.equal((await admin.request(`/api/orders/${open2}`, { method: 'DELETE', body: { reason: 'sobrou' } })).status, 204);
+    const canceled = await open();
+    await addItem(operator, canceled, { product_id: id, quantity: 1 });
+    await complete(operator, canceled, { payments: [{ method: 'cash', amount: 10 }] });
+    await admin.request(`/api/orders/${canceled}/cancel`, { method: 'POST', body: { reason: 'desistiu' } });
+    assert.equal((await admin.request(`/api/orders/${canceled}`, { method: 'DELETE', body: { reason: 'limpeza' } })).status, 204);
+    assert.equal(await stockOf(id), 5);
+  });
+});

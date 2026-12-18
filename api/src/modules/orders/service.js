@@ -33,7 +33,7 @@ function summarizeMargin(rows) {
 /** O operador só enxerga os pedidos da loja dele; o admin, os de todas. */
 async function findVisible(db, id, user, options) {
   const order = await repo.find(db, id, options);
-  if (!order || !canSeeBranch(user, order.branch_id)) throw notFound('Pedido não encontrado');
+  if (!order || order.status === 'deleted' || !canSeeBranch(user, order.branch_id)) throw notFound('Pedido não encontrado');
   return order;
 }
 
@@ -319,18 +319,37 @@ export async function cancel(id, body, user) {
     if (order.status === 'completed') {
       if (!can(user, 'cancel_sale')) throw forbidden('Você não tem permissão para cancelar venda finalizada');
       if (!reason) throw invalidData({ reason: 'Obrigatório para cancelar venda finalizada' });
-      if (await orderHasPayments(db, id)) throw conflict('A nota assinada desta venda já tem recebimento: estorne os recebimentos antes de cancelar');
-      const items = await repo.items(db, id);
-      await lockWithStock(db, items.map((i) => Number(i.product_id)));
-      for (const i of items) {
-        await insertMovement(db, {
-          product_id: i.product_id, type: 'sale_cancel', quantity: i.quantity, order_id: id,
-          user_id: user.id, reason,
-        });
-      }
+      await returnStock(db, order, user, reason);
     }
     await repo.cancel(db, id, { userId: user.id, reason: reason ?? null });
     return detail(db, id, user);
+  });
+}
+
+/** Venda finalizada desfeita (cancelada ou excluída): os produtos voltam para o estoque. */
+async function returnStock(db, order, user, reason) {
+  if (await orderHasPayments(db, order.id)) throw conflict('A nota assinada desta venda já tem recebimento: estorne os recebimentos antes');
+  const items = await repo.items(db, order.id);
+  await lockWithStock(db, items.map((i) => Number(i.product_id)));
+  for (const i of items) {
+    await insertMovement(db, {
+      product_id: i.product_id, type: 'sale_cancel', quantity: i.quantity, order_id: order.id, user_id: user.id, reason,
+    });
+  }
+}
+
+/**
+ * Exclui a venda (só o admin): some das listas, do caixa e do painel. A finalizada devolve o estoque;
+ * as movimentações já lançadas ficam, porque o histórico do estoque não se apaga.
+ */
+export async function remove(id, body, user) {
+  const v = createValidator(body);
+  const reason = v.text('reason', { required: true, max: 500 });
+  v.finish();
+  await inTransaction(async (db) => {
+    const order = await findVisible(db, id, user, { lock: true });
+    if (order.status === 'completed') await returnStock(db, order, user, `Venda excluída: ${reason}`);
+    await repo.markDeleted(db, order.id, { userId: user.id, reason });
   });
 }
 

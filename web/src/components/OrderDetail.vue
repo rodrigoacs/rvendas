@@ -11,8 +11,9 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const route = useRoute();
-const { can } = useSession();
+const { can, isAdmin } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
+const emit = defineEmits(['cancel']); // fecha a ficha (DetailDialog)
 const order = useLoader(() => api.get(`/orders/${id}`));
 
 const canCancel = computed(() => {
@@ -30,6 +31,21 @@ async function cancel() {
     canceling.value = false;
   } catch (e) {
     error.value = e.fields?.reason ?? e.message;
+  }
+}
+
+// Excluir (só o admin): a venda some de tudo; a finalizada devolve o estoque.
+const deleting = ref(false);
+const deleteReason = ref('');
+const deleteError = ref(null);
+async function remove() {
+  deleteError.value = null;
+  try {
+    await api.delete(`/orders/${id}`, { reason: deleteReason.value });
+    deleting.value = false;
+    emit('cancel');
+  } catch (e) {
+    deleteError.value = e.fields?.reason ?? e.message;
   }
 }
 
@@ -142,7 +158,23 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
       </div>
 
       <!-- Ação rara e destrutiva: no pé da ficha, longe da impressão da notinha. -->
-      <button v-if="canCancel" type="button" class="danger quiet" @click="canceling = true">Cancelar esta venda</button>
+      <div class="destructive-actions">
+        <button v-if="canCancel" type="button" class="danger quiet" @click="canceling = true">Cancelar esta venda</button>
+        <button v-if="isAdmin" type="button" class="danger quiet" @click="deleting = true">Excluir esta venda</button>
+      </div>
+
+      <AppDialog :open="deleting" title="Excluir esta venda?" @close="deleting = false">
+        <form @submit.prevent="remove">
+          <p>A venda some das listas, do fechamento de caixa e do painel.<template v-if="order.data.value.status === 'completed'"> Os produtos voltam para o estoque.</template> A exclusão fica registrada com o seu nome.</p>
+          <FormField v-slot="f" label="Motivo" :error="deleteError">
+            <input :id="f.id" v-model="deleteReason" required :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+          </FormField>
+          <div class="dialog-footer">
+            <button type="button" @click="deleting = false">Voltar</button>
+            <button type="submit" class="danger">Excluir a venda</button>
+          </div>
+        </form>
+      </AppDialog>
 
       <AppDialog :open="canceling" title="Cancelar esta venda?" @close="canceling = false">
         <form @submit.prevent="cancel">
@@ -168,6 +200,11 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
 }
 .summary {
   align-items: start;
+}
+.destructive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 .summary h2 {
   font-size: 1rem;

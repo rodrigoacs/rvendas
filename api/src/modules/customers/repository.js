@@ -87,7 +87,7 @@ export async function orders(db, customerId, { limit = null, withItems = false, 
     : '';
   const { rows } = await db.query(
     `SELECT o.id, o.number, o.status, o.total, o.created_at, o.completed_at${items}
-       FROM orders o WHERE o.customer_id = $1 AND ($3::bigint IS NULL OR o.branch_id = $3)
+       FROM orders o WHERE o.customer_id = $1 AND o.status <> 'deleted' AND ($3::bigint IS NULL OR o.branch_id = $3)
       ORDER BY o.created_at DESC LIMIT $2`,
     [customerId, limit, branchId],
   );

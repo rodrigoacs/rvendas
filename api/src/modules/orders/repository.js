@@ -7,6 +7,7 @@ export function list(db, { status, customer_id, user_id, branch_id, from, to, nu
   const f = createFilters();
   if (branch_id) f.add('o.branch_id = ?', branch_id);
   if (status) f.add('o.status = ?', status);
+  else f.add("o.status <> 'deleted'");
   if (customer_id) f.add('o.customer_id = ?', customer_id);
   if (user_id) f.add('o.user_id = ?', user_id);
   if (number) f.add('o.number = ?', number);
@@ -160,6 +161,10 @@ export async function cancel(db, id, { userId, reason }) {
     `UPDATE orders SET status = 'canceled', canceled_at = now(), canceled_by = $2, cancel_reason = $3 WHERE id = $1`,
     [id, userId, reason],
   );
+}
+
+export async function markDeleted(db, id, { userId, reason }) {
+  await db.query(`UPDATE orders SET status = 'deleted', deleted_at = now(), deleted_by = $2, delete_reason = $3 WHERE id = $1`, [id, userId, reason]);
 }
 
 /** Pedidos finalizados no período (datas locais, inclusivas), com a margem somada de cada um. */
