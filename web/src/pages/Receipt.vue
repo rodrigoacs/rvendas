@@ -21,15 +21,45 @@ const loader = useLoader(async () => {
 const format = computed(() => (['80mm', 'a4'].includes(route.query.format) ? route.query.format : loader.data.value?.store.receipt_format ?? '80mm'));
 const print = () => window.print();
 
-// O navegador sugere o título da página como nome do PDF: data da venda e cliente (ex.: 2026-12-18-Maria_Silva).
-function savePdf() {
-  const { order } = loader.data.value;
-  const day = new Date(order.completed_at ?? order.created_at).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-  const customer = (order.customer?.name ?? 'Consumidor').trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_');
-  const title = document.title;
-  document.title = `${day}-${customer}`;
-  window.addEventListener('afterprint', () => { document.title = title; }, { once: true });
-  window.print();
+// PDF baixado direto, sem a janela de impressão: a notinha vira imagem e vai para páginas do
+// tamanho do papel (A4, ou 80mm com a altura da notinha). Nome: data da venda e cliente.
+const savingPdf = ref(false);
+const pdfError = ref('');
+async function savePdf() {
+  savingPdf.value = true;
+  pdfError.value = '';
+  try {
+    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')]);
+    const a4 = format.value === 'a4';
+    const [pageW, margin] = a4 ? [210, 10] : [80, 4];
+    const width = pageW - 2 * margin;
+    const canvas = await html2canvas(document.querySelector('.receipt'), {
+      scale: 3,
+      backgroundColor: '#fff',
+      // Como no papel: sem a borda e o recuo da tela, na largura útil da folha.
+      onclone: (_doc, el) => Object.assign(el.style, { border: 'none', padding: '0', margin: '0', width: `${width}mm` }),
+    });
+    const mmPerPx = width / canvas.width;
+    const pageH = a4 ? 297 : canvas.height * mmPerPx + 2 * margin;
+    const slicePx = Math.floor((pageH - 2 * margin) / mmPerPx);
+    const pdf = new jsPDF({ unit: 'mm', format: [pageW, pageH] });
+    for (let top = 0; top < canvas.height; top += slicePx) {
+      const slice = document.createElement('canvas');
+      slice.width = canvas.width;
+      slice.height = Math.min(slicePx, canvas.height - top);
+      slice.getContext('2d').drawImage(canvas, 0, -top);
+      if (top) pdf.addPage([pageW, pageH]);
+      pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, width, slice.height * mmPerPx);
+    }
+    const { order } = loader.data.value;
+    const day = new Date(order.completed_at ?? order.created_at).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const customer = (order.customer?.name ?? 'Consumidor').trim().replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_');
+    pdf.save(`${day}-${customer}.pdf`);
+  } catch (e) {
+    pdfError.value = `Não deu para gerar o PDF: ${e.message}`;
+  } finally {
+    savingPdf.value = false;
+  }
 }
 
 // Térmica pelo programa de impressão do caixa (texto puro, como o sistema antigo).
@@ -91,11 +121,12 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
       {{ sending ? 'Imprimindo…' : 'Imprimir na térmica' }}
     </button>
     <button type="button" :class="{ primary: !agent.data.value }" @click="print">{{ agent.data.value ? 'Imprimir pelo navegador' : 'Imprimir' }}</button>
-    <button type="button" :disabled="!loader.data.value" @click="savePdf">Salvar como PDF</button>
+    <button type="button" :disabled="!loader.data.value || savingPdf" @click="savePdf">{{ savingPdf ? 'Gerando PDF…' : 'Salvar como PDF' }}</button>
     <RouterLink :to="{ name: 'receipt', query: { format: format === 'a4' ? '80mm' : 'a4' } }" class="button" replace>
       Trocar para {{ format === 'a4' ? 'térmica 80mm' : 'folha A4' }}
     </RouterLink>
     <RouterLink v-if="loader.data.value" :to="{ name: 'order', params: { id: route.params.id } }" class="button">Voltar para a venda</RouterLink>
+    <p v-if="pdfError" class="agent" role="alert">{{ pdfError }}</p>
     <p v-if="agentMessage" class="agent" role="status">{{ agentMessage }}</p>
     <p v-else-if="!agent.loading.value && !agent.data.value && format === '80mm'" class="agent">
       Para imprimir na térmica como no sistema antigo, instale o programa de impressão neste computador:
