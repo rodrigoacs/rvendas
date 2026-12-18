@@ -125,6 +125,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           <dl class="values">
             <dt>Subtotal</dt><dd>{{ money(order.data.value.subtotal) }}</dd>
             <dt>Desconto na venda</dt><dd>{{ money(order.data.value.discount) }}</dd>
+            <template v-if="Number(order.data.value.delivery_fee)"><dt>Taxa de entrega</dt><dd>{{ money(order.data.value.delivery_fee) }}</dd></template>
             <dt class="total">Total</dt><dd class="total">{{ money(order.data.value.total) }}</dd>
           </dl>
         </section>

@@ -69,6 +69,7 @@ export function receiptText({ order, store }, columns = 48) {
   rule();
   pair('Subtotal', money(order.subtotal));
   if (Number(order.discount)) pair('Desconto', `-${money(order.discount)}`);
+  if (Number(order.delivery_fee)) pair('Taxa de entrega', money(order.delivery_fee));
   pair('TOTAL', money(order.total));
   for (const p of order.payments ?? []) {
     pair(p.method_name, money(p.amount));

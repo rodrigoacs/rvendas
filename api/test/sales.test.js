@@ -318,6 +318,25 @@ describe('nota assinada, filtro por pagamento e fechamento de caixa', () => {
   });
 });
 
+describe('taxa de entrega', () => {
+  it('soma no total, fica fora da margem e não conta como desconto', async () => {
+    const id = await product({ price: 100, cost: 60 });
+    const order = await open();
+    await addItem(operator, order, { product_id: id, quantity: 1 });
+    const r = await operator.request(`/api/orders/${order}`, { method: 'PATCH', body: { discount: 5, delivery_fee: '15,50' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.body.subtotal, r.body.discount, r.body.delivery_fee, r.body.total], [100, 5, 15.5, 110.5]);
+    // Mudar o item recalcula e mantém a taxa.
+    const more = await addItem(operator, order, { product_id: id, quantity: 1 });
+    assert.deepEqual([more.body.delivery_fee, more.body.total], [15.5, 210.5]);
+    assert.equal((await operator.request(`/api/orders/${order}`, { method: 'PATCH', body: { delivery_fee: -1 } })).status, 422);
+    assert.equal((await complete(operator, order, { payments: [{ method: 'cash', amount: 195 }] })).status, 422);
+    const done = await complete(operator, order, { payments: [{ method: 'cash', amount: 210.5 }] });
+    assert.equal(done.status, 200);
+    assert.equal((await admin.request(`/api/orders/${order}`)).body.margin.revenue, 195);
+  });
+});
+
 describe('excluir venda', () => {
   it('só o admin exclui; a finalizada devolve o estoque e some das listas', async () => {
     const id = await product({ price: 10, stock: 5 });

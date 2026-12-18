@@ -114,8 +114,8 @@ export async function updateHeader(db, id, data) {
   await db.query(`UPDATE orders SET ${names.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...names.map((c) => data[c])]);
 }
 
-export async function saveTotals(db, id, { subtotal, discount, total }) {
-  await db.query('UPDATE orders SET subtotal = $2, discount = $3, total = $4 WHERE id = $1', [id, subtotal, discount, total]);
+export async function saveTotals(db, id, { subtotal, discount, delivery_fee, total }) {
+  await db.query('UPDATE orders SET subtotal = $2, discount = $3, delivery_fee = $4, total = $5 WHERE id = $1', [id, subtotal, discount, delivery_fee, total]);
 }
 
 export async function insertItem(db, { orderId, product, priceTerm, price, quantity, discount }) {

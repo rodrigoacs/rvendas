@@ -65,7 +65,7 @@ async function lockOpen(db, id, user) {
  * Recalcula totais e o rateio do desconto do pedido, tudo em centavos, e confere o limite de
  * desconto do operador. Chamar depois de qualquer mudança em itens ou no desconto.
  */
-async function recalculate(db, orderId, user, newDiscount) {
+async function recalculate(db, orderId, user, { discount: newDiscount, delivery_fee: newFee } = {}) {
   const order = await repo.find(db, orderId);
   const items = (await repo.items(db, orderId)).map((i) => {
     const gross = Math.round((Math.round(i.quantity * 1000) * toCents(i.unit_price)) / 1000);
@@ -95,19 +95,22 @@ async function recalculate(db, orderId, user, newDiscount) {
   for (const [k, i] of items.entries()) {
     await repo.updateItem(db, i.id, { total: fromCents(i.total), allocated_discount: fromCents(allocation[k]) });
   }
-  await repo.saveTotals(db, orderId, { subtotal: fromCents(subtotal), discount: fromCents(orderDiscount), total: fromCents(subtotal - orderDiscount) });
+  const fee = toCents(newFee ?? order.delivery_fee);
+  await repo.saveTotals(db, orderId, {
+    subtotal: fromCents(subtotal), discount: fromCents(orderDiscount), delivery_fee: fromCents(fee), total: fromCents(subtotal - orderDiscount + fee),
+  });
 }
 
 /**
  * Roda `fn` com o pedido travado e aberto, recalcula e devolve o pedido atualizado.
- * O desconto do pedido não é gravado por `fn`: o CHECK total = subtotal − discount exige que os
- * três mudem juntos, no recálculo.
+ * Desconto e taxa de entrega não são gravados por `fn`: o CHECK total = subtotal − desconto + taxa
+ * exige que todos mudem juntos, no recálculo.
  */
-function change(id, user, fn, newDiscount) {
+function change(id, user, fn, totals) {
   return inTransaction(async (db) => {
     const order = await lockOpen(db, id, user);
     await fn(db, order);
-    await recalculate(db, id, user, newDiscount);
+    await recalculate(db, id, user, totals);
     return detail(db, id, user);
   });
 }
@@ -122,6 +125,7 @@ function validateHeader(body) {
   const v = createValidator(body, { partial: true });
   v.id('customer_id');
   v.decimal('discount', { min: 0, places: 2, max: 9_999_999_999 });
+  v.decimal('delivery_fee', { min: 0, places: 2, max: 9_999_999_999 });
   v.text('notes', { max: 1000 });
   return v.finish();
 }
@@ -175,7 +179,7 @@ export async function open(body, user) {
 
 export function update(id, body, user) {
   const data = validateHeader(body);
-  const { discount, ...header } = data;
+  const { discount, delivery_fee, ...header } = data;
   return change(
     id,
     user,
@@ -183,7 +187,7 @@ export function update(id, body, user) {
       await requireValidCustomer(db, header.customer_id);
       await repo.updateHeader(db, id, header);
     },
-    discount === null ? 0 : discount,
+    { discount: discount === null ? 0 : discount, delivery_fee: delivery_fee === null ? 0 : delivery_fee },
   );
 }
 

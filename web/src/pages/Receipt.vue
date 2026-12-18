@@ -153,6 +153,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
       <dl class="totals">
         <dt>Subtotal</dt><dd>{{ money(loader.data.value.order.subtotal) }}</dd>
         <template v-if="Number(loader.data.value.order.discount)"><dt>Desconto</dt><dd>-{{ money(loader.data.value.order.discount) }}</dd></template>
+        <template v-if="Number(loader.data.value.order.delivery_fee)"><dt>Taxa de entrega</dt><dd>{{ money(loader.data.value.order.delivery_fee) }}</dd></template>
         <dt class="total">TOTAL</dt><dd class="total">{{ money(loader.data.value.order.total) }}</dd>
         <template v-for="p in loader.data.value.order.payments" :key="p.id">
           <dt>{{ p.method_name }}</dt><dd>{{ money(p.amount) }}</dd>

@@ -425,7 +425,7 @@ async function cancel() {
                   <input
                     id="order-discount"
                     class="short"
-                    :value="draft('discount') ?? (order.data.value.discount || '')"
+                    :value="draft('discount') ?? (Number(order.data.value.discount) ? decimal(order.data.value.discount) : '')"
                     inputmode="decimal" enterkeyhint="done"
                     placeholder="0,00"
                     :aria-invalid="errorIn('discount', 'discount') ? 'true' : undefined"
@@ -433,8 +433,22 @@ async function cancel() {
                     @change="changeOrder({ discount: $event.target.value || 0 }, 'discount')"
                   />
                 </dd>
+                <dt><label for="order-delivery-fee">Taxa de entrega (R$)</label></dt>
+                <dd>
+                  <input
+                    id="order-delivery-fee"
+                    class="short"
+                    :value="draft('delivery_fee') ?? (Number(order.data.value.delivery_fee) ? decimal(order.data.value.delivery_fee) : '')"
+                    inputmode="decimal" enterkeyhint="done"
+                    placeholder="0,00"
+                    :aria-invalid="errorIn('delivery_fee', 'delivery_fee') ? 'true' : undefined"
+                    :aria-describedby="errorIn('delivery_fee', 'delivery_fee') ? 'order-delivery-fee-error' : undefined"
+                    @change="changeOrder({ delivery_fee: $event.target.value || 0 }, 'delivery_fee')"
+                  />
+                </dd>
               </dl>
               <p v-if="errorIn('discount', 'discount')" id="order-discount-error" class="cell-error" role="alert">{{ errorIn('discount', 'discount') }}</p>
+              <p v-if="errorIn('delivery_fee', 'delivery_fee')" id="order-delivery-fee-error" class="cell-error" role="alert">{{ errorIn('delivery_fee', 'delivery_fee') }}</p>
 
               <h2 class="payment-title">Pagamento</h2>
               <ul v-if="payments.length" class="payments">
