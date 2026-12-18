@@ -35,7 +35,7 @@ watch(term, (t) => {
   timer = setTimeout(async () => {
     try {
       error.value = '';
-      const items = (await api.get(`${props.path}?q=${encodeURIComponent(t.trim())}&per_page=8`)).items;
+      const items = (await api.get(`${props.path}?q=${encodeURIComponent(t.trim())}&per_page=30`)).items;
       if (current !== search) return;
       suggestions.value = items;
       active.value = items.length ? 0 : -1;
