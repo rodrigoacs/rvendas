@@ -70,6 +70,9 @@ export async function breakdown(db, filters, granularity) {
        (SELECT coalesce(json_agg(x ORDER BY x.day), '[]') FROM (
           SELECT extract(isodow FROM sold_on)::int AS day, sum(revenue) AS revenue, count(DISTINCT sale_key) AS sales
             FROM f GROUP BY 1) x) AS weekdays,
+       (SELECT coalesce(json_agg(x ORDER BY x.hour), '[]') FROM (
+          SELECT hour, sum(revenue) AS revenue, count(DISTINCT sale_key) AS sales
+            FROM f WHERE hour IS NOT NULL GROUP BY 1) x) AS hours,
        (SELECT coalesce(json_agg(x), '[]') FROM (
           SELECT c.id, c.name, sum(f.revenue) AS revenue, count(DISTINCT f.sale_key) AS sales, max(f.sold_on) AS last_sale
             FROM f JOIN customers c ON c.id = f.customer_id

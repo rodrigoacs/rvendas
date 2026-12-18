@@ -14,13 +14,14 @@
 // nome e vai para `brand`.
 //
 // Pode rodar de novo com uma cópia mais nova do SIC: produtos e clientes são atualizados pelos
-// códigos do SIC, sem duplicar. O estoque não é importado (o do SIC não é confiável): ele entra
+// códigos do SIC, sem duplicar (o nome e a marca de produto já cadastrado não mudam). O estoque não é importado (o do SIC não é confiável): ele entra
 // pela contagem do inventário. Tudo roda numa transação só.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isValidCnpj, isValidCpf, isValidGtin } from '../src/lib/validation.js';
+import { retireInto } from '../src/modules/products/repository.js';
 import { readTable } from './lib/paradox.js';
 
 const UFS = new Set([
@@ -119,7 +120,11 @@ const UNIT_ALIASES = { MT: 'M', MTR: 'M', MTS: 'M', 'M³': 'M3', LT: 'L', LTR: '
 // No SIC cada condição de pagamento era um produto, com a condição escrita no nome
 // ("CIMENTO CSN 12X", "CIMENTO CSN DINHEIRO/PIX"). A ordem importa: a primeira que bater vale.
 // "X", "AV" e "AP" soltos só contam no fim do nome, para não pegar medidas como "3 X 4".
+// "AC50"/"AC 100 MTS" é preço por volume e pode vir junto de "AV": a do volume vale.
+const VOLUME = (n) => new RegExp(`\\b(AC|ACIMA( DE)?) ?${n}( ?(MTS?|M|P[CÇ]S|PE[CÇ]AS))?(?![\\p{L}\\p{N}])`, 'u');
 const TERM_PATTERNS = [
+  ['above_50', VOLUME(50)],
+  ['above_100', VOLUME(100)],
   ['authorized', /\(?\s*VALOR AUTORIZADO\s*\)?/u],
   ['pickup', /\bRETIRAR (NA )?LOJA\b/u],
   ['credit', /\b30 ?DIAS( CR[EÉ]DITO)?\b|\bA PRAZO\b|\bAP$/u],
@@ -127,9 +132,10 @@ const TERM_PATTERNS = [
   ['installments_6', /\b(A )?6 ?VEZES\b|\b(A )?6 ?X$/u],
   ['installments_3', /\b(A )?3 ?VEZES\b|\b(A )?3 ?X$/u],
   ['debit', /\(?\s*\bD[EÉ]BITO\b\s*\)?/u],
-  ['cash', /\b(DINHEIRO ?(\/|OU) ?PIX|DINH OU PIX|PIX,? ?DINHEIR\w*|[AÀ] ?VISTA|PIX|DINHEIRO)\b|\bAV$/u],
+  ['cash', /\b(DINHEIRO ?(\/|OU) ?PIX|DINH OU PIX|PIX,? ?DINHEIR\w*|[AÀÁ] ?VISTA|PIX|DINHEIRO)\b|\bAV$/u],
 ];
 
+const CASH = TERM_PATTERNS.find(([t]) => t === 'cash')[1];
 const positive = (n) => (n > 0 ? n : null);
 // Tira o que sobrou da condição removida: parênteses vazios, espaços e pontuação nas pontas.
 const tidy = (s) => s.replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-/,.]+|[\s\-/,.(]+$/g, '').trim();
@@ -160,7 +166,8 @@ export function parseProduct(row, brands = []) {
   const original = row.Produto.trim().replace(/\s+/g, ' ');
   const upper = original.toUpperCase();
   const [term, pattern] = TERM_PATTERNS.find(([, re]) => re.test(upper)) ?? ['cash', null];
-  const base = tidy(pattern ? upper.replace(pattern, ' ') : upper);
+  let base = tidy(pattern ? upper.replace(pattern, ' ') : upper);
+  if (term.startsWith('above_')) base = tidy(base.replace(CASH, ' '));
 
   let name = base;
   let brand = row.Fabricante.trim().toUpperCase() || null;
@@ -225,6 +232,7 @@ async function columnOwners(db, column) {
   return new Map(rows.map((r) => [r.value, r.id]));
 }
 
+const KEEP_ON_UPDATE = new Set(['name', 'brand']);
 const PRODUCT_COLUMNS = ['legacy_code', 'sku', 'ean', 'name', 'brand', 'unit', 'price', 'cost'];
 
 /**
@@ -248,7 +256,8 @@ export async function importProducts(db, rows, { userId, brands = [], fileName =
       for (const m of members) run.error(m.number, m.row, 'Produto sem código ou sem nome');
       continue;
     }
-    let id = members.map((m) => owners.get(m.code)).find(Boolean);
+    // O dono do código à vista vem primeiro: as variações podem ter sido produtos à parte antes.
+    let id = owners.get(main.code) ?? members.map((m) => owners.get(m.code)).find(Boolean);
     if (skus.has(main.code) && skus.get(main.code) !== id) {
       for (const m of members) run.error(m.number, m.row, `SKU ${main.code} já é de outro produto`);
       continue;
@@ -260,9 +269,11 @@ export async function importProducts(db, rows, { userId, brands = [], fileName =
     };
     const values = PRODUCT_COLUMNS.map((c) => data[c]);
     if (id) {
+      // Nome e marca ficam como estão: podem ter sido corrigidos no RVendas.
+      const set = PRODUCT_COLUMNS.filter((c) => !KEEP_ON_UPDATE.has(c));
       await db.query(
-        `UPDATE products SET ${PRODUCT_COLUMNS.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
-        [id, ...values],
+        `UPDATE products SET ${set.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
+        [id, ...set.map((c) => data[c])],
       );
     } else {
       const { rows: created } = await db.query(
@@ -290,7 +301,23 @@ export async function importProducts(db, rows, { userId, brands = [], fileName =
       for (const m of members) review.push({ ...m, note: situation, newName: main.name, brand: main.brand });
     }
   }
-  return { ...(await run.finish(rows.length)), products, merged, review };
+  const retired = await retireMerged(db, owners, userId);
+  return { ...(await run.finish(rows.length)), products, merged, retired, review };
+}
+
+/**
+ * Produtos que eram uma variação à parte e agora entraram num grupo (o código do SIC passou a
+ * ser de outro produto): saem de linha, levando a contagem aberta para o grupo.
+ */
+async function retireMerged(db, owners, userId) {
+  const { rows } = await db.query('SELECT id, legacy_code FROM products WHERE legacy_code IS NOT NULL');
+  const moved = rows.filter((r) => owners.has(r.legacy_code) && owners.get(r.legacy_code) !== r.id);
+  for (const { id, legacy_code } of moved) {
+    if (!(await retireInto(db, id, owners.get(legacy_code), userId))) {
+      console.log(`  contagem do código ${legacy_code} ficou no produto antigo: o grupo já tinha contagem`);
+    }
+  }
+  return moved.length;
 }
 
 /** Mapa documento → legacy_code do cliente que já usa aquele documento. */
@@ -374,7 +401,7 @@ export async function importSales(db, { sales, items, products, customers, selle
       continue;
     }
     kept.push({
-      id: s.Controle, sold_on: s.Data, seller: sellerName.get(s.LkVendedor) ?? null,
+      id: s.Controle, sold_on: s.Data, sold_at_time: s.Hora, seller: sellerName.get(s.LkVendedor) ?? null,
       customer_id: customerIds.get(customerCode.get(s.LkCliente)) ?? null,
     });
   }
@@ -396,10 +423,11 @@ export async function importSales(db, { sales, items, products, customers, selle
   }
 
   await insertChunks(db,
-    `INSERT INTO legacy_sales (id, sold_on, seller, customer_id)
-     SELECT * FROM unnest($1::bigint[], $2::date[], $3::text[], $4::bigint[])
-     ON CONFLICT (id) DO UPDATE SET sold_on = EXCLUDED.sold_on, seller = EXCLUDED.seller, customer_id = EXCLUDED.customer_id`,
-    kept, ['id', 'sold_on', 'seller', 'customer_id']);
+    `INSERT INTO legacy_sales (id, sold_on, sold_at_time, seller, customer_id)
+     SELECT * FROM unnest($1::bigint[], $2::date[], $3::time[], $4::text[], $5::bigint[])
+     ON CONFLICT (id) DO UPDATE SET sold_on = EXCLUDED.sold_on, sold_at_time = EXCLUDED.sold_at_time,
+       seller = EXCLUDED.seller, customer_id = EXCLUDED.customer_id`,
+    kept, ['id', 'sold_on', 'sold_at_time', 'seller', 'customer_id']);
   await insertChunks(db,
     `INSERT INTO legacy_sale_items (id, sale_id, product_id, quantity, total)
      SELECT * FROM unnest($1::bigint[], $2::bigint[], $3::bigint[], $4::numeric[], $5::numeric[])
@@ -414,7 +442,7 @@ function report(label, result) {
     ? `, ${result.addresses} endereços novos`
     : result.items !== undefined
       ? `, com ${result.items} itens`
-      : `: viraram ${result.products} produtos, ${result.merged} deles juntando variações`;
+      : `: viraram ${result.products} produtos, ${result.merged} deles juntando variações; ${result.retired} produtos antigos saíram de linha`;
   console.log(`${label}: ${result.ok} de ${result.total} linhas importadas${extra}.`);
   for (const e of result.errors) console.log(`  linha ${e.number}: ${e.message}`);
 }

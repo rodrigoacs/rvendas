@@ -75,6 +75,7 @@ const isPreset = (p) => d.value && d.value.filters.from === p.from && d.value.fi
 
 const dateBr = (date) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR') : '');
 const int = new Intl.NumberFormat('pt-BR');
+const salesCount = (n) => `${int.format(n)} ${Number(n) === 1 ? 'venda' : 'vendas'}`;
 const pct = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const points = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
@@ -141,10 +142,11 @@ const lists = computed(() => {
     products: d.value.products.map((p) => ({ key: p.id, label: withBrand(p), detail: qty(p.quantity, p.unit), value: p.revenue })),
     brands: d.value.brands.map((b) => ({ key: b.name, label: b.name, detail: `${b.products} produtos`, value: b.revenue })),
     sellers: d.value.sellers.map((s) => ({
-      key: s.name ?? '', label: s.name ?? 'Sem vendedor', detail: `${int.format(s.sales)} vendas`, value: s.revenue, pickable: !!s.name,
+      key: s.name ?? '', label: s.name ?? 'Sem vendedor', detail: salesCount(s.sales), value: s.revenue, pickable: !!s.name,
     })),
-    weekdays: d.value.weekdays.map((w) => ({ key: w.day, label: WEEKDAYS[w.day], detail: `${int.format(w.sales)} vendas`, value: w.revenue })),
-    payments: d.value.payments.map((m) => ({ key: m.name, label: m.name, detail: `${int.format(m.sales)} vendas`, value: m.revenue })),
+    weekdays: d.value.weekdays.map((w) => ({ key: w.day, label: WEEKDAYS[w.day], detail: salesCount(w.sales), value: w.revenue })),
+    hours: d.value.hours.map((h) => ({ key: h.hour, label: `${String(h.hour).padStart(2, '0')}h`, detail: salesCount(h.sales), value: h.revenue })),
+    payments: d.value.payments.map((m) => ({ key: m.name, label: m.name, detail: salesCount(m.sales), value: m.revenue })),
     up: d.value.movers.up.map((m) => ({ key: m.id, label: withBrand(m), detail: `${money(m.before)} → ${money(m.now)}`, value: m.now - m.before })),
     down: d.value.movers.down.map((m) => ({ key: m.id, label: withBrand(m), detail: `${money(m.before)} → ${money(m.now)}`, value: m.before - m.now })),
     customers: d.value.customers.map((c) => ({
@@ -270,6 +272,10 @@ const best = computed(() => {
         <section class="block">
           <h3>Dia da semana</h3>
           <BarList :items="lists.weekdays" :format="money" />
+        </section>
+        <section class="block">
+          <h3>Hora do dia</h3>
+          <BarList :items="lists.hours" :format="money" />
         </section>
         <section class="block">
           <h3>Formas de pagamento</h3>

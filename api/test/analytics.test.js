@@ -22,7 +22,7 @@ before(async () => {
     [5, '2025-10-02', 'Ana', ids.customer, [[ids.sand, 1, 10]]],
   ];
   for (const [id, day, seller, customer, items] of sales) {
-    await ctx.pool.query('INSERT INTO legacy_sales (id, sold_on, seller, customer_id) VALUES ($1, $2, $3, $4)', [id, day, seller, customer]);
+    await ctx.pool.query('INSERT INTO legacy_sales (id, sold_on, sold_at_time, seller, customer_id) VALUES ($1, $2, $3, $4, $5)', [id, day, `${8 + id}:30`, seller, customer]);
     for (const [k, [product, quantity, total]] of items.entries()) {
       await ctx.pool.query('INSERT INTO legacy_sale_items (id, sale_id, product_id, quantity, total) VALUES ($1, $2, $3, $4, $5)', [id * 10 + k, id, product, quantity, total]);
     }
@@ -48,6 +48,7 @@ describe('painel de desempenho', () => {
     assert.deepEqual(body.products.map((p) => [p.name, p.revenue]), [['CIMENTO', 100], ['AREIA', 80]]);
     assert.deepEqual(body.brands.map((b) => b.name), ['CSN']);
     assert.deepEqual(body.sellers.map((s) => [s.name, s.revenue]), [['Ana', 120], ['Bia', 60]]);
+    assert.deepEqual(body.hours.map((h) => [h.hour, h.revenue, h.sales]), [[9, 120, 1], [10, 60, 1]]);
     assert.deepEqual(body.abc, { products_sold: 2, products_80: 2 });
     assert.deepEqual(body.range, { first: '2025-10-01', last: '2026-03-09' });
   });

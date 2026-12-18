@@ -59,6 +59,10 @@ describe('parseProduct', () => {
     assert.deepEqual(parse('TUBO 50 MM PLASTUBOS 30DIAS'), ['credit', 'TUBO 50 MM', 'PLASTUBOS']);
     assert.deepEqual(parse('TUBO 50 MM PLASTUBOS AV'), ['cash', 'TUBO 50 MM', 'PLASTUBOS']);
     assert.deepEqual(parse('TIJOLO 8 FUROS 3 VEZES'), ['installments_3', 'TIJOLO 8 FUROS', null]);
+    assert.deepEqual(parse('FERRAGEM 1/2 SIMEC AC 50'), ['above_50', 'FERRAGEM 1/2 SIMEC', null]);
+    assert.deepEqual(parse('PORC HD CRISTALLO TON 8 AC 100 MTS AV'), ['above_100', 'PORC HD CRISTALLO TON 8', null]);
+    assert.deepEqual(parse('FORRO PVC ACIMA 50 PEÇAS'), ['above_50', 'FORRO PVC', null]);
+    assert.deepEqual(parse('ARGAMASSA AC1 3X'), ['installments_3', 'ARGAMASSA AC1', null]);
     // Sem a marca o nome ficaria sem palavra: a marca fica também no nome.
     assert.deepEqual(parse('VIAPOL 18L'), ['cash', 'VIAPOL 18L', 'VIAPOL']);
     // "3 X 4" é medida, não parcela; nome sem mudança fica como veio do SIC.
@@ -118,6 +122,28 @@ describe('importação de produtos', () => {
       { sku: '009001', name: 'TUBO 150 MM ESGOTO 3X', price: 90 },
       { sku: '009002', name: 'TUBO 150 MM ESGOTO 3 VEZES', price: 95 },
     ]);
+  });
+
+  it('variação que era produto à parte entra no grupo, sai de linha e leva a contagem aberta', async () => {
+    const plain = product({ Codigo: '000089', Produto: 'FERRAGEM 1/2 SIMEC', PrecoVenda: 82 });
+    const ac50 = product({ Codigo: '000090', Produto: 'FERRAGEM 1/2 SIMEC AC 50', PrecoVenda: 79.9 });
+    // Antes a AC50 era um produto à parte (condição repetida não agrupa), e foi contada.
+    await legacy.importProducts(ctx.pool, [plain, product({ Codigo: '000090', Produto: 'FERRAGEM 1/2 SIMEC 3X' }), product({ Codigo: '000091', Produto: 'FERRAGEM 1/2 SIMEC 3 VEZES' })], { userId });
+    const old = (await ctx.pool.query("SELECT id FROM products WHERE sku = '000090'")).rows[0].id;
+    const inv = (await ctx.pool.query('INSERT INTO inventories (opened_by) VALUES ($1) RETURNING id', [userId])).rows[0].id;
+    await ctx.pool.query('INSERT INTO inventory_items (inventory_id, product_id, quantity, user_id) VALUES ($1, $2, 7, $3)', [inv, old, userId]);
+
+    const r = await legacy.importProducts(ctx.pool, [plain, ac50], { userId });
+    assert.equal(r.retired, 1);
+    const { rows: [p] } = await ctx.pool.query(
+      `SELECT p.id, p.price, pp.price AS above_50 FROM products p JOIN product_prices pp ON pp.product_id = p.id
+        WHERE p.sku = '000089' AND pp.price_term = 'above_50'`,
+    );
+    assert.deepEqual([p.price, p.above_50], [82, 79.9]);
+    const { rows: counted } = await ctx.pool.query('SELECT product_id, quantity FROM inventory_items');
+    assert.deepEqual(counted, [{ product_id: p.id, quantity: 7 }]);
+    const { rows: [gone] } = await ctx.pool.query('SELECT active, legacy_code FROM products WHERE id = $1', [old]);
+    assert.deepEqual(gone, { active: false, legacy_code: null });
   });
 
   it('sku de um produto cadastrado no RVendas vira erro registrado em import_rows', async () => {
@@ -188,7 +214,7 @@ describe('importação do histórico de vendas', () => {
     await legacy.importCustomers(ctx.pool, [customer({ Controle: 77, Codigo: 'C77', Nome: 'Cliente Histórico' })], { userId });
     const tables = {
       sales: [
-        { Controle: 1, Data: '2026-03-02', Venda: true, LkTipo: 2, LkVendedor: 5, LkCliente: 77 },
+        { Controle: 1, Data: '2026-03-02', Hora: '09:15:00', Venda: true, LkTipo: 2, LkVendedor: 5, LkCliente: 77 },
         { Controle: 2, Data: '2026-03-03', Venda: true, LkTipo: 4, LkVendedor: 9, LkCliente: null },
         { Controle: 3, Data: '2026-03-04', Venda: false, LkTipo: 2 }, // orçamento
       ],
@@ -218,5 +244,7 @@ describe('importação do histórico de vendas', () => {
       { id: 1, seller: 'Joana Silva', customer: 'Cliente Histórico', product: 'AREIA FINA', total: 20 },
       { id: 2, seller: null, customer: null, product: 'AREIA FINA', total: 12 },
     ]);
+    const hours = await ctx.pool.query("SELECT sale_key, hour FROM sales_facts ORDER BY sale_key");
+    assert.deepEqual(hours.rows, [{ sale_key: 'sic-1', hour: 9 }, { sale_key: 'sic-2', hour: null }]);
   });
 });

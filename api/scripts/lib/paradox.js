@@ -1,5 +1,5 @@
 // Leitor mínimo de tabelas Paradox (.db), o formato do BDE usado por ERPs antigos em Delphi.
-// Lê só os tipos de campo que a importação usa; os outros (memo, blob, hora, timestamp...)
+// Lê só os tipos de campo que a importação usa; os outros (memo, blob, timestamp...)
 // vêm como null. Números são big-endian com o bit de sinal invertido, para ordenar como texto.
 
 import { readFileSync } from 'node:fs';
@@ -36,6 +36,7 @@ const DECODERS = {
   0x05: readDouble, // $: moeda
   0x06: readDouble, // N: número
   0x09: (raw) => (raw[0] === 0 ? null : raw[0] === 0x81), // L: lógico
+  0x14: (raw) => (isNull(raw) ? null : new Date(flipSign(raw).readInt32BE(0)).toISOString().slice(11, 19)), // T: hora (ms desde 0h)
   0x16: (raw) => (isNull(raw) ? null : flipSign(raw).readInt32BE(0)), // +: autoincremento
 };
 
