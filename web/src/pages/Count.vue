@@ -4,6 +4,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { api } from '../api/client.js';
 import Autocomplete from '../components/Autocomplete.vue';
+import BarcodeScanner from '../components/BarcodeScanner.vue';
 import LoadState from '../components/LoadState.vue';
 import { dateTime, quantity as qty } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
@@ -126,6 +127,7 @@ watch(() => inventory.data.value, (inv) => inv && !product.value && focus(codeIn
           />
           <button type="submit" class="primary" :disabled="busy">Buscar</button>
         </div>
+        <BarcodeScanner @detected="(c) => { code = c; findCode(); }" />
         <Autocomplete label="Sem código? Busque pelo nome" path="/products" @select="show">
           <template #default="{ item }">{{ item.name }} <span class="muted">{{ item.sku }}</span></template>
         </Autocomplete>

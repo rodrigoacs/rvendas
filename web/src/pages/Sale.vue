@@ -7,6 +7,7 @@ import { api } from '../api/client.js';
 import AddressFields from '../components/AddressFields.vue';
 import AppDialog from '../components/AppDialog.vue';
 import Autocomplete from '../components/Autocomplete.vue';
+import BarcodeScanner from '../components/BarcodeScanner.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { addressFilled, addressLine, emptyAddress } from '../composables/address.js';
@@ -290,6 +291,7 @@ async function cancel() {
                   </span>
                 </template>
               </Autocomplete>
+              <BarcodeScanner @detected="findByCode" />
 
               <form v-if="selected" class="selected" aria-label="Produto escolhido" @submit.prevent="addSelected">
                 <div class="selected-info" aria-live="polite">
