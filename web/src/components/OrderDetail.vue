@@ -45,7 +45,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
       <div class="page-header">
         <h2>Venda nº {{ order.data.value.number }} <span class="badge" :class="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</span></h2>
         <div class="actions">
-          <RouterLink :to="{ name: 'receipt', params: { id }, query: { format: 'a4' } }" class="button" target="_blank">Notinha A4</RouterLink>
+          <RouterLink :to="{ name: 'receipt', params: { id }, query: { format: 'a5' } }" class="button" target="_blank">Notinha A5</RouterLink>
           <RouterLink
             :to="{ name: 'receipt', params: { id }, query: { format: '80mm' } }"
             class="button"

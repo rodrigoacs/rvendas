@@ -17,7 +17,7 @@ export function updateStore(body) {
   v.text('legal_name', { max: 200 });
   validateCnpj(v);
   v.text('receipt_footer', { max: 500 });
-  v.option('receipt_format', ['80mm', 'a4']);
+  v.option('receipt_format', ['80mm', 'a5']);
   return repo.updateStore(pool, v.finish());
 }
 
@@ -37,7 +37,7 @@ function validateBranch(body, { partial }) {
   v.text('legal_name', { max: 200 });
   validateCnpj(v);
   v.text('receipt_footer', { max: 500 });
-  v.option('receipt_format', ['80mm', 'a4']);
+  v.option('receipt_format', ['80mm', 'a5']);
   return v.finish();
 }
 
