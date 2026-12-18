@@ -1,7 +1,7 @@
 <script setup>
 // Fechamento de caixa de um dia e de uma loja, para conferir a gaveta e as maquininhas e imprimir.
 // Fica fora do layout, como a notinha: a página é o papel.
-import { computed, onBeforeUnmount } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import BranchFilter from '../components/BranchFilter.vue';
@@ -29,6 +29,9 @@ onBeforeUnmount(() => pageStyle.remove());
 const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 const time = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 const print = () => window.print();
+// O que sai no papel; na tela tudo continua aparecendo.
+const printSellers = ref(true);
+const printOrders = ref(true);
 const now = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 // Dinheiro que deve estar na gaveta: o que foi pago em dinheiro (o troco já saiu do recebido).
 const cash = computed(() => r.value?.payments.find((p) => p.code === 'cash'));
@@ -41,6 +44,8 @@ const cash = computed(() => r.value?.payments.find((p) => p.code === 'cash'));
       <label for="cc-date">Dia</label>
       <input id="cc-date" type="date" :value="r?.date" @change="setQuery({ date: $event.target.value })" />
     </div>
+    <label class="check"><input v-model="printSellers" type="checkbox" /> Imprimir por vendedor</label>
+    <label class="check"><input v-model="printOrders" type="checkbox" /> Imprimir vendas do dia</label>
     <BranchFilter v-if="isAdmin" :model-value="query.branch_id ?? ''" class="inline" @update:model-value="(v) => setQuery({ branch_id: v })" />
     <RouterLink :to="{ name: 'orders' }" class="button">Voltar para as vendas</RouterLink>
   </div>
@@ -82,31 +87,35 @@ const cash = computed(() => r.value?.payments.find((p) => p.code === 'cash'));
         <span v-if="cash.received" class="muted"> (recebido {{ money(cash.received) }}, troco {{ money(cash.change) }})</span>
       </p>
 
-      <h2>Por vendedor</h2>
-      <p v-if="!r.sellers.length" class="muted">Nenhuma venda finalizada neste dia.</p>
-      <table v-else>
-        <thead><tr><th>Vendedor</th><th class="right">Vendas</th><th class="right">Valor</th></tr></thead>
-        <tbody>
-          <tr v-for="s in r.sellers" :key="s.name"><td>{{ s.name }}</td><td class="right">{{ s.orders }}</td><td class="right">{{ money(s.total) }}</td></tr>
-        </tbody>
-      </table>
+      <section :class="{ 'screen-only': !printSellers }">
+        <h2>Por vendedor</h2>
+        <p v-if="!r.sellers.length" class="muted">Nenhuma venda finalizada neste dia.</p>
+        <table v-else>
+          <thead><tr><th>Vendedor</th><th class="right">Vendas</th><th class="right">Valor</th></tr></thead>
+          <tbody>
+            <tr v-for="s in r.sellers" :key="s.name"><td>{{ s.name }}</td><td class="right">{{ s.orders }}</td><td class="right">{{ money(s.total) }}</td></tr>
+          </tbody>
+        </table>
+      </section>
 
       <p class="canceled">
         Canceladas no dia: {{ r.canceled.orders }}<template v-if="r.canceled.orders"> ({{ money(r.canceled.total) }}, fora do total)</template>
       </p>
 
-      <h2>Vendas do dia</h2>
-      <p v-if="!r.orders.length" class="muted">Nenhuma venda finalizada neste dia.</p>
-      <table v-else class="orders">
-        <thead><tr><th>Nº</th><th>Hora</th><th>Cliente</th><th>Pagamento</th><th class="right">Total</th></tr></thead>
-        <tbody>
-          <tr v-for="o in r.orders" :key="o.id">
-            <td>{{ o.number }}</td><td>{{ time(o.completed_at) }}</td><td>{{ o.customer ?? 'Consumidor final' }}</td>
-            <td>{{ (o.payments ?? []).map((p) => `${p.name} ${money(p.amount)}`).join(', ') }}</td>
-            <td class="right">{{ money(o.total) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <section :class="{ 'screen-only': !printOrders }">
+        <h2>Vendas do dia</h2>
+        <p v-if="!r.orders.length" class="muted">Nenhuma venda finalizada neste dia.</p>
+        <table v-else class="orders">
+          <thead><tr><th>Nº</th><th>Hora</th><th>Cliente</th><th>Pagamento</th><th class="right">Total</th></tr></thead>
+          <tbody>
+            <tr v-for="o in r.orders" :key="o.id">
+              <td>{{ o.number }}</td><td>{{ time(o.completed_at) }}</td><td>{{ o.customer ?? 'Consumidor final' }}</td>
+              <td>{{ (o.payments ?? []).map((p) => `${p.name} ${money(p.amount)}`).join(', ') }}</td>
+              <td class="right">{{ money(o.total) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
 
       <div class="signatures">
         <p>Conferido por</p>
@@ -184,6 +193,10 @@ td {
 .orders {
   font-size: 0.9rem;
 }
+/* Nome de cliente ou forma de pagamento comprida quebra em vez de empurrar a folha no celular. */
+.orders td {
+  overflow-wrap: anywhere;
+}
 .signatures {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -207,6 +220,9 @@ td {
   }
 }
 @media print {
+  .screen-only {
+    display: none;
+  }
   .sheet {
     margin: 0;
     padding: 0;
