@@ -164,4 +164,14 @@ describe('painel: abas novas', () => {
     assert.equal((await board('&source=rv')).body.totals.revenue, 0);
     assert.equal((await board('&source=x')).status, 422);
   });
+
+  it('vendedor do sistema antigo ligado a um usuário aparece com o nome dele', async () => {
+    const userId = (await ctx.pool.query("SELECT id FROM users WHERE role = 'admin' LIMIT 1")).rows[0].id;
+    const name = (await ctx.pool.query('SELECT name FROM users WHERE id = $1', [userId])).rows[0].name;
+    await ctx.pool.query("INSERT INTO legacy_seller_links (seller, user_id) VALUES ('Bia', $1)", [userId]);
+    const { body } = await board();
+    assert.deepEqual(body.sellers.map((s) => [s.name, s.revenue]), [['Ana', 120], [name, 60]]);
+    assert.equal((await board(`&seller=${encodeURIComponent(name)}`)).body.totals.revenue, 60);
+    await ctx.pool.query('DELETE FROM legacy_seller_links');
+  });
 });
