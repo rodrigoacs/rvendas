@@ -53,7 +53,7 @@ const list = useLoader(
       <RouterLink :to="{ name: 'sale' }" class="button primary">Nova venda</RouterLink>
     </div>
   </div>
-  <div class="tabs" role="group" aria-label="Origem das vendas">
+  <div class="tab-strip" role="group" aria-label="Origem das vendas">
     <button v-for="[label, tab] in tabs" :key="label" type="button" :aria-pressed="route.query.tab === tab" @click="router.replace({ query: { tab } })">{{ label }}</button>
   </div>
   <LegacySales v-if="legacy" />
@@ -117,29 +117,6 @@ const list = useLoader(
 </template>
 
 <style scoped>
-/* Abas de origem: sublinhadas, para não se confundirem com os botões de ação do topo. */
-.tabs {
-  display: flex;
-  gap: var(--space-3);
-  border-bottom: 1px solid var(--border-light);
-  margin-bottom: var(--space-3);
-}
-.tabs button {
-  border: none;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--text-muted);
-  padding: 0 var(--space-1);
-  margin-bottom: -1px;
-}
-.tabs button:hover {
-  color: var(--text);
-}
-.tabs button[aria-pressed='true'] {
-  color: var(--text);
-  border-bottom-color: var(--tint);
-}
 .days {
   flex: 0 0 auto;
 }

@@ -111,3 +111,57 @@ describe('painel de desempenho', () => {
     assert.equal((await operator.request('/api/analytics')).status, 403);
   });
 });
+
+describe('painel: abas novas', () => {
+  it('traz meses, matriz dia × hora, vendedores do período anterior e situação dos clientes', async () => {
+    const { body } = await board();
+    assert.deepEqual(body.months.map((m) => [m.month, m.revenue, m.sales]), [['2026-03', 180, 2]]);
+    // 02/03/2026 é segunda (1), às 9h; 09/03 também segunda, às 10h.
+    assert.deepEqual(body.matrix.map((m) => [m.day, m.hour, m.revenue]).sort(), [[1, 10, 60], [1, 9, 120]]);
+    assert.deepEqual(body.previous.sellers.map((s) => [s.name, s.revenue]), [['Ana', 50]]);
+    // Maria comprou em 02/03, a 29 dias do fim do período.
+    assert.deepEqual(body.customer_status, { active: 1, attention: 0, inactive: 0 });
+  });
+
+  it('sugere compra pela venda por dia do período', async () => {
+    const { status, body } = await admin.request('/api/analytics/purchase?from=2026-03-01&to=2026-03-31&days=60');
+    assert.equal(status, 200);
+    const sand = body.items.find((p) => p.id === ids.sand);
+    // 4 areias em 31 dias, sem estoque: 4 / 31 × 60 = 7,7 → 8.
+    assert.deepEqual([sand.sold, sand.stock, sand.buy], [4, 0, 8]);
+    assert.equal((await admin.request('/api/analytics/purchase?days=45')).status, 422);
+  });
+
+  it('metas por vendedor e plano de ação por mês; só o admin muda', async () => {
+    const saved = await admin.request('/api/analytics/goals', { method: 'PUT', body: { month: '2026-03', seller: 'Ana', amount: '1000' } });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.body.sellers.map((s) => [s.seller, s.goal, s.revenue]), [['Ana', 1000, 120], ['Bia', null, 60]]);
+    assert.equal(saved.body.days, 31);
+    const cleared = await admin.request('/api/analytics/goals', { method: 'PUT', body: { month: '2026-03', seller: 'Ana', amount: '' } });
+    assert.equal(cleared.body.sellers.find((s) => s.seller === 'Ana').goal, null);
+    assert.equal((await admin.request('/api/analytics/goals?month=2026-13')).status, 422);
+
+    const plan = await admin.request('/api/analytics/plan', { method: 'PUT', body: { month: '2026-03', body: 'Ligar para os clientes sumidos' } });
+    assert.deepEqual([plan.status, plan.body.body], [200, 'Ligar para os clientes sumidos']);
+    const operator = await ctx.loginAs('operator');
+    await ctx.pool.query("UPDATE users SET permissions = '{view_analytics}' WHERE role = 'operator'");
+    assert.equal((await operator.request('/api/analytics/plan?month=2026-03')).body.body, 'Ligar para os clientes sumidos');
+    assert.equal((await operator.request('/api/analytics/plan', { method: 'PUT', body: { month: '2026-03', body: 'x' } })).status, 403);
+  });
+
+  it('o sistema antigo é da primeira loja; o operador vê só a loja dele', async () => {
+    const first = await ctx.loginAs('operator');
+    const branch2 = (await admin.request('/api/branches', { method: 'POST', body: { name: 'Outra' } })).body.id;
+    const other = await ctx.loginAs('operator', { branchId: branch2 });
+    await ctx.pool.query("UPDATE users SET permissions = '{view_analytics}' WHERE role = 'operator'");
+    assert.equal((await first.request('/api/analytics?from=2026-03-01&to=2026-03-31')).body.totals.revenue, 180);
+    const { body } = await other.request(`/api/analytics?from=2026-03-01&to=2026-03-31&branch_id=`);
+    assert.deepEqual([body.totals.revenue, body.filters.branch_id], [0, branch2]);
+  });
+
+  it('filtra por origem: sistema antigo ou RVendas', async () => {
+    assert.equal((await board('&source=sic')).body.totals.revenue, 180);
+    assert.equal((await board('&source=rv')).body.totals.revenue, 0);
+    assert.equal((await board('&source=x')).status, 422);
+  });
+});

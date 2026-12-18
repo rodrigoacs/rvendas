@@ -2,7 +2,7 @@ import { createFilters, queryPage } from '../../db/sql.js';
 
 // Vendas do período com os filtros do painel; cada consulta abaixo agrega em cima dela.
 // legacyOnly, saleNumber e customer servem à aba "Sistema antigo" da tela Vendas.
-function facts({ from, to, seller, brand, productId, customerId, legacyOnly, saleNumber, customer }) {
+function facts({ from, to, seller, brand, productId, customerId, branchId, source, legacyOnly, saleNumber, customer }) {
   const f = createFilters();
   if (legacyOnly) f.add("sf.sale_key LIKE 'sic-%'");
   if (saleNumber) f.add("sf.sale_key = 'sic-' || ?", saleNumber);
@@ -13,6 +13,9 @@ function facts({ from, to, seller, brand, productId, customerId, legacyOnly, sal
   if (brand) f.add('p.brand = ?', brand);
   if (productId) f.add('sf.product_id = ?', productId);
   if (customerId) f.add('sf.customer_id = ?', customerId);
+  if (branchId) f.add('sf.branch_id = ?', branchId);
+  // Origem: sic (sistema antigo) ou rv (RVendas); a chave da venda começa com ela.
+  if (source) f.add("sf.sale_key LIKE ? || '-%'", source);
   return {
     params: f.params,
     cte: `WITH f AS MATERIALIZED (
@@ -73,6 +76,14 @@ export async function breakdown(db, filters, granularity) {
        (SELECT coalesce(json_agg(x ORDER BY x.hour), '[]') FROM (
           SELECT hour, sum(revenue) AS revenue, count(DISTINCT sale_key) AS sales
             FROM f WHERE hour IS NOT NULL GROUP BY 1) x) AS hours,
+       -- Matriz dia da semana × hora: onde o movimento se concentra.
+       (SELECT coalesce(json_agg(x), '[]') FROM (
+          SELECT extract(isodow FROM sold_on)::int AS day, hour, sum(revenue) AS revenue, count(DISTINCT sale_key) AS sales
+            FROM f WHERE hour IS NOT NULL GROUP BY 1, 2) x) AS matrix,
+       (SELECT coalesce(json_agg(x ORDER BY x.month), '[]') FROM (
+          SELECT to_char(date_trunc('month', sold_on), 'YYYY-MM') AS month, sum(revenue) AS revenue,
+                 count(DISTINCT sale_key) AS sales, count(DISTINCT sold_on) AS days, count(DISTINCT customer_id) AS customers
+            FROM f GROUP BY 1) x) AS months,
        (SELECT coalesce(json_agg(x), '[]') FROM (
           SELECT c.id, c.name, sum(f.revenue) AS revenue, count(DISTINCT f.sale_key) AS sales, max(f.sold_on) AS last_sale
             FROM f JOIN customers c ON c.id = f.customer_id
@@ -354,4 +365,102 @@ export async function bounds(db) {
   return (await db.query(
     "SELECT to_char(min(sold_on), 'YYYY-MM-DD') AS first, to_char(max(sold_on), 'YYYY-MM-DD') AS last FROM sales_facts",
   )).rows[0];
+}
+
+// ---------- Vendedores, clientes, compras, metas e plano ----------
+
+/** Faturamento e vendas por vendedor: para comparar com o período anterior. */
+export async function sellers(db, filters) {
+  const { cte, params } = facts(filters);
+  const { rows } = await db.query(
+    `${cte} SELECT seller AS name, sum(revenue) AS revenue, count(DISTINCT sale_key) AS sales FROM f GROUP BY seller`,
+    params,
+  );
+  return rows;
+}
+
+/**
+ * Clientes que compraram nos 12 meses até o fim do período, pela última compra: ativos (até 30 dias),
+ * atenção (31 a 90) e sem compra recente (mais de 90).
+ */
+export async function customerStatus(db, filters) {
+  const { cte, params } = facts({ ...filters, from: null });
+  const n = params.length;
+  const { rows } = await db.query(
+    `${cte}, last AS (
+       SELECT customer_id, $${n + 1}::date - max(sold_on) AS idle FROM f
+        WHERE customer_id IS NOT NULL AND sold_on > $${n + 1}::date - 365 GROUP BY customer_id)
+     SELECT count(*) FILTER (WHERE idle <= 30)::int AS active,
+            count(*) FILTER (WHERE idle BETWEEN 31 AND 90)::int AS attention,
+            count(*) FILTER (WHERE idle > 90)::int AS inactive
+       FROM last`,
+    [...params, filters.to],
+  );
+  return rows[0];
+}
+
+/**
+ * Quanto comprar: cada produto vendido no período, com a venda por dia (quantidade ÷ dias do
+ * período), o estoque de hoje, a cobertura (estoque ÷ venda por dia; sem estoque, zero) e a compra
+ * para cobrir `days` dias (venda por dia × dias − estoque positivo).
+ */
+export function purchase(db, filters, days, pagination) {
+  const { cte, params } = facts(filters);
+  const n = params.length;
+  return queryPage(db, {
+    sql: `${cte}, v AS (
+            SELECT product_id, product, brand, unit, sum(quantity) AS sold,
+                   sum(quantity) / ($${n + 2}::date - $${n + 1}::date + 1) AS per_day
+              FROM f GROUP BY product_id, product, brand, unit)
+          SELECT v.product_id AS id, v.product AS name, v.brand, v.unit, v.sold, round(v.per_day, 2) AS per_day,
+                 sl.stock, round(greatest(sl.stock, 0) / nullif(v.per_day, 0), 0) AS coverage_days,
+                 ceil(greatest(v.per_day * $${n + 3} - greatest(sl.stock, 0), 0)) AS buy
+            FROM v JOIN stock_levels sl ON sl.product_id = v.product_id`,
+    params: [...params, filters.from, filters.to, days],
+    order: 'buy DESC, sold DESC, id',
+  }, pagination);
+}
+
+/** Metas do mês: vendedores com venda no mês ou com meta, com o realizado. */
+export async function goals(db, month, branchId) {
+  const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  const { cte, params } = facts({ from: `${month}-01`, to: end, branchId });
+  const n = params.length;
+  const { rows } = await db.query(
+    `${cte}, done AS (SELECT seller, sum(revenue) AS revenue, count(DISTINCT sale_key) AS sales FROM f WHERE seller IS NOT NULL GROUP BY seller)
+     SELECT coalesce(d.seller, g.seller) AS seller, g.amount AS goal,
+            coalesce(d.revenue, 0) AS revenue, coalesce(d.sales, 0) AS sales
+       FROM done d FULL JOIN (SELECT * FROM seller_goals WHERE month = $${n + 1}::date) g ON g.seller = d.seller
+      ORDER BY revenue DESC, 1`,
+    [...params, `${month}-01`],
+  );
+  return rows;
+}
+
+export async function saveGoal(db, { seller, month, amount }, userId) {
+  if (amount === null) {
+    await db.query('DELETE FROM seller_goals WHERE seller = $1 AND month = $2', [seller, `${month}-01`]);
+    return;
+  }
+  await db.query(
+    `INSERT INTO seller_goals (seller, month, amount, updated_by) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (seller, month) DO UPDATE SET amount = $3, updated_by = $4, updated_at = now()`,
+    [seller, `${month}-01`, amount, userId],
+  );
+}
+
+export async function plan(db, month) {
+  const { rows } = await db.query(
+    `SELECT p.body, p.updated_at, u.name AS updated_by FROM action_plans p JOIN users u ON u.id = p.updated_by WHERE p.month = $1`,
+    [`${month}-01`],
+  );
+  return rows[0] ?? null;
+}
+
+export async function savePlan(db, month, body, userId) {
+  await db.query(
+    `INSERT INTO action_plans (month, body, updated_by) VALUES ($1, $2, $3)
+     ON CONFLICT (month) DO UPDATE SET body = $2, updated_by = $3, updated_at = now()`,
+    [`${month}-01`, body, userId],
+  );
 }
