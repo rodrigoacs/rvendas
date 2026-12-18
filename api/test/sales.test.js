@@ -76,6 +76,18 @@ describe('venda no balcão', () => {
     assert.equal((await admin.request(`/api/orders/${order}`, { method: 'PATCH', body: { discount: 101 } })).status, 422);
   });
 
+  it('o operador altera o preço do item para cima ou para baixo; a venda guarda o preço da tabela', async () => {
+    const p = await product({ price: 100 });
+    const order = await open();
+    const item = (await addItem(operator, order, { product_id: p, quantity: 2 })).body.items[0];
+    const patch = (unit_price) => operator.request(`/api/orders/${order}/items/${item.id}`, { method: 'PATCH', body: { quantity: 2, unit_price } });
+    const down = await patch('80,50');
+    assert.equal(down.status, 200);
+    assert.deepEqual([down.body.items[0].unit_price, down.body.items[0].list_price, down.body.total], [80.5, 100, 161]);
+    assert.equal((await patch(120)).body.total, 240);
+    assert.equal((await patch(-1)).status, 422);
+  });
+
   it('pagamentos têm de fechar o total', async () => {
     const p = await product({ price: 10 });
     const order = await open();

@@ -135,6 +135,8 @@ function validateItem(body, { partial, terms = [] }) {
   }
   v.decimal('quantity', { required: true, greaterThan: 0, places: 3, max: 999_999 });
   v.decimal('discount', { min: 0, places: 2, max: 9_999_999_999 });
+  // Preço cobrado diferente da tabela, para cima ou para baixo. Liberado ao operador a pedido do dono.
+  if (partial) v.decimal('unit_price', { min: 0, places: 2, max: 9_999_999_999 });
   return v.finish();
 }
 

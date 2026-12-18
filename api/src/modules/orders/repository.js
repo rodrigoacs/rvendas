@@ -119,19 +119,20 @@ export async function saveTotals(db, id, { subtotal, discount, total }) {
 
 export async function insertItem(db, { orderId, product, priceTerm, price, quantity, discount }) {
   await db.query(
-    `INSERT INTO order_items (order_id, product_id, price_term, quantity, unit_price, unit_cost, discount, total)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 0)`,
+    `INSERT INTO order_items (order_id, product_id, price_term, quantity, unit_price, list_price, unit_cost, discount, total)
+     VALUES ($1, $2, $3, $4, $5, $5, $6, $7, 0)`,
     [orderId, product.id, priceTerm, quantity, price, product.cost, discount],
   );
 }
 
-export async function updateItem(db, itemId, { quantity, discount, total, allocated_discount }) {
+export async function updateItem(db, itemId, { quantity, discount, total, allocated_discount, unit_price }) {
   await db.query(
     `UPDATE order_items
         SET quantity = coalesce($2, quantity), discount = coalesce($3, discount),
-            total = coalesce($4, total), allocated_discount = coalesce($5, allocated_discount)
+            total = coalesce($4, total), allocated_discount = coalesce($5, allocated_discount),
+            unit_price = coalesce($6, unit_price)
       WHERE id = $1`,
-    [itemId, quantity, discount, total, allocated_discount],
+    [itemId, quantity, discount, total, allocated_discount, unit_price],
   );
 }
 

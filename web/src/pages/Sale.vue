@@ -10,7 +10,7 @@ import Autocomplete from '../components/Autocomplete.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { addressFilled, addressLine, emptyAddress } from '../composables/address.js';
-import { document, fieldError, money, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
+import { decimal, document, fieldError, money, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -337,9 +337,23 @@ async function cancel() {
                     <tr v-for="item in order.data.value.items" :key="item.id">
                       <td>
                         {{ withBrand(item) }}<br />
-                        <small class="muted num">
-                          {{ itemCode(item) }} · {{ money(item.unit_price) }} / {{ item.unit }}
-                        </small>
+                        <span class="price-line muted num">
+                          {{ itemCode(item) }} · R$
+                          <input
+                            class="price"
+                            :value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
+                            inputmode="decimal" enterkeyhint="done"
+                            :aria-label="`Preço de ${item.name} por ${item.unit}`"
+                            :aria-invalid="errorIn(`item-${item.id}-unit_price`, 'unit_price') ? 'true' : undefined"
+                            :aria-describedby="errorIn(`item-${item.id}-unit_price`, 'unit_price') ? `error-${item.id}-unit_price` : undefined"
+                            @change="changeItem(item, 'unit_price', $event.target.value)"
+                          />
+                          / {{ item.unit }}
+                          <template v-if="Number(item.list_price) !== Number(item.unit_price)"> · tabela {{ money(item.list_price) }}</template>
+                        </span>
+                        <p v-if="errorIn(`item-${item.id}-unit_price`, 'unit_price')" :id="`error-${item.id}-unit_price`" class="cell-error" role="alert">
+                          {{ errorIn(`item-${item.id}-unit_price`, 'unit_price') }}
+                        </p>
                       </td>
                       <td>
                         <input
@@ -712,6 +726,18 @@ async function cancel() {
   .items td.wide-only {
     display: none;
   }
+}
+
+.price-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.875em;
+}
+.items input.price {
+  width: 6.5em;
+  text-align: right;
 }
 
 .notes summary {
