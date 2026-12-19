@@ -4,6 +4,12 @@
 #
 # O banco é o PostgreSQL do próprio servidor (preparado com scripts/setup-db.sh). O api/.env de
 # produção aponta para ele: DATABASE_URL=postgres://rvendas:<senha>@host.docker.internal:5432/rvendas
+#
+# Dev (dev.rvendas.com) é outra cópia do repositório na VPS, na branch dev, com um .env na raiz:
+#   COMPOSE_PROJECT_NAME=rvendas-dev
+#   WEB_ALIAS=rvendas-dev-web
+# e um api/.env apontando para o banco rvendas_dev. Sem o WEB_ALIAS próprio, o nginx dividiria as
+# visitas do rvendas.com entre os dois `web`.
 name: rvendas
 
 services:
@@ -28,7 +34,7 @@ services:
     networks:
       interna:
       proxy:
-        aliases: [rvendas-web]
+        aliases: ["${WEB_ALIAS:-rvendas-web}"]
 
 networks:
   interna:
