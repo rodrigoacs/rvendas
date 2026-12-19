@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RVendas: teste das teclas de atalho</title>
+<style>
+  :root { font: 17px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif; color: #1d1d1f; background: #f2f2f7; }
+  body { margin: 0; padding: 2rem; }
+  main { max-width: 46rem; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: .6rem 1rem; border-bottom: .5px solid #d2d2d7; }
+  th { font-size: .88rem; color: #6e6e73; font-weight: 600; }
+  kbd { font: inherit; font-weight: 600; }
+  .ok { color: #1f7a35; font-weight: 600; }
+  .bad { color: #d70015; font-weight: 600; }
+  input { font: inherit; padding: .5rem; width: 100%; box-sizing: border-box; border: 1px solid #8e8e93; border-radius: 10px; margin: 1rem 0; }
+  input:focus-visible { outline: 3px solid #6c6f73; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Teste das teclas de atalho</h1>
+  <p>Abra este arquivo no Chrome e no Edge do computador do caixa. Clique no campo abaixo e aperte cada tecla da tabela, uma de cada vez. Depois de cada tecla, clique de novo no campo.</p>
+  <p>Se a tecla aparecer como <span class="bad">o navegador tomou</span>, ou se a página recarregar, mudar de tela ou abrir algum menu, a tecla não serve. Mande uma foto da tabela.</p>
+  <label for="field">Campo de produto (foco aqui)</label>
+  <input id="field" autocomplete="off" autofocus>
+  <table>
+    <thead><tr><th>Ação</th><th>Tecla</th><th>Resultado</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p id="browser"></p>
+</main>
+<script>
+  // Teclas de D9 em docs/ux-leis.md: a principal e a alternativa de cada ação.
+  const KEYS = [
+    ['Produto', 'F2'], ['Produto (alternativa, fora do campo)', '/'],
+    ['Cliente', 'F4'], ['Cliente (alternativa)', 'Alt+C'],
+    ['Desconto', 'F6'], ['Desconto (alternativa)', 'Alt+X'],
+    ['Receber', 'F8'], ['Receber (alternativa)', 'Alt+R'],
+    ['Finalizar', 'F10'], ['Finalizar (alternativa)', 'Ctrl+Enter'],
+    ['Imprimir notinha', 'Ctrl+P'], ['Imprimir (alternativa)', 'F9'],
+    ['Limpar', 'Escape'],
+  ];
+  const name = (e) => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.key.length === 1 ? e.key.toUpperCase() : e.key].filter(Boolean).join('+');
+  const rows = document.getElementById('rows');
+  const cells = {};
+  for (const [action, key] of KEYS) {
+    const tr = rows.insertRow();
+    tr.insertCell().textContent = action;
+    tr.insertCell().innerHTML = `<kbd>${key === '/' ? '/' : key}</kbd>`;
+    cells[key.toUpperCase()] = tr.insertCell();
+    cells[key.toUpperCase()].textContent = 'não testada';
+  }
+  let last = null;
+  document.addEventListener('keydown', (e) => {
+    const key = name(e).toUpperCase();
+    const cell = cells[key];
+    if (!cell) return;
+    e.preventDefault();
+    last = cell;
+    cell.className = 'ok';
+    cell.textContent = 'a página recebeu';
+    // Se o navegador levar o foco (barra de endereço, menu), a janela perde o foco logo depois.
+    setTimeout(() => (last = null), 400);
+  });
+  window.addEventListener('blur', () => {
+    if (!last) return;
+    last.className = 'bad';
+    last.textContent = 'o navegador tomou';
+  });
+  document.getElementById('browser').textContent = `Navegador: ${navigator.userAgent}`;
+</script>
+</body>
+</html>
