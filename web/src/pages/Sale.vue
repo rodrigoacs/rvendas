@@ -1,6 +1,7 @@
 <script setup>
 // Venda no balcão. Toda mudança vai para a API, que recalcula e devolve o pedido inteiro:
-// a tela nunca calcula total por conta própria, só o troco e o quanto falta pagar.
+// a tela nunca calcula total por conta própria, só o troco e o quanto falta pagar. Enquanto a API
+// responde, nada trava: a linha mostra "salvando" e o total troca quando a resposta chega (D3).
 import { computed, nextTick, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
@@ -9,11 +10,16 @@ import AppDialog from '../components/AppDialog.vue';
 import Autocomplete from '../components/Autocomplete.vue';
 import BarcodeScanner from '../components/BarcodeScanner.vue';
 import FormField from '../components/FormField.vue';
+import IconButton from '../components/IconButton.vue';
+import Kbd from '../components/Kbd.vue';
 import LoadState from '../components/LoadState.vue';
+import QuantityStepper from '../components/QuantityStepper.vue';
 import { addressFilled, addressLine, emptyAddress } from '../composables/address.js';
-import { decimal, document, fieldError, money, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
+import { decimal, document, fieldError, money, parseMoneyInput, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
+import { parseCodeEntry } from '../composables/productEntry.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
+import { useShortcuts } from '../composables/useShortcuts.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -33,14 +39,22 @@ const terms = useLoader(
 
 const STATUS_LABELS = { completed: 'finalizada', canceled: 'cancelada' };
 const notice = ref(null);
-// Pedidos à API em andamento: o total ainda vai mudar, então a tela avisa e não deixa finalizar.
+// Pedidos à API em andamento. Vão em fila: cada resposta traz o pedido inteiro, e uma resposta
+// velha chegando depois de uma nova desfaria a mudança. Finalizar entra na mesma fila, então
+// espera as gravações pendentes sem precisar travar o botão.
 const pending = ref(0);
+let queue = Promise.resolve();
+function run(fn, options) {
+  pending.value++;
+  const task = queue.then(() => exec(fn, options));
+  queue = task.catch(() => {});
+  return task;
+}
 
 // `errorAt` diz onde o erro aparece (perto do campo ou do botão); sem ele, vai para o topo.
-async function run(fn, { errorAt, input } = {}) {
+async function exec(fn, { errorAt, input } = {}) {
   notice.value = null;
   removed.value = null;
-  pending.value++;
   try {
     order.data.value = await fn();
     return true;
@@ -75,7 +89,7 @@ const productSearch = ref(null);
 const selected = ref(null);
 const brands = ref([]); // o mesmo produto (mesmo nome) em todas as marcas
 const term = ref('cash'); // a condição fica escolhida para os próximos itens: a venda costuma sair toda nela
-const newQuantity = ref('1');
+const newQuantity = ref(1);
 let lookup = null; // busca por código em andamento: o Enter seguinte espera por ela
 
 // Sem preço próprio na condição, vale o à vista (a API faz a mesma conta).
@@ -102,7 +116,7 @@ function showError(e) {
 // A busca não traz os preços por condição: o detalhe traz. As marcas vêm dos produtos de mesmo nome.
 async function select(product) {
   notice.value = null;
-  newQuantity.value = '1';
+  newQuantity.value = 1;
   try {
     const [full, same] = await Promise.all([
       product.prices ? product : api.get(`/products/${product.id}`),
@@ -115,6 +129,16 @@ async function select(product) {
   }
 }
 
+// Vindo da Nova venda com um produto escolhido pela busca (?product=&quantity=): abre para conferir.
+if (route.query.product) {
+  const { product, quantity } = route.query;
+  router.replace({ query: {} });
+  api.get(`/products/${product}`).then(async (p) => {
+    await select(p);
+    newQuantity.value = parseNumber(String(quantity ?? 1)) || 1;
+  }, showError);
+}
+
 async function pickBrand(productId) {
   try {
     selected.value = await api.get(`/products/${productId}`);
@@ -123,19 +147,34 @@ async function pickBrand(productId) {
   }
 }
 
-async function findByCode(code) {
+// Linhas que acabaram de entrar pelo código e ainda esperam a API: aparecem na hora, com "salvando".
+const adding = ref([]);
+let addingKey = 0;
+
+// Código exato (leitor ou digitado com Enter) entra direto com a quantidade, na condição atual (D2).
+// Sem preço nessa condição, ou se a API recusar, o produto fica escolhido para conferir.
+async function addByCode(text) {
+  const { quantity, code } = parseCodeEntry(text);
+  let product;
   try {
-    await select(await api.get(`/products/code/${encodeURIComponent(code)}`));
+    product = await api.get(`/products/code/${encodeURIComponent(code)}`);
   } catch (e) {
     notice.value = { type: 'error', text: e.status === 404 ? `Nenhum produto com o código ${code}. Confira o código ou digite parte do nome.` : e.message };
+    return;
   }
+  if (priceFor(product, term.value) == null) return select(product);
+  const row = { key: ++addingKey, name: withBrand(product), sku: product.sku, unit: product.unit, price: priceFor(product, term.value), quantity };
+  adding.value.push(row);
+  const ok = await run(() => api.post(`/orders/${id}/items`, { product_id: product.id, price_term: term.value, quantity }));
+  adding.value = adding.value.filter((r) => r !== row);
+  if (!ok) await select(product);
 }
 
-// Enter sem sugestão escolhida: com texto, é um código (leitor ou digitado) e só seleciona;
-// com o campo vazio, adiciona o produto que já está selecionado.
+// Enter sem sugestão escolhida: com texto, é um código e entra direto; com o campo vazio,
+// adiciona o produto que já está escolhido para conferir.
 async function onConfirm(text) {
   if (text) {
-    lookup = findByCode(text);
+    lookup = addByCode(text);
     await lookup;
     lookup = null;
   } else {
@@ -151,14 +190,23 @@ async function addSelected() {
   const ok = await run(() => api.post(`/orders/${id}/items`, body));
   if (ok) {
     selected.value = null;
-    newQuantity.value = '1';
+    newQuantity.value = 1;
   }
   await nextTick();
   productSearch.value?.focus();
 }
 
-const changeItem = (item, field, value) =>
-  run(() => api.patch(`/orders/${id}/items/${item.id}`, { [field]: value }), { errorAt: `item-${item.id}-${field}`, input: value });
+// Item com gravação pendente mostra "salvando"; item aberto mostra preço e desconto para ajustar.
+const savingItems = ref(new Set());
+const openItem = ref(null);
+async function changeItem(item, field, value) {
+  savingItems.value = new Set(savingItems.value).add(item.id);
+  const ok = await run(() => api.patch(`/orders/${id}/items/${item.id}`, { [field]: value }), { errorAt: `item-${item.id}-${field}`, input: value });
+  const rest = new Set(savingItems.value);
+  rest.delete(item.id);
+  savingItems.value = rest;
+  return ok;
+}
 // O botão some com a linha: o foco volta ao campo de produto para o leitor continuar funcionando.
 // Remover é na hora, sem "tem certeza?": o aviso oferece Desfazer, que põe o item de volta com a
 // mesma condição, quantidade e desconto.
@@ -177,6 +225,55 @@ async function undoRemove() {
 }
 const changeOrder = (body, errorAt) => run(() => api.patch(`/orders/${id}`, body), { errorAt, input: errorAt && body[errorAt] });
 
+// Desconto e taxa de entrega aceitam "R$ 5", "5,50" e, no desconto, "5%" do subtotal. O valor
+// entendido aparece embaixo do campo; o limite de desconto continua sendo conferido na API.
+// Desconto em %: o campo continua mostrando "5%" (e o valor entendido ao lado) enquanto o subtotal
+// for o mesmo da conta; mudou o subtotal, o desconto é o valor fixo que a API guardou.
+const discountPercent = ref(null);
+const percentShown = computed(() => {
+  const o = order.data.value;
+  return discountPercent.value && Number(o.discount) > 0 && Number(o.subtotal) === discountPercent.value.subtotal ? discountPercent.value.text : null;
+});
+async function changeMoney(field, text) {
+  const subtotal = Number(order.data.value.subtotal);
+  const r = parseMoneyInput(text, field === 'discount' ? { percentOf: subtotal } : {});
+  if (r.error) {
+    notice.value = { type: 'error', text: r.error, error: { fields: { [field]: r.error } }, errorAt: field, input: text };
+    return;
+  }
+  if (field === 'discount') discountPercent.value = r.label ? { text: String(text).replace(/\s/g, ''), subtotal } : null;
+  await changeOrder({ [field]: r.value }, field);
+}
+
+// ---------- Teclado: os atalhos de PDV (tabela em useShortcuts.js) ----------
+const customerSearch = ref(null);
+const customerOpen = ref(false);
+async function openCustomer() {
+  customerOpen.value = true;
+  await nextTick();
+  customerSearch.value?.focus();
+}
+async function pickCustomer(customerId) {
+  if (await changeOrder({ customer_id: customerId })) customerOpen.value = false;
+}
+const discountInput = ref(null);
+const methodsGroup = ref(null);
+const finishSale = () => completeButton.value && !completeButton.value.disabled && complete();
+const focusFirstMethod = () => methodsGroup.value?.querySelector('button:not(:disabled)')?.focus();
+function clearEntry() {
+  selected.value = null;
+  productSearch.value?.clear();
+  productSearch.value?.focus();
+}
+useShortcuts({
+  product: () => productSearch.value?.focus(),
+  customer: openCustomer,
+  discount: () => discountInput.value?.focus(),
+  receive: focusFirstMethod,
+  finish: finishSale,
+  clear: clearEntry,
+});
+
 // ---------- Cliente ----------
 const registerOpen = ref(false);
 const blankCustomer = () => ({ type: 'PF', name: '', document: '', mobile: '' });
@@ -189,7 +286,7 @@ async function registerCustomer() {
   try {
     const body = { ...newCustomer.value, ...(addressFilled(newAddress.value) && { addresses: [newAddress.value] }) };
     const customer = await api.post('/customers', body);
-    await changeOrder({ customer_id: customer.id });
+    await pickCustomer(customer.id);
     registerOpen.value = false;
     newCustomer.value = blankCustomer();
     newAddress.value = emptyAddress();
@@ -202,6 +299,15 @@ async function registerCustomer() {
 const payments = ref([]);
 const total = computed(() => order.data.value?.total ?? 0);
 const hasItems = computed(() => order.data.value?.items.length > 0);
+// "3 itens · 6 unidades": as unidades só somam quando tudo é contado inteiro (metro e quilo não somam).
+const itemsTitle = computed(() => {
+  const items = order.data.value?.items ?? [];
+  const n = items.length + adding.value.length;
+  const text = `${n} ${n === 1 ? 'item' : 'itens'}`;
+  const qs = items.map((i) => Number(i.quantity));
+  const units = qs.every(Number.isInteger) ? qs.reduce((a, b) => a + b, 0) : 0;
+  return units > n ? `${text} · ${units} unidades` : text;
+});
 const paid = computed(() => payments.value.reduce((t, p) => t + Math.round((parseNumber(p.amount) || 0) * 100), 0) / 100);
 const remaining = computed(() => Math.round((total.value - paid.value) * 100) / 100);
 const change = (p) => {
@@ -214,7 +320,9 @@ const receivedInput = ref(null);
 const completeButton = ref(null);
 
 // Um toque por forma: lança o que falta pagar nela. Dinheiro já leva o foco para o valor recebido.
+// Com uma forma só e o pagamento fechado, tocar outra troca a forma (escolheu Pix por engano).
 async function receive(method) {
+  if (remaining.value <= 0 && payments.value.length === 1) payments.value = [];
   payments.value.push({ method, amount: remaining.value.toFixed(2).replace('.', ','), amount_received: '' });
   await nextTick();
   if (method === 'cash') receivedInput.value?.focus();
@@ -233,7 +341,7 @@ async function complete({ force = false } = {}) {
   };
   const ok = await run(() => api.post(`/orders/${id}/complete`, body), { errorAt: 'complete' });
   completing.value = false;
-  if (ok) router.push({ name: 'order', params: { id }, query: { completed: 1 } });
+  if (ok) router.push({ name: 'sale-done', params: { id } });
   else forceOpen.value = false;
 }
 
@@ -246,37 +354,47 @@ async function cancel() {
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'sale' }" class="back">Vendas em aberto</RouterLink>
   <LoadState :loading="order.loading.value && !order.data.value" :error="!order.data.value ? order.error.value : null" @retry="order.reload">
     <template v-if="order.data.value">
-      <div class="page-header">
+      <div v-if="order.data.value.status !== 'open'">
         <h1>Venda nº {{ order.data.value.number }}</h1>
-        <RouterLink v-if="order.data.value.status === 'open'" :to="{ name: 'receipt', params: { id } }" class="button" target="_blank">Imprimir orçamento</RouterLink>
+        <div class="notice warning">
+          Esta venda está {{ STATUS_LABELS[order.data.value.status] }} e não pode mais mudar.
+          <RouterLink :to="{ name: 'order', params: { id } }">Ver a venda</RouterLink>
+        </div>
       </div>
 
-      <div v-if="order.data.value.status !== 'open'" class="notice warning">
-        Esta venda está {{ STATUS_LABELS[order.data.value.status] }} e não pode mais mudar.
-        <RouterLink :to="{ name: 'order', params: { id } }">Ver a venda</RouterLink>
-      </div>
-
-      <template v-else>
-        <div v-if="notice && !notice.errorAt" class="notice" :class="notice.type" role="alert">{{ notice.text }}</div>
-        <div v-if="removed" class="notice undo" role="status">
+      <div v-else class="sale">
+        <div v-if="notice && !notice.errorAt" class="notice top-notice" :class="notice.type" role="alert">{{ notice.text }}</div>
+        <div v-if="removed" class="notice undo top-notice" role="status">
           <span>{{ withBrand(removed) }} saiu da venda.</span>
           <button type="button" @click="undoRemove">Desfazer</button>
         </div>
 
+        <!-- Número, cliente (consumidor final por padrão, F4 troca) e orçamento numa linha só. -->
+        <header class="sale-head">
+          <h1>Venda nº {{ order.data.value.number }}</h1>
+          <p class="sale-customer">
+            <template v-if="order.data.value.customer">{{ order.data.value.customer.name }} · <button type="button" class="link" @click="openCustomer">Trocar cliente</button></template>
+            <template v-else>Consumidor final · <button type="button" class="link" @click="openCustomer">Cliente</button></template>
+            <Kbd action="customer" />
+          </p>
+          <RouterLink :to="{ name: 'receipt', params: { id } }" class="head-link" target="_blank">Imprimir orçamento</RouterLink>
+        </header>
+
         <div class="columns">
           <div class="main">
-            <!-- Entrada de produto: busca ou leitor escolhe; Adicionar (ou Enter de novo) põe na venda. -->
+            <!-- Entrada de produto: código entra direto (D2); nome abre o produto para conferir. -->
             <section class="block entry" aria-labelledby="entry-title">
               <h2 id="entry-title" class="visually-hidden">Adicionar produto</h2>
+              <div class="entry-line">
               <Autocomplete
                 ref="productSearch"
                 label="Produto"
+                hide-label
                 path="/products"
-                placeholder="Código de barras, SKU ou nome"
-                hint="Leia o código ou escolha na lista. Confira o produto abaixo e toque em Adicionar (ou Enter de novo)."
+                placeholder="Código ou nome do produto"
+                hint="Código lido entra direto. 3*CIM-50 lança três."
                 autofocus
                 @select="select"
                 @confirm="onConfirm"
@@ -290,27 +408,37 @@ async function cancel() {
                     <strong class="num">{{ money(item.price) }}</strong>
                   </span>
                 </template>
+                <template #end><Kbd action="product" /></template>
               </Autocomplete>
-              <BarcodeScanner @detected="findByCode" />
+              <BarcodeScanner compact continuous class="camera" @detected="onConfirm" />
+              </div>
 
+              <!-- Produto escolhido pelo nome: a mesma linha de um item da venda, para conferir antes de pôr. -->
               <form v-if="selected" class="selected" aria-label="Produto escolhido" @submit.prevent="addSelected">
-                <div class="selected-info" aria-live="polite">
-                  <strong class="selected-name">{{ withBrand(selected) }}</strong>
-                  <span class="muted num">
-                    {{ selected.sku }} · {{ selectedPrice == null ? 'sem preço nesta condição' : `${money(selectedPrice)} / ${selected.unit}` }}
-                  </span>
-                  <span class="num" :class="{ 'negative-value': selected.stock <= 0 }">
-                    Estoque: {{ qty(selected.stock, selected.unit) }}{{ selected.stock <= 0 ? ' (sem estoque no sistema)' : '' }}
-                  </span>
+                <div class="selected-line">
+                  <div class="selected-info" aria-live="polite">
+                    <strong class="item-name">{{ withBrand(selected) }}</strong>
+                    <span class="item-meta muted num">
+                      {{ selected.sku }} · {{ selectedPrice == null ? 'sem preço' : `${money(selectedPrice)} / ${selected.unit}` }} · estoque {{ qty(selected.stock, selected.unit) }}
+                    </span>
+                    <span v-if="selectedPrice == null || selected.stock <= 0" class="flags">
+                      <span v-if="selectedPrice == null" class="badge warning">sem preço nesta condição</span>
+                      <span v-if="selected.stock <= 0" class="badge warning">sem estoque no sistema</span>
+                    </span>
+                  </div>
+                  <QuantityStepper :value="newQuantity" :unit="selected.unit" :label="withBrand(selected)" @change="(q) => (newQuantity = q)" />
+                  <button type="submit" class="primary add" :disabled="selectedPrice == null">Adicionar</button>
+                  <IconButton icon="close" :label="`Descartar ${withBrand(selected)}`" class="discard" @click="(selected = null), productSearch?.focus()" />
                 </div>
-                <div class="add-row">
-                  <div v-if="brands.length > 1" class="field brand">
+                <!-- Marca e condição no mesmo bloco cinza da quantidade: rótulo pequeno dentro, valor em negrito. -->
+                <div v-if="brands.length > 1 || terms.data.value?.length > 1" class="options">
+                  <div v-if="brands.length > 1" class="picker">
                     <label for="new-brand">Marca</label>
                     <select id="new-brand" :value="selected.id" @change="pickBrand($event.target.value)">
                       <option v-for="p in brands" :key="p.id" :value="p.id">{{ brandLabel(p) }}</option>
                     </select>
                   </div>
-                  <div class="field term">
+                  <div v-if="terms.data.value?.length > 1" class="picker">
                     <label for="new-term">Condição</label>
                     <select id="new-term" v-model="term">
                       <option v-for="t in terms.data.value" :key="t.code" :value="t.code" :disabled="priceFor(selected, t.code) == null">
@@ -318,92 +446,77 @@ async function cancel() {
                       </option>
                     </select>
                   </div>
-                  <div class="field qty">
-                    <label for="new-qty">Qtd. ({{ selected.unit }})</label>
-                    <input id="new-qty" v-model="newQuantity" class="num" inputmode="decimal" autocomplete="off" enterkeyhint="done" />
-                  </div>
-                  <button type="submit" class="tinted add" :disabled="selectedPrice == null">Adicionar</button>
-                  <button type="button" class="link" @click="(selected = null), productSearch?.focus()">Limpar</button>
                 </div>
               </form>
             </section>
 
             <!-- Itens da venda -->
-            <section aria-labelledby="items-title">
-              <h2 id="items-title" class="items-title">
-                Itens <span v-if="hasItems" class="muted">{{ order.data.value.items.length }}</span>
-              </h2>
-              <div v-if="!hasItems" class="block empty muted">
-                Nenhum produto ainda. Leia o código de barras ou digite o nome no campo Produto.
-              </div>
-              <div v-else class="table-scroll">
-                <table class="items">
-                  <thead>
-                    <tr><th>Produto</th><th>Qtd.</th><th class="wide-only">Desconto (R$)</th><th class="right">Total</th><th><span class="visually-hidden">Remover</span></th></tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="item in order.data.value.items" :key="item.id">
-                      <td>
-                        {{ withBrand(item) }}<br />
-                        <span class="price-line muted num">
-                          {{ itemCode(item) }} ·
-                          <template v-if="!can('change_price')">{{ money(item.unit_price) }}</template>
-                          <template v-else>R$</template>
-                          <input
-                            v-if="can('change_price')"
-                            class="price"
-                            :value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
-                            inputmode="decimal" enterkeyhint="done"
-                            :aria-label="`Preço de ${item.name} por ${item.unit}`"
-                            :aria-invalid="errorIn(`item-${item.id}-unit_price`, 'unit_price') ? 'true' : undefined"
-                            :aria-describedby="errorIn(`item-${item.id}-unit_price`, 'unit_price') ? `error-${item.id}-unit_price` : undefined"
-                            @change="changeItem(item, 'unit_price', $event.target.value)"
-                          />
-                          / {{ item.unit }}
-                          <template v-if="Number(item.list_price) !== Number(item.unit_price)"> · tabela {{ money(item.list_price) }}</template>
-                        </span>
-                        <p v-if="errorIn(`item-${item.id}-unit_price`, 'unit_price')" :id="`error-${item.id}-unit_price`" class="cell-error" role="alert">
-                          {{ errorIn(`item-${item.id}-unit_price`, 'unit_price') }}
-                        </p>
-                      </td>
-                      <td>
-                        <input
-                          class="short"
-                          :value="draft(`item-${item.id}-quantity`) ?? item.quantity"
-                          inputmode="decimal" enterkeyhint="done"
-                          :aria-label="`Quantidade de ${item.name} (${item.unit})`"
-                          :aria-invalid="errorIn(`item-${item.id}-quantity`, 'quantity') ? 'true' : undefined"
-                          :aria-describedby="errorIn(`item-${item.id}-quantity`, 'quantity') ? `error-${item.id}-quantity` : undefined"
-                          @change="changeItem(item, 'quantity', $event.target.value)"
-                        />
-                        <p v-if="errorIn(`item-${item.id}-quantity`, 'quantity')" :id="`error-${item.id}-quantity`" class="cell-error" role="alert">
-                          {{ errorIn(`item-${item.id}-quantity`, 'quantity') }}
-                        </p>
-                      </td>
-                      <td class="wide-only">
-                        <input
-                          class="short"
-                          :value="draft(`item-${item.id}-discount`) ?? (item.discount || '')"
-                          inputmode="decimal" enterkeyhint="done"
-                          placeholder="0,00"
-                          :aria-label="`Desconto em reais de ${item.name}`"
-                          :aria-invalid="errorIn(`item-${item.id}-discount`, 'discount') ? 'true' : undefined"
-                          :aria-describedby="errorIn(`item-${item.id}-discount`, 'discount') ? `error-${item.id}-discount` : undefined"
-                          @change="changeItem(item, 'discount', $event.target.value || 0)"
-                        />
-                        <p v-if="errorIn(`item-${item.id}-discount`, 'discount')" :id="`error-${item.id}-discount`" class="cell-error" role="alert">
-                          {{ errorIn(`item-${item.id}-discount`, 'discount') }}
-                        </p>
-                      </td>
-                      <td class="right"><strong>{{ money(item.total) }}</strong></td>
-                      <td><button type="button" class="link destructive" :aria-label="`Remover ${item.name}`" @click="removeItem(item)">Remover</button></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+            <section class="items-card" aria-labelledby="items-title">
+              <h2 id="items-title" class="items-title"><span class="mobile-only">Venda nº {{ order.data.value.number }} · </span>{{ hasItems || adding.length ? itemsTitle : 'Nenhum item' }}</h2>
+              <p v-if="!hasItems && !adding.length" class="empty muted">Leia o código de barras ou digite o nome do produto no campo acima.</p>
+              <ul v-else class="items" role="list">
+                <li v-for="item in order.data.value.items" :key="item.id" class="item" :class="{ open: openItem === item.id }">
+                  <!-- Tocar no nome abre preço e desconto do item; a linha fica com o que se mexe sempre. -->
+                  <button
+                    type="button"
+                    class="item-main"
+                    :aria-expanded="openItem === item.id"
+                    :aria-controls="`item-panel-${item.id}`"
+                    @click="openItem = openItem === item.id ? null : item.id"
+                  >
+                    <span class="item-name">{{ withBrand(item) }}</span>
+                    <span class="item-meta muted num">
+                      {{ itemCode(item) }} · {{ money(item.unit_price) }} / {{ item.unit }}
+                      <template v-if="Number(item.discount)"> · desconto {{ money(item.discount) }}</template>
+                      <span v-if="savingItems.has(item.id)" class="saving"> · ● salvando</span>
+                    </span>
+                  </button>
+                  <QuantityStepper :value="item.quantity" :unit="item.unit" :label="withBrand(item)" @change="(q) => changeItem(item, 'quantity', q)" />
+                  <strong class="item-total num">{{ money(item.total) }}</strong>
+                  <IconButton icon="trash" :label="`Remover ${withBrand(item)}`" class="item-remove" @click="removeItem(item)" />
+                  <p v-if="errorIn(`item-${item.id}-quantity`, 'quantity')" class="cell-error item-error" role="alert">
+                    {{ errorIn(`item-${item.id}-quantity`, 'quantity') }}
+                  </p>
+                  <div v-if="openItem === item.id" :id="`item-panel-${item.id}`" class="item-panel">
+                    <FormField v-if="can('change_price')" v-slot="f" :label="`Preço por ${item.unit} (R$)`" :error="errorIn(`item-${item.id}-unit_price`, 'unit_price')">
+                      <input
+                        :id="f.id"
+                        class="short"
+                        :value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
+                        inputmode="decimal"
+                        enterkeyhint="done"
+                        :aria-invalid="f.invalid"
+                        :aria-describedby="f.describedby"
+                        @change="changeItem(item, 'unit_price', $event.target.value)"
+                      />
+                    </FormField>
+                    <FormField v-slot="f" label="Desconto no item (R$)" :error="errorIn(`item-${item.id}-discount`, 'discount')">
+                      <input
+                        :id="f.id"
+                        class="short"
+                        :value="draft(`item-${item.id}-discount`) ?? (Number(item.discount) ? decimal(item.discount) : '')"
+                        inputmode="decimal"
+                        enterkeyhint="done"
+                        placeholder="0,00"
+                        :aria-invalid="f.invalid"
+                        :aria-describedby="f.describedby"
+                        @change="changeItem(item, 'discount', $event.target.value || 0)"
+                      />
+                    </FormField>
+                    <p v-if="Number(item.list_price) !== Number(item.unit_price)" class="muted">Preço de tabela {{ money(item.list_price) }}.</p>
+                  </div>
+                </li>
+                <li v-for="row in adding" :key="`adding-${row.key}`" class="item">
+                  <span class="item-main">
+                    <span class="item-name">{{ row.name }}</span>
+                    <span class="item-meta muted num">{{ row.sku }} · {{ money(row.price) }} / {{ row.unit }} <span class="saving">· ● salvando</span></span>
+                  </span>
+                  <span class="item-qty num">{{ qty(row.quantity, row.unit) }}</span>
+                </li>
+              </ul>
             </section>
 
-            <details class="block notes" :open="!!order.data.value.notes">
+            <details class="notes" :open="!!order.data.value.notes">
               <summary>Observações para a notinha</summary>
               <FormField v-slot="f" label="Observações" :error="errorIn('notes', 'notes')">
                 <textarea :id="f.id" :value="draft('notes') ?? order.data.value.notes ?? ''" :aria-invalid="f.invalid" :aria-describedby="f.describedby" @change="changeOrder({ notes: $event.target.value }, 'notes')" />
@@ -411,132 +524,128 @@ async function cancel() {
             </details>
           </div>
 
-          <aside class="summary" aria-label="Total e pagamento">
-            <!-- Total e pagamento: o foco da tela. -->
-            <section id="billing" class="block billing">
-              <div class="price-tag">
-                <p class="total-label">Total <span v-if="pending" class="saving" role="status">atualizando...</span></p>
-                <p class="total-big num" aria-live="polite" :aria-busy="pending > 0">{{ money(total) }}</p>
-              </div>
-              <dl class="values">
-                <dt>Subtotal</dt><dd>{{ money(order.data.value.subtotal) }}</dd>
-                <dt><label for="order-discount">Desconto na venda (R$)</label></dt>
-                <dd>
-                  <input
-                    id="order-discount"
-                    class="short"
-                    :value="draft('discount') ?? (Number(order.data.value.discount) ? decimal(order.data.value.discount) : '')"
-                    inputmode="decimal" enterkeyhint="done"
-                    placeholder="0,00"
-                    :aria-invalid="errorIn('discount', 'discount') ? 'true' : undefined"
-                    :aria-describedby="errorIn('discount', 'discount') ? 'order-discount-error' : undefined"
-                    @change="changeOrder({ discount: $event.target.value || 0 }, 'discount')"
-                  />
-                </dd>
-                <dt><label for="order-delivery-fee">Taxa de entrega (R$)</label></dt>
-                <dd>
-                  <input
-                    id="order-delivery-fee"
-                    class="short"
-                    :value="draft('delivery_fee') ?? (Number(order.data.value.delivery_fee) ? decimal(order.data.value.delivery_fee) : '')"
-                    inputmode="decimal" enterkeyhint="done"
-                    placeholder="0,00"
-                    :aria-invalid="errorIn('delivery_fee', 'delivery_fee') ? 'true' : undefined"
-                    :aria-describedby="errorIn('delivery_fee', 'delivery_fee') ? 'order-delivery-fee-error' : undefined"
-                    @change="changeOrder({ delivery_fee: $event.target.value || 0 }, 'delivery_fee')"
-                  />
-                </dd>
-              </dl>
-              <p v-if="errorIn('discount', 'discount')" id="order-discount-error" class="cell-error" role="alert">{{ errorIn('discount', 'discount') }}</p>
-              <p v-if="errorIn('delivery_fee', 'delivery_fee')" id="order-delivery-fee-error" class="cell-error" role="alert">{{ errorIn('delivery_fee', 'delivery_fee') }}</p>
+          <!-- Total e pagamento: o foco da tela. -->
+          <section id="billing" class="block billing" aria-label="Total e pagamento">
+            <p class="total-label">Total <span v-if="pending" class="saving" role="status">● salvando</span></p>
+            <p class="total-big num" aria-live="polite" :aria-busy="pending > 0">{{ money(total) }}</p>
 
-              <h2 class="payment-title">Pagamento</h2>
-              <ul v-if="payments.length" class="payments">
-                <li v-for="(p, i) in payments" :key="i">
-                  <div class="payment-row">
-                    <strong>{{ methodName(p.method) }}</strong>
-                    <button type="button" class="link destructive" :aria-label="`Remover pagamento em ${methodName(p.method)}`" @click="payments.splice(i, 1)">Remover</button>
-                  </div>
-                  <div class="grid">
-                    <FormField v-slot="f" label="Valor (R$)" :error="fieldError(completeError, `payments.${i}.amount`)">
-                      <input :id="f.id" v-model="p.amount" class="num" inputmode="decimal" enterkeyhint="done" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
-                    </FormField>
-                    <FormField
-                      v-if="p.method === 'cash'"
-                      v-slot="f"
-                      label="Recebido (R$)"
-                      :error="fieldError(completeError, `payments.${i}.amount_received`)"
-                      :hint="change(p) ? `Troco: ${money(change(p))}` : undefined"
-                    >
-                      <input :id="f.id" :ref="(el) => el && (receivedInput = el)" v-model="p.amount_received" class="num" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
-                    </FormField>
-                  </div>
-                </li>
-              </ul>
+            <div class="adjust">
+              <label for="order-discount">Desconto</label>
+              <span v-if="percentShown" id="order-discount-label" class="understood num">= {{ money(order.data.value.discount) }}</span>
+              <input
+                id="order-discount"
+                ref="discountInput"
+                class="short"
+                :value="draft('discount') ?? percentShown ?? (Number(order.data.value.discount) ? decimal(order.data.value.discount) : '')"
+                inputmode="decimal" enterkeyhint="done"
+                placeholder="R$ ou %"
+                :aria-invalid="errorIn('discount', 'discount') ? 'true' : undefined"
+                :aria-describedby="errorIn('discount', 'discount') ? 'order-discount-error' : percentShown ? 'order-discount-label' : undefined"
+                @change="changeMoney('discount', $event.target.value)"
+              />
+            </div>
+            <p v-if="errorIn('discount', 'discount')" id="order-discount-error" class="cell-error" role="alert">{{ errorIn('discount', 'discount') }}</p>
+            <div class="adjust">
+              <label for="order-delivery-fee">Taxa de entrega</label>
+              <input
+                id="order-delivery-fee"
+                class="short"
+                :value="draft('delivery_fee') ?? (Number(order.data.value.delivery_fee) ? decimal(order.data.value.delivery_fee) : '')"
+                inputmode="decimal" enterkeyhint="done"
+                placeholder="0,00"
+                :aria-invalid="errorIn('delivery_fee', 'delivery_fee') ? 'true' : undefined"
+                :aria-describedby="errorIn('delivery_fee', 'delivery_fee') ? 'order-delivery-fee-error' : undefined"
+                @change="changeMoney('delivery_fee', $event.target.value)"
+              />
+            </div>
+            <p v-if="errorIn('delivery_fee', 'delivery_fee')" id="order-delivery-fee-error" class="cell-error" role="alert">{{ errorIn('delivery_fee', 'delivery_fee') }}</p>
+            <p v-if="Number(order.data.value.discount) || Number(order.data.value.delivery_fee)" class="subtotal muted num">Subtotal dos itens {{ money(order.data.value.subtotal) }}</p>
 
-              <p v-if="payments.length" class="status num" :class="{ 'negative-value': remaining < 0, done: remaining === 0 }" aria-live="polite">
-                {{ remaining > 0 ? `Falta receber ${money(remaining)}` : remaining < 0 ? `Pagamentos passam do total em ${money(-remaining)}` : 'Pagamento completo' }}
-              </p>
-
-              <div v-if="remaining > 0 || !payments.length" class="methods" role="group" :aria-label="payments.length ? 'Receber o restante em' : 'Receber em'">
-                <p class="muted methods-label">{{ payments.length ? 'Receber o restante em' : 'Receber em' }}</p>
-                <button v-for="m in methods.data.value" :key="m.code" type="button" :disabled="!hasItems" @click="receive(m.code)">
-                  {{ m.name }}
-                </button>
-              </div>
-
-              <!-- O erro de finalizar fica junto do botão: no topo, quem está no fim da tela não o veria. -->
-              <div v-if="completeError" class="notice error complete-error" role="alert">
-                <p>{{ completeError.message }}</p>
-                <ul v-if="completeProblems.length">
-                  <li v-for="text in completeProblems" :key="text">{{ text }}</li>
-                </ul>
-              </div>
+            <!-- Ordem fixa da loja (Empresa e lojas): as duas primeiras grandes, as outras numa linha menor. -->
+            <div ref="methodsGroup" class="methods" role="group" aria-labelledby="methods-label">
+              <p id="methods-label" class="methods-label">{{ payments.length && remaining > 0 ? 'Receber o restante em' : 'Receber em' }} <Kbd action="receive" /></p>
               <button
-                ref="completeButton"
+                v-for="(m, i) in methods.data.value"
+                :key="m.code"
                 type="button"
-                class="primary full complete"
-                :disabled="completing || pending > 0 || !hasItems || remaining !== 0 || !payments.length"
-                @click="complete()"
+                :class="i < 2 ? 'method-big' : 'method-small'"
+                :disabled="!hasItems || (payments.length > 1 && remaining <= 0)"
+                @click="receive(m.code)"
               >
-                {{ completing ? 'Finalizando...' : pending ? 'Atualizando o total...' : `Finalizar venda · ${money(total)}` }}
+                {{ m.name }}
               </button>
-              <button v-if="outOfStock && can('sell_without_stock')" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
-            </section>
+            </div>
 
-            <!-- Cliente: consumidor final por padrão, então fica discreto. -->
-            <section class="block customer" aria-labelledby="customer-title">
-              <h2 id="customer-title">Cliente</h2>
-              <template v-if="order.data.value.customer">
-                <p>
-                  <strong>{{ order.data.value.customer.name }}</strong><br />
-                  <span v-if="order.data.value.customer.address">{{ addressLine(order.data.value.customer.address) }}</span>
-                  <span v-else class="muted">Sem endereço cadastrado.</span>
-                  <template v-if="order.data.value.customer.document"><br /><small class="muted num">{{ document(order.data.value.customer.document) }}</small></template>
-                </p>
-                <button type="button" class="link" @click="changeOrder({ customer_id: null })">Trocar para consumidor final</button>
-              </template>
-              <template v-else>
-                <p class="muted">Consumidor final. Escolha um cliente só se a venda precisar de nome na notinha.</p>
-                <Autocomplete label="Buscar cliente" path="/customers" placeholder="Nome, CPF/CNPJ ou telefone" @select="(c) => changeOrder({ customer_id: c.id })">
-                  <template #default="{ item }">
-                    {{ item.name }}<br /><small class="muted">{{ addressLine(item.address) || 'sem endereço' }}</small>
-                  </template>
-                </Autocomplete>
-                <button type="button" class="link" @click="registerOpen = true">Cliente novo? Cadastrar</button>
-              </template>
-            </section>
+            <ul v-if="payments.length" class="payments">
+              <li v-for="(p, i) in payments" :key="i">
+                <div class="pay-row">
+                  <label :for="`pay-${i}`">{{ methodName(p.method) }}</label>
+                  <input :id="`pay-${i}`" v-model="p.amount" class="num short" inputmode="decimal" enterkeyhint="done" :aria-invalid="fieldError(completeError, `payments.${i}.amount`) ? 'true' : undefined" />
+                  <IconButton icon="trash" :label="`Remover pagamento em ${methodName(p.method)}`" @click="payments.splice(i, 1)" />
+                </div>
+                <p v-if="fieldError(completeError, `payments.${i}.amount`)" class="cell-error" role="alert">{{ fieldError(completeError, `payments.${i}.amount`) }}</p>
+                <div v-if="p.method === 'cash'" class="pay-row">
+                  <label :for="`received-${i}`">Recebido</label>
+                  <span v-if="change(p)" class="change num">troco {{ money(change(p)) }}</span>
+                  <input :id="`received-${i}`" :ref="(el) => el && (receivedInput = el)" v-model="p.amount_received" class="num short" inputmode="decimal" :aria-invalid="fieldError(completeError, `payments.${i}.amount_received`) ? 'true' : undefined" />
+                  <span class="icon-space" aria-hidden="true"></span>
+                </div>
+                <p v-if="fieldError(completeError, `payments.${i}.amount_received`)" class="cell-error" role="alert">{{ fieldError(completeError, `payments.${i}.amount_received`) }}</p>
+              </li>
+            </ul>
 
-            <button type="button" class="danger quiet" @click="cancelOpen = true">Cancelar esta venda</button>
-          </aside>
+            <p v-if="payments.length" class="status num" :class="{ 'negative-value': remaining < 0, done: remaining === 0 }" aria-live="polite">
+              <svg v-if="remaining === 0" class="done-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              {{ remaining > 0 ? `Falta receber ${money(remaining)}` : remaining < 0 ? `Pagamentos passam do total em ${money(-remaining)}` : 'Pagamento completo' }}
+            </p>
+
+            <!-- O erro de finalizar fica junto do botão: no topo, quem está no fim da tela não o veria. -->
+            <div v-if="completeError" class="notice error complete-error" role="alert">
+              <p>{{ completeError.message }}</p>
+              <ul v-if="completeProblems.length">
+                <li v-for="text in completeProblems" :key="text">{{ text }}</li>
+              </ul>
+            </div>
+            <button
+              ref="completeButton"
+              type="button"
+              class="primary finish full complete"
+              :disabled="completing || !hasItems || remaining !== 0 || !payments.length"
+              @click="complete()"
+            >
+              <Kbd action="finish" />
+              {{ completing ? 'Finalizando...' : `Finalizar · ${money(total)}` }}
+            </button>
+            <button v-if="outOfStock && can('sell_without_stock')" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
+            <p class="billing-foot"><button type="button" class="link" @click="cancelOpen = true">Cancelar venda</button></p>
+          </section>
         </div>
 
         <!-- Celular: o total fica sempre à vista e leva ao pagamento, que fica no fim da tela. -->
         <div v-if="hasItems" class="mobile-total">
-          <span class="num"><span class="muted">{{ pending ? 'Atualizando' : 'Total' }}</span> <strong>{{ money(total) }}</strong></span>
-          <a href="#billing" class="button primary">Receber</a>
+          <p class="num"><span class="muted">Total</span><strong>{{ money(total) }}</strong></p>
+          <a href="#billing" class="button primary finish">Receber</a>
         </div>
-      </template>
+      </div>
+
+      <AppDialog :open="customerOpen" title="Cliente da venda" @close="customerOpen = false">
+        <template v-if="order.data.value.customer">
+          <p>
+            <strong>{{ order.data.value.customer.name }}</strong><br />
+            <span v-if="order.data.value.customer.address">{{ addressLine(order.data.value.customer.address) }}</span>
+            <span v-else class="muted">Sem endereço cadastrado.</span>
+            <template v-if="order.data.value.customer.document"><br /><small class="muted num">{{ document(order.data.value.customer.document) }}</small></template>
+          </p>
+          <button type="button" class="link" @click="pickCustomer(null)">Trocar para consumidor final</button>
+        </template>
+        <p v-else class="muted">Consumidor final. Escolha um cliente só se a venda precisar de nome na notinha.</p>
+        <Autocomplete ref="customerSearch" label="Buscar cliente" path="/customers" placeholder="Nome, CPF/CNPJ ou telefone" @select="(c) => pickCustomer(c.id)">
+          <template #default="{ item }">
+            {{ item.name }}<br /><small class="muted">{{ addressLine(item.address) || 'sem endereço' }}</small>
+          </template>
+        </Autocomplete>
+        <button type="button" class="link" @click="(customerOpen = false), (registerOpen = true)">Cliente novo? Cadastrar</button>
+      </AppDialog>
 
       <AppDialog :open="registerOpen" title="Cadastrar cliente" @close="registerOpen = false">
         <form @submit.prevent="registerCustomer">
@@ -597,261 +706,388 @@ async function cancel() {
 <style scoped>
 .columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr); /* a tabela rola dentro, sem alargar a coluna */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 /* Desktop: itens à esquerda, total e pagamento presos à direita enquanto a lista cresce. */
 @media (min-width: 1100px) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) 24rem;
+    grid-template-columns: minmax(0, 1fr) 22rem;
     align-items: start;
   }
-  .summary {
+  .billing {
     position: sticky;
     top: calc(var(--toolbar-height) + var(--space-3));
   }
 }
 
-/* Entrada: campo grande porque é o mais usado. */
-.entry > :deep(.field) {
+/* Topo: número da venda, cliente e o orçamento como link na ponta. */
+.sale-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.sale-head h1 {
+  margin: 0;
+}
+.sale-customer {
+  margin: 0;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.sale-customer .link {
+  min-height: var(--target);
+  padding: 0 2px;
+}
+.head-link {
+  margin-left: auto;
+}
+
+/* Entrada: campo grande porque é o mais usado, com o F2 dentro. A câmera (só em tela de toque) ao lado. */
+.entry-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.entry-line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.entry :deep(.field) {
   margin: 0;
 }
 .entry :deep(input[type='search']) {
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   min-height: 52px;
+  border: 2px solid var(--text);
 }
-.suggestion {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  align-items: center;
+@media (hover: hover) {
+  .entry :deep(input[type='search']) {
+    padding-right: 3.5rem; /* espaço do F2 dentro do campo */
+  }
 }
 
-/* Produto escolhido: confere nome, preço e estoque antes de pôr na venda. */
+/* Produto escolhido: a mesma linha de um item (nome, "código · preço", quantidade), com Adicionar
+   no lugar do total. Marca e condição numa linha menor embaixo, só quando há escolha. */
 .selected {
   margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-light);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: flex-end;
-  justify-content: space-between;
+  padding-top: var(--space-2);
+  border-top: 0.5px solid var(--border-light);
+}
+.selected-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
 }
 .selected-info {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
-  flex: 1 1 16rem;
 }
-.selected-name {
-  font-size: 1.15rem;
-  overflow-wrap: anywhere;
-}
-.add-row {
+.flags {
   display: flex;
   flex-wrap: wrap;
-  flex: 1 1 34rem;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  align-items: flex-end;
+  gap: var(--space-1);
+  margin-top: 2px;
 }
-.add-row .field {
-  margin: 0;
-}
-/* Marca e condição crescem; no celular cada uma ocupa a linha inteira. */
-.add-row .brand {
-  flex: 1 1 9rem;
-}
-.add-row .term {
-  flex: 1 1 14rem;
-}
-.add-row select {
-  min-height: 52px;
-  font-size: 1.1rem;
-  width: 100%;
-}
-.add-row .qty {
-  flex: 0 0 6rem;
-}
-.add-row .qty input {
-  min-height: 52px;
-  font-size: 1.25rem;
-  text-align: right;
-}
-/* Botão tingido (HIG): destaca a ação da entrada sem competir com o Finalizar, que é o preenchido. */
-.tinted {
-  background: var(--tint-light);
-  border-color: var(--tint);
-  color: var(--on-tint-light);
-}
-.tinted:hover {
-  background: var(--surface);
-}
-/* Ocupa o resto da linha da quantidade: sem vão à esquerda quando os campos quebram linha. */
 .add {
-  flex: 1 0 8rem;
-  min-height: 52px;
-  font-size: 1.1rem;
   padding: 0 var(--space-4);
 }
-.add-row .link {
-  min-height: 52px;
+/* Marca e condição lado a lado, da mesma largura; no celular, uma por linha. */
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* Mesmo bloco do QuantityStepper: fundo cinza, sem borda, cantos de controle. */
+.picker {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-left: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--tint-light);
+}
+.picker:focus-within {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+.picker label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.picker select {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-weight: 600;
+  padding: 0 var(--space-3) 0 var(--space-2);
+}
+.picker select:focus-visible {
+  outline: none; /* o anel fica no bloco inteiro (:focus-within) */
+}
+/* No computador com mouse, a mesma altura de 40px do stepper. */
+@media (min-width: 900px) and (hover: hover) {
+  .add,
+  .picker select {
+    min-height: 40px;
+  }
+}
+@media (max-width: 700px) {
+  .selected-line {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .selected-info {
+    grid-column: 1 / 3;
+  }
+  .discard {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .add {
+    grid-column: 2 / -1;
+  }
+  .picker label {
+    flex: 0 0 4.5rem;
+  }
 }
 
+/* Itens: um grupo branco com "3 itens · 6 unidades" no topo e uma linha por item. */
+.items-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-3);
+}
 .items-title {
-  margin: var(--space-4) 0 var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 .empty {
-  text-align: center;
-  padding: var(--space-5) var(--space-3);
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-4);
 }
 .short {
-  width: 5rem;
+  width: 5.5rem;
   text-align: right;
 }
-/* O nome do produto fica com o espaço que sobra; as outras colunas, só com o que precisam. */
-.items td:first-child {
-  width: 100%;
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-@media (min-width: 701px) {
-  .items th:not(:first-child),
-  .items td:not(:first-child) {
-    padding-left: var(--space-2);
-    padding-right: var(--space-2);
-  }
-}
-/* Celular: cada item vira duas linhas, nome em cima e quantidade, total e Remover embaixo. */
-@media (max-width: 700px) {
-  .items thead {
-    display: none;
-  }
-  .items tbody tr {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border-light);
-  }
-  .items tbody tr:last-child {
-    border-bottom: none;
-  }
-  .items td {
-    display: block;
-    height: auto;
-    padding: 0;
-    border: none;
-  }
-  .items td:first-child {
-    grid-column: 1 / -1;
-    width: auto;
-  }
-  .items td.wide-only {
-    display: none;
-  }
-}
-
-.price-line {
-  display: inline-flex;
-  flex-wrap: wrap;
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 6.5rem auto;
   align-items: center;
-  gap: var(--space-1);
-  font-size: 0.875em;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-top: 0.5px solid var(--border-light);
 }
-.items input.price {
-  width: 6.5em;
+.item-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--target);
+  padding: var(--space-1) 0;
+  background: none;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+.item-main:hover {
+  background: none;
+  color: var(--text);
+}
+.item-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.item-meta {
+  font-size: 0.82rem;
+}
+.item-total {
   text-align: right;
+}
+.item-qty {
+  grid-column: 2 / -1;
+}
+.item-error,
+.item-panel {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.item-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0 var(--space-1);
+}
+.item-panel .field {
+  margin: 0;
+}
+.item-panel p {
+  margin: 0 0 var(--space-2);
 }
 
 .notes summary {
   cursor: pointer;
-  font-weight: 600;
   color: var(--tint);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
   min-height: var(--target);
-  display: flex;
+  display: inline-flex;
   align-items: center;
 }
-.notes[open] summary {
-  margin-bottom: var(--space-2);
+.notes[open] {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0 var(--space-3) var(--space-3);
 }
 .notes .field {
   margin: 0;
 }
 
-/* Total: o maior texto da tela, em preto e negrito, para o operador e o cliente lerem de longe.
-   Como no resumo de compra da Apple, o tamanho destaca, não a cor. */
-.price-tag {
-  margin-bottom: var(--space-3);
-}
+/* Total: o maior texto da tela, em preto e negrito, para o operador e o cliente lerem de longe. */
 .total-label {
   margin: 0;
-  font-weight: 600;
   color: var(--text-muted);
 }
 .total-big {
-  font-size: 3rem;
+  font-size: 2.6rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.05;
-  margin: 0;
-}
-.billing .values {
-  margin-bottom: var(--space-3);
-}
-.billing .values dt label {
-  font-weight: 400;
-  margin: 0;
-}
-.payment-title {
-  border-top: 1px solid var(--border-light);
-  padding-top: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-
-.payments {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 var(--space-2);
-}
-.payments li {
-  background: var(--bg);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3) 0;
-  margin-bottom: var(--space-2);
-}
-.payment-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-1);
-}
-.status {
-  font-weight: 600;
   margin: 0 0 var(--space-3);
 }
-.status.done {
+/* Desconto e taxa: rótulo à esquerda, o valor entendido e o campo à direita. */
+.adjust {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.adjust label {
+  margin: 0 auto 0 0;
+  font-weight: 400;
+}
+.understood {
+  font-size: 0.82rem;
   color: var(--ok);
 }
+.subtotal {
+  font-size: 0.82rem;
+  text-align: right;
+  margin: 0 0 var(--space-2);
+}
 
-/* Formas de pagamento: botões grandes, um toque lança o valor que falta. */
+/* Formas de pagamento na ordem fixa da loja: as duas primeiras grandes, no tom claro da cor
+   principal; as outras numa linha de botões menores. Um toque lança o valor que falta. */
 .methods {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  margin: var(--space-3) 0;
 }
 .methods-label {
   grid-column: 1 / -1;
   margin: 0;
-  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .methods button {
-  min-height: 48px;
   padding: var(--space-1) var(--space-2);
   white-space: normal;
   line-height: 1.2;
+}
+.method-big {
+  grid-column: span 3;
+  min-height: 60px;
+  font-size: 1.1rem;
+  border-color: transparent;
+  background: var(--primary-light);
+  color: var(--primary-hover);
+}
+.method-big:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 20%, white);
+  color: var(--primary-hover);
+}
+.method-small {
+  grid-column: span 2;
+  font-size: 0.88rem;
+}
+@media (min-width: 1100px) and (hover: hover) {
+  .method-small {
+    min-height: 40px;
+  }
+}
+
+/* Pagamentos lançados: forma e valor numa linha, como na notinha. */
+.payments {
+  list-style: none;
+  padding: var(--space-2) 0 0;
+  margin: 0;
+  border-top: 1px solid var(--border-light);
+}
+.pay-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.pay-row label {
+  margin: 0 auto 0 0;
+  font-weight: 400;
+}
+.change {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.icon-space {
+  width: var(--target);
+  flex-shrink: 0;
+}
+.status {
+  font-weight: 600;
+  margin: var(--space-2) 0 var(--space-3);
+}
+.status.done {
+  color: var(--ok);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.done-mark {
+  width: 1.2em;
+  height: 1.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .undo {
@@ -882,10 +1118,12 @@ async function cancel() {
 }
 .saving {
   font-weight: 400;
+  color: var(--yellow-text);
 }
 .complete {
-  min-height: 52px;
-  font-size: 1.1rem;
+  min-height: 56px;
+  font-size: 1.15rem;
+  gap: var(--space-2);
 }
 .force {
   margin-top: var(--space-2);
@@ -893,10 +1131,16 @@ async function cancel() {
 .full {
   width: 100%;
 }
-.customer p {
-  margin-bottom: var(--space-2);
+.billing-foot {
+  margin: var(--space-2) 0 0;
+  text-align: right;
+}
+.billing-foot .link {
+  min-height: var(--target);
+  font-size: 0.9rem;
 }
 
+.mobile-only,
 .mobile-total {
   display: none;
 }
@@ -914,12 +1158,24 @@ async function cancel() {
     padding: var(--space-2) var(--space-3);
     background: var(--surface);
     border-top: 0.5px solid var(--bar-border);
-    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .mobile-total p {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+  .mobile-total .muted {
+    font-size: 0.8rem;
   }
   .mobile-total strong {
-    font-size: 1.35rem;
+    font-size: 1.4rem;
   }
-  /* Abaixo de 900px a barra de abas ocupa o pé da tela: o total para logo acima dela. */
+  .mobile-total .button {
+    min-width: 8rem;
+    min-height: 48px;
+    font-size: 1.1rem;
+  }
   @media (max-width: 899px) {
     .mobile-total {
       bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
@@ -927,6 +1183,73 @@ async function cancel() {
   }
   #billing {
     scroll-margin-top: calc(var(--toolbar-height) + var(--space-3));
+  }
+}
+
+/* Celular: o campo vem primeiro (com a câmera ao lado), depois "Venda nº · itens" e um cartão por item. */
+@media (max-width: 700px) {
+  .sale {
+    display: flex;
+    flex-direction: column;
+  }
+  .columns,
+  .main {
+    display: contents;
+  }
+  .top-notice {
+    order: -2;
+  }
+  .entry {
+    order: -1;
+    background: none;
+    padding: 0;
+  }
+  .sale-head {
+    margin: 0;
+  }
+  .sale-head h1 {
+    display: none;
+  }
+  .sale-customer {
+    font-size: 0.85rem;
+  }
+  .head-link {
+    font-size: 0.85rem;
+  }
+  .mobile-only {
+    display: inline;
+  }
+  .items-card {
+    background: none;
+  }
+  .items-title {
+    padding: var(--space-1) 0 var(--space-2);
+  }
+  .empty {
+    padding: 0 0 var(--space-3);
+  }
+  .item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    background: var(--surface);
+    border: none;
+    border-radius: var(--radius);
+    padding: var(--space-2) var(--space-1) var(--space-3) var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .item-main {
+    grid-column: 1 / 3;
+  }
+  .item-remove {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .item-total {
+    grid-column: 2 / -1;
+    padding-right: var(--space-2);
+    font-size: 1.1rem;
+  }
+  .item-qty {
+    grid-column: 1 / -1;
   }
 }
 

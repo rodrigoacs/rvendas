@@ -46,3 +46,53 @@ export const ORDER_STATUS = { open: 'aberto', completed: 'finalizado', canceled:
 
 export const MOVEMENT_TYPES = { in: 'Entrada', out: 'Saída', adjustment: 'Ajuste', inventory: 'Inventário', import: 'Importação', sale: 'Venda', sale_cancel: 'Venda cancelada' };
 export const INVENTORY_STATUS = { open: 'aberto', closed: 'fechado', canceled: 'cancelado' };
+
+/**
+ * Quantidade digitada no balcão: "1,5", "1.5" ou uma conta simples ("2*12", "2x12" = 24).
+ * Devolve o número, ou NaN se não der para entender. Zero e negativo também são NaN.
+ */
+export function parseQuantityInput(text) {
+  const parts = String(text ?? '').trim().toLowerCase().split(/\s*[*x]\s*/);
+  if (parts.length > 2) return NaN;
+  const value = parts.map((p) => parseNumber(p)).reduce((a, b) => a * b, 1);
+  return Number.isFinite(value) && value > 0 ? Math.round(value * 1000) / 1000 : NaN;
+}
+
+/**
+ * Valor em reais digitado do jeito que vier: "5", "5,5", "R$ 5,50", "1.250,00", "1,250.00".
+ * Com `{ percentOf }`, aceita "5%" e devolve a parte do valor, arredondada a centavos.
+ * Devolve { value, label } (label diz o que foi entendido quando foi porcentagem), { value: 0 }
+ * para campo vazio, ou { error }.
+ */
+export function parseMoneyInput(text, { percentOf } = {}) {
+  let t = String(text ?? '').replace(/\s|r\$/gi, '');
+  if (!t) return { value: 0 };
+  const percent = t.endsWith('%');
+  if (percent) {
+    if (percentOf === undefined) return { error: 'Use um valor em reais' };
+    t = t.slice(0, -1);
+  }
+  // "1,250.00": vírgula de milhar e ponto decimal (o último separador é o decimal).
+  if (/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(t)) t = t.replace(/,/g, '');
+  // "1.250": ponto com três dígitos depois é milhar, como se escreve no Brasil.
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const n = /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : parseNumber(t);
+  if (!Number.isFinite(n) || n < 0) return { error: percent ? 'Porcentagem inválida' : 'Valor inválido' };
+  if (!percent) return { value: Math.round(n * 100) / 100 };
+  if (n > 100) return { error: 'A porcentagem vai até 100%' };
+  const value = Math.round(percentOf * n) / 100;
+  return { value, label: `${money(value)} (${String(n).replace('.', ',')}% do subtotal)` };
+}
+
+const dayKey = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const timeOnly = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const dayMonth = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+
+/** Data curta numa linha, no horário da loja: "Hoje 12:25", "Ontem 10:58", "16/12 13:27". */
+export function shortDateTime(v, now = new Date()) {
+  if (!v) return '';
+  const d = new Date(v);
+  const key = dayKey(d);
+  const day = key === dayKey(now) ? 'Hoje' : key === dayKey(new Date(now - 86400000)) ? 'Ontem' : dayMonth.format(d);
+  return `${day} ${timeOnly.format(d)}`;
+}
