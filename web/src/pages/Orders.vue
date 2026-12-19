@@ -62,7 +62,7 @@ const refresh = () => (page.value === 1 ? list.reload() : (page.value = 1));
 // Vendedor e Loja só aparecem quando a lista tem mais de um.
 const several = (key) => new Set(items.value.map((o) => o[key])).size > 1;
 const periodName = computed(() => period.value?.label ?? (filters.from || filters.to ? 'Período escolhido' : 'Todas as datas'));
-const STATUS_TAG = { open: 'Em aberto', canceled: 'Cancelada' };
+const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Cancelada' };
 </script>
 
 <template>

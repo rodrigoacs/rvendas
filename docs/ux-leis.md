@@ -16,7 +16,8 @@ com JavaScript).
 - a barra de abas e o "Online" na tela de Entrar: sem sessão não há menu;
 - o "funciona sem internet" da Contagem e a rolagem contínua da lista de Vendas (valem a Fase 11 e o
   "Carregar mais" da Fase 7);
-- os atalhos `Enter` e `N` do Fim da venda (valem os da Fase 6).
+- os atalhos `Enter` e `N` do Fim da venda (valem os da Fase 6);
+- o selo de venda finalizada em Vendas: a prancha deixa sem selo (von Restorff), mas o dono quer ver "Finalizada" em verde em toda linha (19/12/2026).
 
 **Revisão de 19/12/2026.** As telas foram refeitas conferindo uma a uma com as pranchas "depois"
 (`docs/* · depois.png`). Onde esta revisão e as notas "Feito em 18/12/2026" das fases divergirem,
