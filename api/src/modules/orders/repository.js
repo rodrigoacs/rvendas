@@ -3,7 +3,16 @@ import { createFilters, queryPage } from '../../db/sql.js';
 // Fuso da loja: "vendas do dia 10" são as do dia 10 no horário de Brasília, não em UTC.
 const LOCAL_DAY = (column) => `(${column} AT TIME ZONE 'America/Sao_Paulo')::date`;
 
-export function list(db, { status, customer_id, user_id, branch_id, from, to, number, payment }, pagination) {
+// Valor digitado como dinheiro: "123,45", "123.45", "R$ 1.234,50". Devolve o número ou null.
+function moneyValue(text) {
+  const t = text.replace(/r\$|\s/gi, '');
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
+  if (/^\d+([.,]\d{1,2})?$/.test(t)) return Number(t.replace(',', '.'));
+  return null;
+}
+
+// Filtros da lista de vendas, usados na lista e no resumo do rodapé.
+function listFilters({ status, customer_id, user_id, branch_id, from, to, number, payment, q }) {
   const f = createFilters();
   if (branch_id) f.add('o.branch_id = ?', branch_id);
   if (status) f.add('o.status = ?', status);
@@ -14,6 +23,30 @@ export function list(db, { status, customer_id, user_id, branch_id, from, to, nu
   if (from) f.add(`${LOCAL_DAY('o.created_at')} >= ?`, from);
   if (to) f.add(`${LOCAL_DAY('o.created_at')} <= ?`, to);
   if (payment) f.add('EXISTS (SELECT 1 FROM order_payments p WHERE p.order_id = o.id AND p.method = ?)', payment);
+  // Uma busca só: nome do cliente (palavras em qualquer ordem, sem acento), número, documento e valor.
+  const text = q?.trim();
+  if (text) {
+    const words = text.split(/\s+/).map((w) => `normalize_search(c.name) LIKE '%' || normalize_search(${f.param(w)}) || '%'`);
+    const or = [`(${words.join(' AND ')})`];
+    const digits = text.replace(/[\s.\-/]/g, '');
+    if (/^\d+$/.test(digits)) {
+      if (digits.length <= 9) or.push(`o.number = ${f.param(Number(digits))}`);
+      if (digits.length >= 11) or.push(`c.document = ${f.param(digits)}`);
+    }
+    const value = moneyValue(text);
+    if (value != null) or.push(`o.total = ${f.param(value)}`);
+    f.add(`(${or.join(' OR ')})`);
+  }
+  return f;
+}
+
+const LIST_FROM = `FROM orders o
+              LEFT JOIN customers c ON c.id = o.customer_id
+              JOIN users u ON u.id = o.user_id
+              JOIN branches b ON b.id = o.branch_id`;
+
+export function list(db, filters, pagination) {
+  const f = listFilters(filters);
   return queryPage(
     db,
     {
@@ -22,16 +55,25 @@ export function list(db, { status, customer_id, user_id, branch_id, from, to, nu
                    (SELECT count(*) FROM order_items i WHERE i.order_id = o.id) AS items,
                    (SELECT string_agg(DISTINCT m.name, ', ') FROM order_payments p
                       JOIN payment_methods m ON m.code = p.method WHERE p.order_id = o.id) AS payments
-              FROM orders o
-              LEFT JOIN customers c ON c.id = o.customer_id
-              JOIN users u ON u.id = o.user_id
-              JOIN branches b ON b.id = o.branch_id
+              ${LIST_FROM}
             ${f.where}`,
       params: f.params,
       order: 'created_at DESC',
     },
     pagination,
   );
+}
+
+/** Rodapé da lista: quantas finalizadas e quanto somam, com os mesmos filtros. */
+export async function listSummary(db, filters) {
+  const f = listFilters(filters);
+  const { rows } = await db.query(
+    `SELECT count(*) FILTER (WHERE o.status = 'completed') AS completed,
+            coalesce(sum(o.total) FILTER (WHERE o.status = 'completed'), 0) AS amount
+       ${LIST_FROM} ${f.where}`,
+    f.params,
+  );
+  return rows[0];
 }
 
 export async function find(db, id, { lock } = {}) {

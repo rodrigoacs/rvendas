@@ -146,7 +146,9 @@ function validateItem(body, { partial, terms = [] }) {
 
 export async function list(query, user) {
   const page = parsePagination(query);
-  return pagedResponse(await repo.list(pool, { ...query, branch_id: visibleBranch(query, user) }, page), page);
+  const filters = { ...query, branch_id: visibleBranch(query, user) };
+  const [rows, summary] = await Promise.all([repo.list(pool, filters, page), repo.listSummary(pool, filters)]);
+  return { ...pagedResponse(rows, page), summary };
 }
 
 /**

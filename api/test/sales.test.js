@@ -370,3 +370,29 @@ describe('excluir venda', () => {
     assert.equal(await stockOf(id), 5);
   });
 });
+
+describe('busca na lista de vendas', () => {
+  it('acha pelo número, pelo nome do cliente, pelo CPF e pelo valor; o resumo soma só as finalizadas', async () => {
+    const item = await product({ price: 123.45 });
+    const customer = await operator.request('/api/customers', { method: 'POST', body: { type: 'PF', name: 'Jéssica Buscável', document: '529.982.247-25' } });
+    const order = await open(operator, { customer_id: customer.body.id });
+    await addItem(operator, order, { product_id: item, quantity: 1 });
+    await complete(operator, order, { payments: [{ method: 'pix', amount: 123.45 }] });
+    const { number } = (await operator.request(`/api/orders/${order}`)).body;
+    const found = async (q) => (await operator.request(`/api/orders?q=${encodeURIComponent(q)}`)).body.items.map((o) => o.id);
+
+    assert.deepEqual(await found(String(number)), [order]);
+    assert.ok((await found('jessica busc')).includes(order), 'nome sem acento e pela metade');
+    assert.ok((await found('52998224725')).includes(order), 'CPF só com dígitos');
+    assert.ok((await found('529.982.247-25')).includes(order), 'CPF com pontuação');
+    assert.ok((await found('123,45')).includes(order), 'valor com vírgula');
+    assert.ok((await found('R$ 123.45')).includes(order), 'valor com R$ e ponto');
+    assert.deepEqual(await found('ninguém com esse nome'), []);
+
+    const open2 = await open(operator, { customer_id: customer.body.id });
+    await addItem(operator, open2, { product_id: item, quantity: 1 });
+    const r = (await operator.request('/api/orders?q=jessica%20buscavel')).body;
+    assert.equal(r.total, 2);
+    assert.deepEqual(r.summary, { completed: 1, amount: 123.45 });
+  });
+});
