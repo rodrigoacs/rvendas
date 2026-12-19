@@ -29,6 +29,11 @@ const TABS = [
   ['geral', 'Visão geral'], ['vendas', 'Vendas'], ['produtos', 'Produtos'], ['clientes', 'Clientes'],
   ['estoque', 'Estoque e compras'], ['vendedores', 'Vendedores'], ['pagamentos', 'Formas de pagamento'], ['plano', 'Plano de ação'],
 ];
+// Cinco abas à vista; as de consulta mais rara ficam atrás de "Mais".
+const MAIN_TABS = TABS.slice(0, 5);
+const MORE_TABS = TABS.slice(5);
+const moreOpen = ref(false);
+const moreLabel = computed(() => MORE_TABS.find(([k]) => k === route.query.tab)?.[1]);
 const tab = computed(() => (TABS.some(([k]) => k === route.query.tab) ? route.query.tab : 'geral'));
 const setTab = (k) => router.replace({ query: { ...route.query, tab: k === 'geral' ? undefined : k } });
 const query = computed(() => Object.fromEntries(KEYS.filter((k) => route.query[k]).map((k) => [k, route.query[k]])));
@@ -84,6 +89,17 @@ const presets = computed(() => {
   ].map(([label, from, to]) => ({ label, from, to }));
 });
 const isPreset = (p) => d.value && d.value.filters.from === p.from && d.value.filters.to === p.to;
+// Um seletor de período e "Filtros (n)" com datas, loja e origem: datas fora dos atalhos contam como filtro.
+const PRESET_NAMES = { '30 dias': 'Últimos 30 dias', '90 dias': 'Últimos 90 dias', '12 meses': 'Últimos 12 meses', Tudo: 'Todo o histórico' };
+const activePreset = computed(() => presets.value.find(isPreset));
+const filtersOpen = ref(false);
+const filterCount = computed(() => ['branch_id', 'source'].filter((k) => query.value[k]).length + (d.value && !activePreset.value ? 1 : 0));
+function pickPeriod(label) {
+  const p = presets.value.find((x) => x.label === label);
+  if (p) setFilters({ from: p.from, to: p.to });
+  else filtersOpen.value = true;
+}
+const GRAIN = { day: 'dia', week: 'semana', month: 'mês', year: 'ano' };
 
 const dateBr = (date) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR') : '');
 const int = new Intl.NumberFormat('pt-BR');
@@ -125,11 +141,13 @@ const facts = computed(() => {
         ? 'Sem venda com custo no período.'
         : `Sobre ${money(m.revenue)} vendidos no RVendas com custo.${m.missing_cost ? ` ${m.missing_cost} vendas sem custo ficaram de fora.` : ''}`,
     },
-    { label: 'Itens vendidos', value: int.format(t.items), delta: change(t.items, p.items) },
-    { label: 'Clientes identificados', value: int.format(t.customers), delta: change(t.customers, p.customers) },
-    { label: 'Clientes novos', value: int.format(d.value.new_customers), delta: null, note: 'Primeira compra no período.' },
+    { label: 'Itens vendidos', value: int.format(t.items), delta: change(t.items, p.items), tab: 'vendas' },
+    { label: 'Clientes identificados', value: int.format(t.customers), delta: change(t.customers, p.customers), tab: 'clientes' },
+    { label: 'Clientes novos', value: int.format(d.value.new_customers), delta: null, note: 'Primeira compra no período.', tab: 'clientes' },
   ];
 });
+// Na placa, só faturamento e três números; os outros vão para a aba do assunto.
+const factsFor = (t) => facts.value.filter((f) => (f.tab ?? 'geral') === t);
 const revenueDelta = computed(() => d.value && change(d.value.totals.revenue, d.value.previous.revenue));
 
 // O que pede atenção: só o que tem número de verdade e uma ação na própria tela.
@@ -137,14 +155,18 @@ const attention = computed(() => {
   const s = stock.data.value?.summary;
   const c = count.data.value;
   return [
-    s?.below_min && { key: 'below_min', href: '#estoque', text: `${int.format(s.below_min)} produtos no estoque mínimo ou abaixo`, action: 'Ver lista de compra' },
-    s?.coverage && { key: 'coverage', href: '#estoque', text: `${int.format(s.coverage)} produtos acabam em até 15 dias`, action: 'Ver quais' },
-    Number(s?.idle_value) > 0 && { key: 'idle', href: '#estoque', text: `${money(s.idle_value)} em estoque parado há ${idleDays.value} dias`, action: 'Ver parados' },
-    Number(c?.losses) < 0 && { key: 'count', href: '#contagem', text: `${money(-c.losses)} faltaram na última contagem`, action: 'Ver diferenças' },
-  ].filter(Boolean);
+    s?.below_min && { key: 'below_min', href: '#estoque', title: `Repor ${int.format(s.below_min)} produtos`, text: 'Estão no estoque mínimo ou abaixo. A lista de compra está na aba Estoque.' },
+    s?.coverage && { key: 'coverage', href: '#estoque', title: `${int.format(s.coverage)} produtos acabam em até 15 dias`, text: 'No ritmo de venda atual.' },
+    Number(s?.idle_value) > 0 && { key: 'idle', href: '#estoque', title: `${money(s.idle_value)} parados no estoque`, text: `Produtos sem venda há ${idleDays.value} dias.` },
+    Number(c?.losses) < 0 && { key: 'count', href: '#contagem', title: `Faltaram ${money(-c.losses)} na contagem`, text: 'Veja as diferenças da última contagem.' },
+    d.value?.margin?.missing_cost && { key: 'missing_cost', title: 'Cadastrar o custo que falta', text: `${int.format(d.value.margin.missing_cost)} vendas ficaram de fora da margem.` },
+    d.value?.dormant.length && { key: 'dormant', title: `Ligar para ${int.format(d.value.dormant.length)} clientes`, text: 'Clientes fiéis que não compram há mais de 3 meses.' },
+  ].filter(Boolean).slice(0, 3);
 });
 // O que pede atenção leva para a aba de estoque, já na lista certa.
 async function act(item) {
+  if (item.key === 'missing_cost') return router.push({ name: 'products', query: { shortcut: 'missing_cost' } });
+  if (item.key === 'dormant') return setTab('clientes');
   if (item.key !== 'count') stockList.value = item.key;
   await setTab('estoque');
   await nextTick();
@@ -236,28 +258,28 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
 <template>
   <div class="page-header">
     <h1>Desempenho</h1>
+    <div class="head-controls">
+      <label for="bi-period" class="visually-hidden">Período</label>
+      <select id="bi-period" :value="activePreset?.label ?? 'custom'" @change="pickPeriod($event.target.value)">
+        <option v-for="p in presets" :key="p.label" :value="p.label">{{ PRESET_NAMES[p.label] ?? p.label }}</option>
+        <option value="custom">{{ activePreset || !d ? 'Escolher as datas' : `${dateBr(d.filters.from)} a ${dateBr(d.filters.to)}` }}</option>
+      </select>
+      <button type="button" class="filters-toggle" :aria-expanded="filtersOpen" aria-controls="bi-filters" @click="filtersOpen = !filtersOpen">
+        Filtros ({{ filterCount }})
+        <svg class="chevron" :class="{ up: filtersOpen }" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
+      </button>
+    </div>
   </div>
 
-  <form class="period" @submit.prevent>
-    <div class="segmented" role="group" aria-label="Período">
-      <button
-        v-for="p in presets"
-        :key="p.label"
-        type="button"
-        :aria-pressed="isPreset(p)"
-        @click="setFilters({ from: p.from, to: p.to })"
-      >{{ p.label }}</button>
-    </div>
-    <div class="dates">
-      <div class="field"><label for="bi-from">De</label><input id="bi-from" type="date" :value="d?.filters.from" @change="setFilters({ from: $event.target.value })" /></div>
-      <div class="field"><label for="bi-to">Até</label><input id="bi-to" type="date" :value="d?.filters.to" @change="setFilters({ to: $event.target.value })" /></div>
-      <BranchFilter v-if="isAdmin" :model-value="query.branch_id ?? ''" @update:model-value="(v) => setFilters({ branch_id: v })" />
-      <div class="field">
-        <label for="bi-source">Origem</label>
-        <select id="bi-source" :value="query.source ?? ''" @change="setFilters({ source: $event.target.value })">
-          <option value="">Todas</option><option value="sic">Sistema antigo</option><option value="rv">RVendas</option>
-        </select>
-      </div>
+  <form v-if="filtersOpen" id="bi-filters" class="period" @submit.prevent>
+    <div class="field"><label for="bi-from">De</label><input id="bi-from" type="date" :value="d?.filters.from" @change="setFilters({ from: $event.target.value })" /></div>
+    <div class="field"><label for="bi-to">Até</label><input id="bi-to" type="date" :value="d?.filters.to" @change="setFilters({ to: $event.target.value })" /></div>
+    <BranchFilter v-if="isAdmin" :model-value="query.branch_id ?? ''" @update:model-value="(v) => setFilters({ branch_id: v })" />
+    <div class="field">
+      <label for="bi-source">Origem</label>
+      <select id="bi-source" :value="query.source ?? ''" @change="setFilters({ source: $event.target.value })">
+        <option value="">Todas</option><option value="sic">Sistema antigo</option><option value="rv">RVendas</option>
+      </select>
     </div>
   </form>
   <div v-if="chips.length" class="chips">
@@ -269,7 +291,13 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   </div>
 
   <div class="tab-strip wide-tabs" role="group" aria-label="Abas do painel">
-    <button v-for="[k, label] in TABS" :key="k" type="button" :aria-pressed="tab === k" @click="setTab(k)">{{ label }}</button>
+    <button v-for="[k, label] in MAIN_TABS" :key="k" type="button" :aria-pressed="tab === k" @click="setTab(k)">{{ label }}</button>
+    <button type="button" :aria-pressed="!!moreLabel" :aria-expanded="moreOpen" aria-controls="more-tabs" @click="moreOpen = !moreOpen">
+      {{ moreLabel ? `Mais: ${moreLabel}` : 'Mais' }}
+    </button>
+  </div>
+  <div v-if="moreOpen" id="more-tabs" class="tab-strip wide-tabs more-tabs" role="group" aria-label="Mais abas">
+    <button v-for="[k, label] in MORE_TABS" :key="k" type="button" :aria-pressed="tab === k" @click="setTab(k); moreOpen = false">{{ label }}</button>
   </div>
   <!-- No celular, oito abas viram seis linhas: uma lista de escolha ocupa uma. -->
   <div class="field narrow-tabs">
@@ -286,7 +314,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
       <section class="plate" aria-labelledby="revenue-title">
         <div class="plate-top">
           <div class="headline">
-            <h2 id="revenue-title" class="range">Faturamento de {{ dateBr(d.filters.from) }} a {{ dateBr(d.filters.to) }}</h2>
+            <h2 id="revenue-title" class="range">Faturamento · {{ activePreset ? activePreset.label : `${dateBr(d.filters.from)} a ${dateBr(d.filters.to)}` }}</h2>
             <p class="revenue num">{{ money(d.totals.revenue) }}</p>
             <p v-if="revenueDelta" class="compare">
               <strong class="delta" :class="{ up: revenueDelta.up, down: revenueDelta.down }" :aria-label="revenueDelta.label">{{ revenueDelta.text }}</strong>
@@ -295,7 +323,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
             <p v-else class="compare">Sem vendas no período anterior para comparar.</p>
           </div>
           <dl class="facts">
-            <div v-for="f in facts" :key="f.label">
+            <div v-for="f in factsFor('geral')" :key="f.label">
               <dt>{{ f.label }}</dt>
               <dd class="num">
                 {{ f.value }}
@@ -305,23 +333,33 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
             </div>
           </dl>
         </div>
-        <TrendChart :points="d.series" :granularity="d.granularity" label="Faturamento no período" />
       </section>
 
+      <!-- Até três ações vindas dos dados; cada cartão leva à tela já filtrada. -->
       <section v-if="attention.length" class="attention" aria-labelledby="attention-title">
-        <h2 id="attention-title">Pede atenção</h2>
+        <h2 id="attention-title">O que fazer agora</h2>
         <ul>
           <li v-for="a in attention" :key="a.key">
-            <span>{{ a.text }}</span>
-            <a :href="a.href" @click.prevent="act(a)">{{ a.action }}</a>
+            <a :href="a.href ?? '#'" class="action-card" @click.prevent="act(a)">
+              <strong>{{ a.title }}</strong>
+              <span>{{ a.text }}</span>
+            </a>
           </li>
         </ul>
+      </section>
+
+      <section class="block" aria-labelledby="trend-title">
+        <h3 id="trend-title">Faturamento por {{ GRAIN[d.granularity] }}</h3>
+        <TrendChart :points="d.series" :granularity="d.granularity" :label="`Faturamento por ${GRAIN[d.granularity]}`" />
       </section>
 
       <p v-if="best" class="insight">{{ WEEKDAYS[best.day] }} é o dia que mais vende no período.</p>
       </template>
 
       <template v-else-if="tab === 'vendas'">
+        <dl class="tab-facts">
+          <div v-for="f in factsFor('vendas')" :key="f.label"><dt>{{ f.label }}</dt><dd class="num">{{ f.value }} <small v-if="f.delta" class="delta" :aria-label="f.delta.label">{{ f.delta.text }}</small></dd></div>
+        </dl>
         <section class="block">
           <h3>Mês a mês</h3>
           <div class="table-scroll">
@@ -386,6 +424,12 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
       </template>
 
       <template v-else-if="tab === 'clientes'">
+        <dl class="tab-facts">
+          <div v-for="f in factsFor('clientes')" :key="f.label">
+            <dt>{{ f.label }}</dt><dd class="num">{{ f.value }} <small v-if="f.delta" class="delta" :aria-label="f.delta.label">{{ f.delta.text }}</small></dd>
+            <dd v-if="f.note" class="note muted">{{ f.note }}</dd>
+          </div>
+        </dl>
         <section class="block">
           <h3>Situação dos clientes</h3>
           <p class="muted hint">Quem comprou nos 12 meses até {{ dateBr(d.filters.to) }}, pela última compra.</p>
@@ -557,6 +601,33 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
 </template>
 
 <style scoped>
+.head-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.head-controls select {
+  width: auto;
+}
+.filters-toggle {
+  gap: var(--space-1);
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-light);
+  font-weight: 500;
+}
+.chevron {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chevron.up {
+  transform: rotate(180deg);
+}
 .period {
   display: flex;
   flex-wrap: wrap;
@@ -564,10 +635,8 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-3);
 }
-.dates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.period .field {
+  margin: 0;
 }
 .narrow-tabs {
   display: none;
@@ -579,9 +648,6 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   .narrow-tabs {
     display: block;
   }
-}
-.dates .field {
-  margin: 0;
 }
 .chips {
   display: flex;
@@ -608,18 +674,13 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   border-radius: var(--radius);
   padding: var(--space-4);
   margin-bottom: var(--space-3);
-  /* O gráfico no fundo escuro: traço claro, grade quase apagada. */
-  --chart-line: var(--on-plate);
-  --chart-grid: rgb(237 242 244 / 0.14);
-  --chart-text: var(--on-plate-muted);
-  --chart-ring: var(--plate);
-  --chart-link: var(--on-plate);
 }
+/* Faturamento à esquerda; os três números ao lado, na mesma faixa. */
 .plate-top {
-  margin-bottom: var(--space-4);
-}
-.headline {
-  margin-bottom: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: center;
 }
 .range {
   margin: 0;
@@ -629,7 +690,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
 }
 .revenue {
   margin: var(--space-1) 0;
-  font-size: clamp(1.9rem, 7vw, 4rem);
+  font-size: clamp(1.9rem, 5vw, 2.6rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -650,7 +711,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
   margin: 0;
   align-content: start;
@@ -682,19 +743,34 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   color: var(--on-plate-muted);
   margin-top: 2px;
 }
-/* O balão e a tabela do gráfico são claros: texto escuro, mesmo dentro da placa. */
-.plate :deep(.as-table table),
-.plate :deep(.tip) {
-  color: var(--text);
+
+.more-tabs {
+  margin-top: calc(-1 * var(--space-2));
+}
+/* Números da aba: linha discreta acima dos blocos, sem competir com a placa da visão geral. */
+.tab-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0 0 var(--space-3);
+}
+.tab-facts dt {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+.tab-facts dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.tab-facts dd.note {
+  font-size: 0.85rem;
+  font-weight: 400;
 }
 
-/* ---------- O que pede atenção ---------- */
+/* ---------- O que fazer agora: três cartões brancos, cada um uma ação ---------- */
 .attention {
-  background: var(--yellow-light);
-  border: 1px solid var(--yellow-border);
-  border-radius: var(--radius);
-  padding: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 .attention h2 {
   font-size: 1.1rem;
@@ -705,21 +781,27 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 0 var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
 }
-.attention li {
+.action-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-3);
-  font-weight: 600;
+  flex-direction: column;
+  gap: 2px;
+  height: 100%;
+  padding: var(--space-3);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
 }
-.attention a {
-  min-height: var(--target);
-  display: inline-flex;
-  align-items: center;
-  font-weight: 400;
+.action-card:hover {
+  border-color: var(--border-light);
+}
+.action-card span {
+  color: var(--text-muted);
+  font-size: 0.9rem;
 }
 
 .section-title {
@@ -820,13 +902,9 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   margin: 0;
 }
 
-@media (max-width: 1499px) {
-  .facts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .facts div:nth-child(3n + 1) {
-    padding-left: 0;
-    border-left: none;
+@media (max-width: 1099px) {
+  .plate-top {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 699px) {

@@ -1,6 +1,6 @@
 <script setup>
-// Faturamento ao longo do tempo: área de uma cor só, cursor que acha o ponto mais perto do ponteiro
-// (ou das setas, com o foco no gráfico) e o valor num balão. A tabela abaixo dá os mesmos números.
+// Faturamento ao longo do tempo: uma barra por período, numa cor só; o ponteiro (ou as setas, com o
+// foco no gráfico) destaca a barra e mostra o valor num balão. A tabela abaixo dá os mesmos números.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = defineProps({
@@ -50,17 +50,18 @@ const plot = computed(() => {
   const max = niceMax(Math.max(...props.points.map((p) => p.revenue), 0));
   const innerW = width.value - PAD.left - PAD.right;
   const innerH = HEIGHT - PAD.top - PAD.bottom;
-  const x = (i) => PAD.left + (n > 1 ? (i * innerW) / (n - 1) : innerW / 2);
+  const band = n ? innerW / n : innerW;
+  const x = (i) => PAD.left + band * (i + 0.5);
   const y = (v) => PAD.top + innerH - (v / max) * innerH;
   const coords = props.points.map((p, i) => [x(i), y(p.revenue)]);
-  const line = coords.map(([cx, cy], i) => `${i ? 'L' : 'M'}${cx.toFixed(1)},${cy.toFixed(1)}`).join('');
   const base = y(0);
-  const area = n ? `${line}L${coords.at(-1)[0].toFixed(1)},${base}L${coords[0][0].toFixed(1)},${base}Z` : '';
+  const barW = Math.max(2, Math.min(band * 0.8, 72));
+  const bars = coords.map(([cx, cy]) => ({ x: cx - barW / 2, y: cy, w: barW, h: Math.max(0, base - cy) }));
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({ y: y(max * t), label: compact.format(max * t) }));
   // Rótulos do eixo X espaçados para caber: no máximo um a cada ~80px.
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(innerW / 80))));
   const labels = props.points.map((p, i) => ({ i, x: x(i), text: periodShort(p.period) })).filter(({ i }) => i % every === 0);
-  return { coords, line, area, ticks, labels, base, innerW };
+  return { coords, bars, band, ticks, labels, base, innerW };
 });
 
 const active = ref(null);
@@ -71,7 +72,7 @@ function nearest(event) {
   const px = event.clientX - rect.left;
   const n = props.points.length;
   if (!n) return;
-  const i = n > 1 ? Math.round(((px - PAD.left) / plot.value.innerW) * (n - 1)) : 0;
+  const i = Math.floor((px - PAD.left) / plot.value.band);
   active.value = Math.min(n - 1, Math.max(0, i));
 }
 function keys(event) {
@@ -118,12 +119,7 @@ const tip = computed(() => {
           :text-anchor="plot.labels.length > 1 && k === plot.labels.length - 1 && l.i === points.length - 1 ? 'end' : k === 0 && l.x - PAD.left < 20 ? 'start' : 'middle'"
         >{{ l.text }}</text>
       </g>
-      <path class="area" :d="plot.area" />
-      <path class="line" :d="plot.line" />
-      <g v-if="tip">
-        <line class="cursor" :x1="tip.cx" :x2="tip.cx" :y1="PAD.top" :y2="plot.base" />
-        <circle class="dot" :cx="tip.cx" :cy="tip.cy" r="5" />
-      </g>
+      <rect v-for="(b, i) in plot.bars" :key="i" class="bar" :class="{ active: i === active }" :x="b.x" :y="b.y" :width="b.w" :height="b.h" rx="4" />
     </svg>
     <div v-if="tip" class="tip" :style="{ left: `${tip.left}px` }" aria-live="polite">
       <strong>{{ full.format(tip.p.revenue) }}</strong>
@@ -163,24 +159,12 @@ svg {
   fill: var(--chart-text, var(--text-muted));
   font-size: 12px;
 }
-.area {
+/* Barras em chumbo (5,1:1 no branco); a destacada fica preta. */
+.bar {
   fill: var(--chart-line, var(--tint));
-  opacity: 0.12;
 }
-.line {
-  fill: none;
-  stroke: var(--chart-line, var(--tint));
-  stroke-width: 2;
-  stroke-linejoin: round;
-}
-.cursor {
-  stroke: var(--chart-text, var(--text-muted));
-  stroke-width: 1;
-}
-.dot {
-  fill: var(--chart-line, var(--tint));
-  stroke: var(--chart-ring, var(--surface));
-  stroke-width: 2;
+.bar.active {
+  fill: var(--text);
 }
 .tip {
   position: absolute;
