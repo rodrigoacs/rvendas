@@ -11,6 +11,11 @@ export class ApiError extends Error {
 }
 
 let handleUnauthenticated = () => {};
+let handleTiming = () => {};
+/** Avisa quanto cada chamada levou (ms), ou `null` quando não houve conexão. Usado pelo ConnectionStatus. */
+export function onRequestTime(fn) {
+  handleTiming = fn;
+}
 export function onUnauthenticated(fn) {
   handleUnauthenticated = fn;
 }
@@ -20,6 +25,7 @@ export const apiUrl = (path, params = {}) => `/api${path}?${new URLSearchParams(
 
 async function request(method, path, body) {
   let response;
+  const started = performance.now();
   try {
     response = await fetch(`/api${path}`, {
       method,
@@ -27,7 +33,9 @@ async function request(method, path, body) {
       headers: body === undefined ? {} : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    handleTiming(performance.now() - started);
   } catch {
+    handleTiming(null);
     throw new ApiError(0, { code: 'no_connection', message: 'Sem conexão com o servidor' });
   }
 

@@ -1,10 +1,17 @@
 import { inTransaction, pool } from '../../db/pool.js';
 import { conflict, invalidData, notFound } from '../../lib/errors.js';
 import { isAdmin } from '../../lib/permissions.js';
+import { closestPassing, contrastRatio } from '../../lib/contrast.js';
 import { createValidator, isValidCnpj } from '../../lib/validation.js';
 import * as repo from './repository.js';
 
 export const findStore = () => repo.findStore(pool);
+
+/** O que a tela de Entrar mostra antes do login: nome, logo e cores. Nada de CNPJ nem rodapé. */
+export async function findBrand() {
+  const { trade_name, logo, brand_color, accent_color } = await repo.findStore(pool);
+  return { trade_name, logo, brand_color, accent_color };
+}
 
 const LOGO_FORMAT = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 const LOGO_MAX = 400_000; // 300 KB de imagem viram uns 400 mil caracteres em base64
@@ -21,6 +28,7 @@ export function updateStore(body) {
   validateCnpj(v);
   v.text('receipt_footer', { max: 500 });
   v.option('receipt_format', ['80mm', 'a4']);
+  v.boolean('auto_print');
   // Logo: imagem em data URL (o navegador já reduz); null tira o logo.
   if (body?.logo !== undefined) {
     const logo = body.logo;
@@ -28,7 +36,21 @@ export function updateStore(body) {
       v.error('logo', 'Use uma imagem PNG, JPG ou WebP de até 300 KB');
     } else v.data.logo = logo;
   }
+  validateColor(v, 'brand_color', '#ffffff', 'com texto branco');
+  validateColor(v, 'accent_color', PLATE, 'no painel escuro');
   return repo.updateStore(pool, v.finish());
+}
+
+// Cor da marca: precisa dar 4,5:1 contra o fundo em que aparece, senão a API sugere o tom que passa.
+const HEX = /^#[0-9a-f]{6}$/;
+const PLATE = '#1d1d1f'; // --plate do web, fundo da barra de atalhos
+function validateColor(v, field, background, where) {
+  const color = v.text(field, { max: 7 })?.toLowerCase();
+  if (!color) return; // ausente fica como está; vazio vira null (volta a cor do RVendas)
+  if (!HEX.test(color)) v.error(field, 'Use uma cor no formato #1a2b3c');
+  else if (contrastRatio(color, background) < 4.5) {
+    v.error(field, `Esta cor não dá para ler ${where}. O tom mais próximo que passa é ${closestPassing(color, background)}.`);
+  } else v.data[field] = color;
 }
 
 export const listBranches = () => repo.listBranches(pool);
@@ -116,6 +138,16 @@ export async function createMethod(body, user) {
 
 export const updateMethod = async (code, body) =>
   required(await repo.updateMethod(pool, code, validateMethod(body, { partial: true })), 'Forma de pagamento não encontrada');
+
+/** Nova ordem das formas de pagamento: a lista inteira de códigos, sem faltar nem repetir. */
+export async function reorderMethods(body) {
+  const codes = body?.codes;
+  const all = (await repo.listMethods(pool)).map((m) => m.code);
+  const valid = Array.isArray(codes) && codes.length === all.length && new Set(codes).size === all.length && codes.every((c) => all.includes(c));
+  if (!valid) throw invalidData({ codes: 'Mande todas as formas de pagamento, cada uma uma vez' });
+  await repo.reorderMethods(pool, codes);
+  return repo.listMethods(pool);
+}
 
 export const updateBranchMethod = async (code, branchId, body) =>
   required(await repo.updateBranchMethod(pool, branchId, code, validateBranchSetting(body, { fee: true })), 'Forma de pagamento ou loja não encontrada');

@@ -1,11 +1,17 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useBrand } from '../composables/useBrand.js';
 import { useSession } from '../composables/useSession.js';
+import ConnectionStatus from './ConnectionStatus.vue';
 
-const { user, isAdmin, can, logout } = useSession();
+const { user, isAdmin, can, logout, greeting } = useSession();
+// O bom-dia de quem acabou de entrar some sozinho depois de uns segundos.
+watch(greeting, (text) => text && setTimeout(() => (greeting.value = ''), 6000), { immediate: true });
 const router = useRouter();
 const route = useRoute();
+const brand = useBrand();
+brand.load();
 const menuOpen = ref(false);
 const moreButton = ref(null);
 
@@ -51,10 +57,16 @@ async function signOut() {
     <!-- Teclado: sem isto, cada tela começa passando por todos os itens do menu. -->
     <a href="#content" class="skip-link">Pular para o conteúdo</a>
     <header class="toolbar">
-      <RouterLink :to="{ name: 'sale' }" class="brand">RVendas</RouterLink>
+      <!-- A loja se vê no topo (logo e nome de Empresa e lojas); "RVendas" fica ao lado, menor. -->
+      <RouterLink :to="{ name: 'sale' }" class="brand">
+        <img v-if="brand.logo.value" :src="brand.logo.value" alt="" height="28" class="brand-logo" />
+        <span class="brand-name">{{ brand.name.value || 'RVendas' }}</span>
+        <span v-if="brand.name.value" class="brand-system">RVendas</span>
+      </RouterLink>
       <div class="account">
+        <ConnectionStatus />
         <span class="who">{{ user?.name }} <span class="role">· Loja {{ user?.branch_name }}</span></span>
-        <button type="button" class="link toolbar-button" @click="signOut">Sair</button>
+        <button type="button" class="link toolbar-button top-sign-out" @click="signOut">Sair</button>
       </div>
     </header>
 
@@ -67,9 +79,12 @@ async function signOut() {
           </RouterLink>
         </div>
       </div>
+      <!-- No celular o Sair sai da barra do topo (fica só a loja e o Online) e vem para cá. -->
+      <button type="button" class="item sign-out" @click="signOut">Sair</button>
     </nav>
 
     <main id="content" class="content" tabindex="-1">
+      <p v-if="greeting" class="greeting" role="status">{{ greeting }}</p>
       <RouterView />
     </main>
 
@@ -98,7 +113,8 @@ async function signOut() {
 .app {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, ...): um nome de loja comprido encolhe com reticências em vez de alargar a página. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
 
@@ -119,14 +135,37 @@ async function signOut() {
   z-index: 10;
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--target);
   color: var(--text);
-  font-weight: 700;
-  font-size: 1.15rem;
   text-decoration: none;
-  padding: var(--space-1) 0;
+}
+.brand-logo {
+  width: auto;
+  max-width: 7rem;
+  object-fit: contain;
+}
+.brand-name {
+  font-weight: 650;
+  font-size: 1.05rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* O sistema identificado sem disputar com a loja: pequeno e cinza, separado por um fio. */
+.brand-system {
+  font-size: 0.765rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--border-light);
 }
 .account {
   margin-left: auto;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -168,10 +207,15 @@ async function signOut() {
 /* Página atual (inclusive a venda aberta ou o inventário aberto): preenchida em chumbo e em negrito. */
 .item.current {
   font-weight: 600;
-  background: var(--signal);
-  color: var(--on-signal);
+  background: var(--menu-current-bg);
+  color: var(--menu-current-text);
 }
 
+.greeting {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+  font-weight: 600;
+}
 .content {
   padding: var(--space-3);
   width: 100%;
@@ -258,7 +302,29 @@ async function signOut() {
 }
 
 @media (max-width: 600px) {
-  .who {
+  .who,
+  .top-sign-out {
+    display: none;
+  }
+}
+.sign-out {
+  display: none;
+}
+@media (max-width: 600px) {
+  .nav .sign-out {
+    display: flex;
+    width: 100%;
+    margin-top: var(--space-4);
+    border: none;
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 400;
+  }
+}
+/* Celular estreito: a loja fica com o espaço; "RVendas" volta a partir de 480px. */
+@media (max-width: 479px) {
+  .brand-system {
     display: none;
   }
 }
@@ -266,7 +332,7 @@ async function signOut() {
 /* A partir de tablet deitado, o menu vira barra lateral fixa e a barra de abas some. */
 @media (min-width: 900px) {
   .app {
-    grid-template-columns: 14rem 1fr;
+    grid-template-columns: 14rem minmax(0, 1fr);
   }
   .tabbar {
     display: none;

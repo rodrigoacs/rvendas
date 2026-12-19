@@ -5,9 +5,11 @@ import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { fieldError as e, phone } from '../composables/format.js';
+import { useBrand } from '../composables/useBrand.js';
 import { useLoader } from '../composables/useLoader.js';
 
-const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo'];
+const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo', 'brand_color', 'accent_color', 'auto_print'];
+const brand = useBrand();
 const form = ref({});
 const store = useLoader(async () => {
   const s = await api.get('/store');
@@ -20,12 +22,19 @@ async function save() {
   error.value = null;
   ok.value = false;
   try {
-    await api.patch('/store', Object.fromEntries(Object.entries(form.value).map(([k, v]) => [k, v === '' ? null : v])));
+    brand.set(await api.patch('/store', Object.fromEntries(Object.entries(form.value).map(([k, v]) => [k, v === '' ? null : v]))));
     ok.value = true;
   } catch (x) {
     error.value = x;
   }
 }
+
+// Prévia das cores da marca: só aplica o que já tem cara de cor; a API confere o contraste ao salvar.
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const colorPreview = computed(() => ({
+  ...(HEX.test(form.value.brand_color ?? '') && { '--primary': form.value.brand_color }),
+  ...(HEX.test(form.value.accent_color ?? '') && { '--brand-accent': form.value.accent_color }),
+}));
 
 // Lojas (frentes de venda): cada uma com o endereço e o telefone que saem na notinha dela.
 // Logo: reduzido aqui para no máximo 600 × 200 px (sobra para a notinha) e guardado como imagem.
@@ -105,6 +114,20 @@ async function saveRow(kind, row) {
   }
 }
 
+// Ordem das formas na venda (a mesma em todas as lojas): as duas primeiras ligadas aparecem grandes.
+const orderError = ref('');
+async function move(index, delta) {
+  const list = [...methods.data.value];
+  [list[index], list[index + delta]] = [list[index + delta], list[index]];
+  orderError.value = '';
+  try {
+    await api.put('/payment-methods/order', { codes: list.map((m) => m.code) });
+    methods.data.value = list;
+  } catch (x) {
+    orderError.value = x.message;
+  }
+}
+
 // Excluir apaga de todas as lojas. A API recusa o que alguma venda usou (a venda antiga perderia o nome).
 const SYSTEM = { method: ['cash', 'signed_note'], term: ['cash'] };
 const removing = ref(null); // { kind, row }
@@ -166,11 +189,27 @@ async function saveNew() {
           <button type="button" class="danger quiet" @click="form.logo = ''">Tirar o logo</button>
         </div>
       </div>
+      <h3>Cores da marca</h3>
+      <p class="muted">Tire as cores do logo. Em branco, valem as do RVendas. A cor principal pinta só o botão que conclui (Entrar, Receber, Finalizar, Imprimir notinha) e precisa ser escura o bastante para o texto branco.</p>
+      <div class="grid">
+        <FormField v-slot="f" label="Cor principal" hint="Ex.: #174398" :error="e(error, 'brand_color')">
+          <input :id="f.id" v-model.trim="form.brand_color" placeholder="#4169e1" maxlength="7" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+        </FormField>
+        <FormField v-slot="f" label="Cor de destaque" hint="Opcional. Aparece nas teclas de atalho, sobre a barra escura." :error="e(error, 'accent_color')">
+          <input :id="f.id" v-model.trim="form.accent_color" placeholder="#f7ce23" maxlength="7" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+        </FormField>
+      </div>
+      <div class="color-preview" :style="colorPreview">
+        <span class="button primary finish" aria-hidden="true">Finalizar venda</span>
+        <span class="plate-sample" aria-hidden="true"><kbd>F10</kbd> Finalizar</span>
+      </div>
       <div class="grid">
         <FormField v-slot="f" label="Formato padrão da notinha">
           <select :id="f.id" v-model="form.receipt_format"><option value="80mm">Impressora térmica 80mm</option><option value="a4">Folha A4</option></select>
         </FormField>
       </div>
+      <label class="check"><input v-model="form.auto_print" type="checkbox" /> Imprimir a notinha sozinha ao finalizar a venda</label>
+      <p class="muted">Vale na térmica 80mm, no computador com o programa de impressão aberto. Nos outros casos, o botão Imprimir continua na tela.</p>
       <FormField v-slot="f" label="Rodapé da notinha" hint="Ex.: troca em até 7 dias com a notinha." :error="e(error, 'receipt_footer')">
         <textarea :id="f.id" v-model="form.receipt_footer" :aria-describedby="f.describedby" />
       </FormField>
@@ -247,12 +286,18 @@ async function saveNew() {
     <h3>Formas de pagamento</h3>
     <button type="button" @click="startAdd('method')">Adicionar forma de pagamento</button>
   </div>
+  <p class="muted">A ordem vale para todas as lojas: as duas primeiras ligadas aparecem grandes na venda.</p>
+  <p v-if="orderError" class="notice error" role="alert">{{ orderError }}</p>
   <LoadState :loading="methods.loading.value && !methods.data.value" :error="methods.error.value" @retry="methods.reload">
     <div class="table-scroll">
       <table v-stack="'Nome'">
-        <thead><tr><th>Nome</th><th>Exige cliente</th><th>Taxa (%)</th><th>Ligada</th><th><span class="visually-hidden">Salvar</span></th></tr></thead>
+        <thead><tr><th>Ordem</th><th>Nome</th><th>Exige cliente</th><th>Taxa (%)</th><th>Ligada</th><th><span class="visually-hidden">Salvar</span></th></tr></thead>
         <tbody>
-          <tr v-for="m in methods.data.value" :key="m.code">
+          <tr v-for="(m, i) in methods.data.value" :key="m.code">
+            <td class="order-cell">
+              <button type="button" class="order-move" :disabled="i === 0" :aria-label="`Subir ${m.name}`" @click="move(i, -1)">↑</button>
+              <button type="button" class="order-move" :disabled="i === methods.data.value.length - 1" :aria-label="`Descer ${m.name}`" @click="move(i, 1)">↓</button>
+            </td>
             <td><input v-model="m.name" :aria-label="`Nome da forma ${m.code}`" /></td>
             <td><input v-model="m.requires_customer" type="checkbox" :aria-label="`${m.name} exige cliente`" /></td>
             <td><input v-model="m.fee_percent" class="short" inputmode="decimal" :aria-label="`Taxa de ${m.name} na loja ${branchName}`" /></td>
@@ -330,6 +375,41 @@ async function saveNew() {
 </template>
 
 <style scoped>
+.color-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.color-preview .button {
+  cursor: default;
+}
+.plate-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--plate);
+  color: var(--on-plate);
+  font-weight: 600;
+}
+.plate-sample kbd {
+  font: inherit;
+  color: var(--brand-accent);
+}
+.order-cell {
+  white-space: nowrap;
+}
+.order-move {
+  min-width: var(--target);
+  padding: 0;
+}
+.order-move + .order-move {
+  margin-left: var(--space-1);
+}
 .form {
   max-width: 56rem;
 }

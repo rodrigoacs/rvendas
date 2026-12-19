@@ -1,6 +1,6 @@
 import { insert, updateById } from '../../db/sql.js';
 
-const STORE_COLUMNS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo'];
+const STORE_COLUMNS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo', 'brand_color', 'accent_color', 'auto_print'];
 const BRANCH_COLUMNS = ['name', 'address', 'phone', 'whatsapp', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format'];
 
 export async function findStore(db) {
@@ -40,7 +40,7 @@ export async function listMethods(db, branchId = null) {
   const { rows } = await db.query(
     `SELECT m.*, bm.active, bm.fee_percent FROM payment_methods m
        LEFT JOIN branch_payment_methods bm ON bm.method = m.code AND bm.branch_id = $1
-      ORDER BY m.name`,
+      ORDER BY m.position, m.name`,
     [branchId],
   );
   return branchId ? rows : rows.map(({ active, fee_percent, ...m }) => m);
@@ -70,7 +70,11 @@ export async function createTerm(db, { name, admin_only }) {
 
 export async function createMethod(db, { name, requires_customer, fee_percent }) {
   const code = await newCode(db, 'payment_methods', name);
-  await db.query('INSERT INTO payment_methods (code, name, requires_customer) VALUES ($1, $2, $3)', [code, name, requires_customer ?? false]);
+  await db.query(
+    `INSERT INTO payment_methods (code, name, requires_customer, position)
+     VALUES ($1, $2, $3, (SELECT coalesce(max(position), 0) + 1 FROM payment_methods))`,
+    [code, name, requires_customer ?? false],
+  );
   await db.query(
     'INSERT INTO branch_payment_methods (branch_id, method, fee_percent) SELECT id, $1, $2 FROM branches',
     [code, fee_percent ?? 0],
@@ -129,3 +133,8 @@ export const deleteTerm = (db, code) =>
     usage: 'SELECT count(DISTINCT order_id) AS used FROM order_items WHERE price_term = $1',
     tables: [['product_prices', 'price_term'], ['branch_price_terms', 'term'], ['price_terms', 'code']],
   });
+
+/** Grava a ordem das formas de pagamento: `codes` na ordem nova, todas as formas da empresa. */
+export async function reorderMethods(db, codes) {
+  await db.query('UPDATE payment_methods m SET position = o.n FROM unnest($1::text[]) WITH ORDINALITY o(code, n) WHERE o.code = m.code', [codes]);
+}

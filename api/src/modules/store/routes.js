@@ -4,6 +4,10 @@ import * as service from './service.js';
 
 const admin = requireRole('admin');
 
+// Pública (montada antes do authenticate): a marca da loja na tela de Entrar.
+export const brandRoutes = Router();
+brandRoutes.get('/', async (_req, res) => res.json(await service.findBrand()));
+
 export const storeRoutes = Router();
 storeRoutes.get('/', async (_req, res) => res.json(await service.findStore()));
 storeRoutes.patch('/', admin, async (req, res) => res.json(await service.updateStore(req.body)));
@@ -28,6 +32,7 @@ priceTermRoutes.patch('/:code/branches/:branch_id', admin, async (req, res) =>
 
 export const paymentMethodRoutes = Router();
 paymentMethodRoutes.get('/', async (req, res) => res.json(await service.listMethods(req.query, req.user)));
+paymentMethodRoutes.put('/order', admin, async (req, res) => res.json(await service.reorderMethods(req.body)));
 paymentMethodRoutes.post('/', admin, async (req, res) => res.status(201).json(await service.createMethod(req.body, req.user)));
 paymentMethodRoutes.delete('/:code', admin, async (req, res) => {
   await service.deleteMethod(req.params.code);

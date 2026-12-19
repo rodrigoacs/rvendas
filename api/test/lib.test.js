@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { closestPassing, contrastRatio } from '../src/lib/contrast.js';
 import { parseCookies } from '../src/lib/cookies.js';
 import { parseDecimal } from '../src/lib/numbers.js';
 import { hashPassword, verifyPassword } from '../src/lib/password.js';
@@ -83,5 +84,17 @@ describe('CPF e CNPJ', () => {
     // 12.ABC.345/01DE-35 é o exemplo publicado pela Receita Federal.
     for (const ok of ['11222333000181', '12ABC34501DE35']) assert.equal(isValidCnpj(ok), true, ok);
     for (const bad of ['11222333000182', '12ABC34501DE36', '00000000000000', '12abc34501de35']) assert.equal(isValidCnpj(bad), false, bad);
+  });
+});
+
+describe('contraste', () => {
+  it('calcula a razão WCAG e acha o tom mais próximo que passa', () => {
+    assert.equal(contrastRatio('#000000', '#ffffff').toFixed(2), '21.00');
+    assert.equal(contrastRatio('#777777', '#ffffff') < 4.5, true); // 4,48: o caso que engana o olho
+    assert.equal(contrastRatio('#4169e1', '#ffffff').toFixed(2), '4.85');
+    const darker = closestPassing('#6699ff', '#ffffff');
+    assert.ok(contrastRatio(darker, '#ffffff') >= 4.5);
+    assert.ok(contrastRatio(closestPassing('#203060', '#1d1d1f'), '#1d1d1f') >= 4.5);
+    assert.equal(closestPassing('#174398', '#ffffff'), '#174398'); // o que já passa fica igual
   });
 });

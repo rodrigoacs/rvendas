@@ -2,11 +2,17 @@
  * RVendas, back-office de loja de material de construção. Visual de app da Apple (HIG), escolha
  * do dono em 16/12/2026, no lugar da paleta marinho e carmim com a Inter:
  * - Fonte do sistema: San Francisco no iPhone e no Mac, Segoe no Windows, Roboto no Android.
- *   Nada para baixar e números tabulares em todas. Escala de texto da HIG: corpo 17px, título
- *   grande 34px, título 22px, cabeçalho 17px em semibold, notas 13px.
+ *   Nada para baixar e números tabulares em todas. Escala de texto: corpo 17px (HIG), título da
+ *   tela 27px (as pranchas de docs/ux-leis.md), título 22px, cabeçalho 17px em semibold, notas 13px.
  * - Fundo agrupado (#f2f2f7) com grupos brancos, como os Ajustes do iPhone. Separadores finos.
- * - Destaque em chumbo #6c6f73, escolha do dono em 16/12/2026 (no lugar do azul): botão principal,
- *   item atual do menu, links e foco. Chumbo sobre cinza claro não passa (4,3:1), então os botões
+ * - Destaque em chumbo #6c6f73, escolha do dono em 16/12/2026 (no lugar do azul): botões comuns,
+ *   links e foco. O item atual do menu é preto (--plate), para não se confundir com botão.
+ * - Azul royal #4169e1 (--primary, 4,85:1 com branco; hover #3759bf, 6,3:1), escolha do dono em
+ *   18/12/2026, só no botão que conclui (.finish: Entrar, Receber, Finalizar, Imprimir notinha).
+ *   Não serve para texto sobre o fundo agrupado (4,3:1). A loja pode trocar pela cor do logo
+ *   (Empresa e lojas): a API só aceita cor com 4,5:1 com branco, e o hover sai do color-mix.
+ * - --brand-accent: cor de destaque da loja, só nas teclas da barra de atalhos sobre --plate
+ *   (a API exige 4,5:1 ali). Sem cor da loja, é o claro do painel. Chumbo sobre cinza claro não passa (4,3:1), então os botões
  *   tingidos usam um chumbo mais escuro (#55585c) no texto. Como o chumbo é quase o cinza do
  *   texto secundário, o que é tocável se separa pela forma: link sublinhado, botão com fundo.
  * - Botões: o principal preenchido em chumbo; os outros "tingidos" (fundo cinza claro, texto chumbo escuro).
@@ -33,8 +39,14 @@
   --button-bg: #6c6f73;
   --button-bg-hover: #55585c;
   --on-button: #ffffff;
-  --signal: #6c6f73;
-  --on-signal: #ffffff;
+  --primary: #4169e1;
+  --primary-hover: color-mix(in srgb, var(--primary) 85%, black);
+  /* Fundo claro da cor principal (formas de pagamento grandes): texto em --primary-hover, 5,4:1. */
+  --primary-light: color-mix(in srgb, var(--primary) 12%, white);
+  --on-primary: #ffffff;
+  --brand-accent: var(--on-plate);
+  --menu-current-bg: var(--plate);
+  --menu-current-text: var(--on-plate);
   --plate: #1d1d1f;
   --on-plate: #f5f5f7;
   --on-plate-muted: #a1a1a6;
@@ -47,6 +59,7 @@
   --bar-border: rgb(0 0 0 / 0.16);
   --yellow-light: #fff4d6;
   --yellow-border: #9a7400;
+  --yellow-text: #7a5a00; /* 5,8:1 no amarelo claro, 6,4:1 no branco */
   --bg: #f2f2f7;
   --surface: #ffffff;
   --table-header: #f9f9fb;
@@ -99,9 +112,9 @@ h3 {
   line-height: 1.2;
   margin: 0 0 var(--space-3);
 }
-/* Escala da HIG: título grande (34px), título 2 (22px), cabeçalho (17px semibold). */
+/* Título da tela em 27px (o canvas de leis de UX), título 2 (22px), cabeçalho (17px semibold). */
 h1 {
-  font-size: 2rem;
+  font-size: 1.6rem;
   font-weight: 700;
   letter-spacing: 0.005em;
 }
@@ -217,7 +230,7 @@ button:disabled {
   opacity: 0.4;
 }
 
-/* A ação principal da tela: botão preenchido da HIG, um por tela, na ponta direita da barra. */
+/* A ação principal da tela: botão preenchido da HIG, um por tela. Em chumbo; o que conclui é .finish. */
 .primary {
   background: var(--button-bg);
   border-color: var(--button-bg);
@@ -231,6 +244,21 @@ button:disabled {
 .primary:active {
   background: var(--button-bg);
   filter: brightness(0.9);
+}
+
+/* O botão que conclui a tarefa (Entrar, Receber, Finalizar, Imprimir notinha): azul, um por tela. */
+.primary.finish {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.primary.finish:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--on-primary);
+}
+.primary.finish:active {
+  background: var(--primary);
 }
 
 /* Destrutivo da HIG: texto vermelho, fundo vermelho claro. */
@@ -517,15 +545,13 @@ dialog .action-bar {
 }
 
 /* Filtros: uma faixa acima da tabela, colada nela. */
+/* Filtros numa faixa sobre o fundo, acima do grupo branco da tabela (canvas de leis de UX). */
 .filters {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   align-items: flex-end;
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border-light);
-  border-radius: var(--radius) var(--radius) 0 0;
+  margin-bottom: var(--space-3);
 }
 .filters .field {
   margin: 0;
@@ -536,10 +562,6 @@ dialog .action-bar {
 }
 .filters .check {
   flex: 0 0 auto;
-}
-.filters + * .table-scroll,
-.filters + .table-scroll {
-  border-radius: 0 0 var(--radius) var(--radius);
 }
 
 /* ---------- Tabelas ---------- */
@@ -698,28 +720,35 @@ td .badge {
   font-weight: 600;
   line-height: 1.5;
   padding: 0 var(--space-2);
-  border-radius: 6px;
-  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text);
   white-space: nowrap;
 }
-/* Em andamento fica neutro: o verde da paleta já marca o que foi concluído. */
+/* Preenchidos e com o texto escuro da mesma cor: o selo se destaca na linha sem borda. */
 .badge.open,
-.badge.validated {
-  color: var(--text-muted);
+.badge.validated,
+.badge.missing,
+.badge.warning {
+  background: var(--yellow-light);
+  color: var(--yellow-text);
 }
 .badge.completed,
 .badge.closed,
 .badge.applied {
+  background: var(--ok-bg);
   color: var(--ok);
 }
 .badge.canceled,
 .badge.negative {
+  background: var(--error-bg);
   color: var(--error);
 }
-.badge.missing {
-  color: var(--text);
-  background: var(--yellow-light);
-  border-color: var(--yellow-border);
+
+/* Campo de busca com lupa à esquerda (listas de Vendas e Produtos). */
+.search-icon input {
+  padding-left: 2.4rem;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M16 16l4.5 4.5'/%3E%3C/svg%3E") no-repeat 0.8rem center / 1.1rem;
 }
 
 .negative-value {
@@ -798,4 +827,12 @@ td .badge {
 .tab-strip button[aria-pressed='true'] {
   color: var(--text);
   border-bottom-color: var(--tint);
+}
+
+/* Sugestão de produto no campo de busca: nome e código à esquerda, preço à direita. */
+.suggestion {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  align-items: center;
 }

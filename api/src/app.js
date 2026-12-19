@@ -11,7 +11,7 @@ import { orderRoutes, reportRoutes } from './modules/orders/routes.js';
 import { productRoutes } from './modules/products/routes.js';
 import { signedNoteRoutes } from './modules/signed-notes/routes.js';
 import { stockRoutes } from './modules/stock/routes.js';
-import { branchRoutes, paymentMethodRoutes, priceTermRoutes, storeRoutes } from './modules/store/routes.js';
+import { brandRoutes, branchRoutes, paymentMethodRoutes, priceTermRoutes, storeRoutes } from './modules/store/routes.js';
 import { suggestionRoutes } from './modules/suggestions/routes.js';
 import { userRoutes } from './modules/users/routes.js';
 import { errorHandler, routeNotFound } from './middlewares/errorHandler.js';
@@ -26,6 +26,7 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/brand', brandRoutes);
 app.use('/api/users', authenticate, requireRole('admin'), userRoutes);
 app.use('/api/categories', authenticate, categoryRoutes);
 app.use('/api/products', authenticate, productRoutes);
