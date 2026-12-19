@@ -87,8 +87,9 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - `order_payments`: `method`, `amount`, `fee_percent` (cópia da taxa da forma no momento da
   venda), `amount_received` e `change` (só para dinheiro).
 - `store`: tabela de uma linha só, com os dados da empresa que saem na notinha: `trade_name`,
-  `legal_name`, `cnpj`, `receipt_footer` (ex.: política de troca) e `receipt_format` padrão
-  (`80mm` ou `a4`).
+  `legal_name`, `cnpj`, `receipt_footer` (ex.: política de troca), `receipt_format` padrão
+  (`80mm` ou `a4`) e `auto_print` (imprimir a notinha sozinha ao finalizar, só na térmica 80mm com
+  o programa de impressão respondendo; desligado por padrão).
 - `branches`: as lojas da empresa, com `name` (único), `address`, `phone` e `whatsapp`, que saem na
   notinha das vendas daquela loja. `users.branch_id` e `orders.branch_id` apontam para ela; sem loja
   informada, o usuário fica na primeira e a venda herda a loja do vendedor (gatilho no banco).
@@ -255,7 +256,7 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | PATCH | /api/users/:id | admin | Editar, ativar/desativar, trocar senha |
 | GET/POST | /api/categories | logado / admin | Listar / criar |
 | PATCH/DELETE | /api/categories/:id | admin | Editar / remover (se vazia) |
-| GET | /api/products | logado | Busca `?q=` (nome trigram, sku, ean), filtros `category_id`, `sell_online`, `missing_shipping_data=true`, `below=` (saldo menor que), `name=` (nome exato: as marcas do mesmo produto). Cada item traz `stock` e `available_online` |
+| GET | /api/products | logado | Busca `?q=` (nome trigram, sku, ean), filtros `category_id`, `sell_online`, `missing_shipping_data=true`, `below=` (saldo menor que), `below_min=true` (saldo menor que `min_stock`), `missing_cost=true` (sem custo; 403 sem a permissão de ver custo), `name=` (nome exato: as marcas do mesmo produto). Cada item traz `stock` e `available_online`; a resposta traz `counts` dos ativos (`below_min`, `active` e, para quem vê custo, `missing_cost`) |
 | GET | /api/products/:id | logado | Detalhe com saldo e `prices` por condição |
 | GET | /api/products/code/:code | logado | Busca exata por EAN ou SKU (para a contagem e a venda) |
 | POST | /api/products | admin | Criar; `prices: { condição: preço }` para as condições além do à vista |
@@ -274,15 +275,16 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | POST/PATCH/DELETE | /api/customers/:id/addresses[/:address_id] | operador+ | Gerenciar endereços |
 | GET | /api/customers/:id/export | admin | Exportação LGPD (JSON) |
 | POST | /api/customers/:id/anonymize | admin | Anonimização LGPD |
-| GET | /api/store | logado | Dados da loja para a notinha |
-| PATCH | /api/store | admin | Editar dados da loja e formato padrão da notinha |
+| GET | /api/store | logado | Dados da loja para a notinha e a marca no topo (nome, logo, cores) |
+| PATCH | /api/store | admin | Editar dados da loja, formato padrão da notinha e cores da marca (`brand_color` precisa de 4,5:1 com branco, `accent_color` de 4,5:1 com `#1d1d1f`; a recusa sugere o tom mais próximo que passa) |
 | GET | /api/branches | logado | Listar as lojas |
 | POST | /api/branches | admin | Criar `{ name, address?, phone?, whatsapp? }` |
 | PATCH | /api/branches/:id | admin | Editar loja |
 | GET | /api/price-terms | logado | Condições de preço, na ordem de exibição |
-| GET | /api/payment-methods | logado | Listar |
+| GET | /api/payment-methods | logado | Listar, na ordem fixa da empresa (`position`) |
+| PUT | /api/payment-methods/order | admin | Nova ordem: `{ codes }` com todas as formas, cada uma uma vez |
 | PATCH | /api/payment-methods/:code | admin | Editar taxa, ativar/desativar |
-| GET | /api/orders | logado | Listar, filtros `status`, `customer_id`, `user_id`, `branch_id` (só admin), `from`, `to`, `payment` (código da forma); cada pedido traz as formas usadas; operador só vê a loja dele |
+| GET | /api/orders | logado | Listar, filtros `status`, `customer_id`, `user_id`, `branch_id` (só admin), `from`, `to`, `payment` (código da forma) e `q` (uma busca só: número, nome do cliente sem acento e em qualquer ordem, CPF/CNPJ com ou sem pontuação, valor exato do total como `123,45` ou `R$ 1.234,50`); cada pedido traz as formas usadas; `summary` traz quantas finalizadas e quanto somam com os mesmos filtros; operador só vê a loja dele |
 | GET | /api/orders/legacy | logado | Vendas do SIC, só consulta: `?number=&customer=&from=&to=`, paginadas, a mais recente primeiro |
 | GET | /api/orders/cash-closing | logado | Fechamento de caixa `?date=&branch_id=` (padrão: hoje; operador fica na loja dele): totais das finalizadas no dia, por forma de pagamento (com taxa, recebido e troco), por vendedor, canceladas no dia, abertas e a lista das vendas |
 | POST | /api/orders | operador+ | Abrir `{ customer_id?, notes? }` |
