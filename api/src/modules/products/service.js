@@ -62,7 +62,8 @@ function requireOnlineData(product) {
 
 export async function list(query) {
   const page = parsePagination(query);
-  return pagedResponse(await repo.list(pool, query, page), page);
+  const [rows, counts] = await Promise.all([repo.list(pool, query, page), repo.counts(pool)]);
+  return { ...pagedResponse(rows, page), counts };
 }
 
 export async function find(id) {

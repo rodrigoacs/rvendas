@@ -22,8 +22,11 @@ const forRole = (req, product) => {
 };
 
 productRoutes.get('/', async (req, res) => {
+  const seesCost = can(req.user, 'view_cost');
+  if (req.query.missing_cost === 'true' && !seesCost) throw forbidden('Você não tem permissão para ver o custo');
   const page = await service.list(req.query);
-  res.json({ ...page, items: page.items.map((p) => forRole(req, p)) });
+  const { missing_cost, ...counts } = page.counts;
+  res.json({ ...page, items: page.items.map((p) => forRole(req, p)), counts: seesCost ? page.counts : counts });
 });
 productRoutes.get('/code/:code', async (req, res) => res.json(forRole(req, await service.findByCode(req.params.code))));
 productRoutes.get('/:id', async (req, res) => res.json(forRole(req, await service.find(req.params.id))));

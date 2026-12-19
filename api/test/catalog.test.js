@@ -164,3 +164,30 @@ describe('sugestões de campo', () => {
     assert.equal((await operator.request('/api/suggestions/password_hash')).status, 404);
   });
 });
+
+describe('atalhos da lista de produtos', () => {
+  it('abaixo do mínimo e sem custo filtram e contam; o operador não vê nem filtra custo', async () => {
+    const low = (await createProduct({ sku: 'MIN-1', name: 'Abaixo do mínimo', price: 10, cost: 5, min_stock: 3 })).body.id;
+    await admin.request('/api/stock/movements', { method: 'POST', body: { product_id: low, type: 'in', quantity: 1 } });
+    const ok = (await createProduct({ sku: 'MIN-2', name: 'Acima do mínimo', price: 10, cost: 5, min_stock: 1 })).body.id;
+    await admin.request('/api/stock/movements', { method: 'POST', body: { product_id: ok, type: 'in', quantity: 5 } });
+    const noCost = (await createProduct({ sku: 'SEMCUSTO-1', name: 'Sem custo', price: 10 })).body.id;
+
+    const ids = async (who, q) => (await who.request(`/api/products?${q}&per_page=200`)).body.items.map((p) => p.id);
+    const below = await ids(admin, 'below_min=true');
+    assert.ok(below.includes(low) && !below.includes(ok));
+    const missing = await ids(admin, 'missing_cost=true');
+    assert.ok(missing.includes(noCost) && !missing.includes(low));
+
+    const counts = (await admin.request('/api/products')).body.counts;
+    assert.equal(counts.below_min, below.length);
+    assert.equal(counts.missing_cost, missing.length);
+    assert.ok(counts.active >= 3);
+
+    const forOperator = await operator.request('/api/products?missing_cost=true');
+    assert.equal(forOperator.status, 403);
+    const operatorCounts = (await operator.request('/api/products')).body.counts;
+    assert.equal(operatorCounts.missing_cost, undefined);
+    assert.equal(operatorCounts.below_min, below.length);
+  });
+});

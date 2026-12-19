@@ -16,6 +16,9 @@ const select = (extras = '') => `
     LEFT JOIN categories c ON c.id = p.category_id
     JOIN stock_levels s ON s.product_id = p.id`;
 
+const BELOW_MIN = 's.stock < p.min_stock';
+const MISSING_COST = '(p.cost IS NULL OR p.cost = 0)';
+
 // Preços por condição (fora o à vista, que é p.price): { installments_12: 41.9, ... }.
 const PRICES = `, (SELECT coalesce(jsonb_object_agg(pp.price_term, pp.price), '{}')
                      FROM product_prices pp WHERE pp.product_id = p.id) AS prices`;
@@ -36,6 +39,7 @@ export async function findByCode(db, code) {
 /**
  * Filtros: q (nome sem acento, por trecho ou parecido; SKU pelo começo; EAN exato), category_id,
  * sell_online, missing_shipping_data, active (padrão: só ativos), below (estoque menor que),
+ * below_min (estoque menor que o mínimo do produto), missing_cost (sem custo),
  * name (nome exato, sem diferenciar maiúsculas: as outras marcas do mesmo produto).
  */
 export function list(db, filters, pagination) {
@@ -58,11 +62,25 @@ export function list(db, filters, pagination) {
   }
   f.add('p.active = ?', filters.active !== 'false');
   if (filters.below !== undefined) f.add('s.stock < ?', filters.below);
+  if (filters.below_min === 'true') f.add(BELOW_MIN);
+  if (filters.missing_cost === 'true') f.add(MISSING_COST);
   return queryPage(
     db,
     { sql: `${select(similarity)} ${f.where}`, params: f.params, order: 'similarity DESC, name' },
     pagination,
   );
+}
+
+/** Contagens dos atalhos do topo da lista de produtos, entre os ativos. */
+export async function counts(db) {
+  const { rows } = await db.query(
+    `SELECT count(*) FILTER (WHERE ${BELOW_MIN}) AS below_min,
+            count(*) FILTER (WHERE ${MISSING_COST}) AS missing_cost,
+            count(*) AS active
+       FROM products p JOIN stock_levels s ON s.product_id = p.id
+      WHERE p.active`,
+  );
+  return rows[0];
 }
 
 export const create = (db, data) => insert(db, 'products', data, COLUMNS);
