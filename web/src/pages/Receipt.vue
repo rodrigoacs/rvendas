@@ -7,16 +7,12 @@ import LoadState from '../components/LoadState.vue';
 import { addressLine } from '../composables/address.js';
 import { dateTime, document as formatDocument, itemCode, money, phone, quantity as qty, withBrand } from '../composables/format.js';
 import { agentStatus, printText } from '../composables/printAgent.js';
+import { loadReceipt } from '../composables/receipt.js';
 import { RECEIPT_TITLES as TITLES, receiptText } from '../composables/receiptText.js';
 import { useLoader } from '../composables/useLoader.js';
 
 const route = useRoute();
-const loader = useLoader(async () => {
-  const [order, company] = await Promise.all([api.get(`/orders/${route.params.id}`), api.get('/store')]);
-  // O que a loja da venda preencheu vale no lugar do que está na empresa.
-  const own = ['legal_name', 'cnpj', 'receipt_footer', 'receipt_format'].filter((k) => order.branch?.[k]);
-  return { order, store: { ...company, ...Object.fromEntries(own.map((k) => [k, order.branch[k]])) } };
-});
+const loader = useLoader(() => loadReceipt(route.params.id));
 
 const format = computed(() => (['80mm', 'a4'].includes(route.query.format) ? route.query.format : loader.data.value?.store.receipt_format ?? '80mm'));
 const print = () => window.print();

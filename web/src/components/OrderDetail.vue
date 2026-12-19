@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
@@ -10,7 +9,6 @@ import { ORDER_STATUS, dateTime, document, itemCode, money, quantity as qty, wit
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
-const route = useRoute();
 const { can, isAdmin } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
 const emit = defineEmits(['cancel']); // fecha a ficha (DetailDialog)
@@ -55,9 +53,6 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
 <template>
   <LoadState :loading="order.loading.value && !order.data.value" :error="order.error.value" @retry="order.reload">
     <template v-if="order.data.value">
-      <div v-if="route.query.completed && order.data.value.status === 'completed'" class="notice ok" role="status">
-        Venda finalizada. O estoque já foi baixado.
-      </div>
       <div class="page-header">
         <h2>Venda nº {{ order.data.value.number }} <span class="badge" :class="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</span></h2>
         <div class="actions">
@@ -65,7 +60,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           <RouterLink
             :to="{ name: 'receipt', params: { id }, query: { format: '80mm' } }"
             class="button"
-            :class="{ primary: order.data.value.status !== 'open' }"
+            :class="{ primary: order.data.value.status !== 'open', finish: order.data.value.status !== 'open' }"
             target="_blank"
           >Notinha 80mm</RouterLink>
           <RouterLink v-if="order.data.value.status === 'open'" :to="{ name: 'sale-order', params: { id } }" class="button primary">Continuar a venda</RouterLink>

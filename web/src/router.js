@@ -23,6 +23,7 @@ export const router = createRouter({
         { path: '', redirect: { name: 'sale' } },
         { path: 'sale', name: 'sale', component: page('SaleStart') },
         { path: 'sale/:id', name: 'sale-order', component: page('Sale') },
+        { path: 'sale/:id/done', name: 'sale-done', component: page('SaleDone') },
         { path: 'orders', name: 'orders', component: page('Orders') },
         { path: 'orders/:id', name: 'order', redirect: overList('orders') },
         { path: 'signed-notes', name: 'signed-notes', component: page('SignedNotes') },
