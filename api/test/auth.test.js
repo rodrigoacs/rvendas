@@ -143,3 +143,30 @@ describe('usuários', () => {
     assert.equal((await admin.request('/api/users/abc')).status, 400);
   });
 });
+
+describe('usuários lembrados no aparelho', () => {
+  const remembered = (users) => ctx.request('/api/auth/remembered', { method: 'POST', body: { users } });
+
+  it('a chave vale até trocar a senha ou desativar o usuário, e não serve sem ela', async () => {
+    const admin = await ctx.loginAs('admin');
+    const a = await ctx.createUser();
+    const b = await ctx.createUser();
+    const keyA = (await login(a.login, a.password)).body.remember_key;
+    const keyB = (await login(b.login, b.password)).body.remember_key;
+    assert.match(keyA, /^[\w-]{43}$/);
+    const both = [{ login: a.login, key: keyA }, { login: b.login, key: keyB }];
+    assert.deepEqual((await remembered(both)).body.valid, [a.login, b.login]);
+    // Login solto, chave de outro ou chave inventada não confirmam nada.
+    assert.deepEqual((await remembered([{ login: a.login, key: keyB }, { login: a.login, key: 'x' }, { login: a.login }])).body.valid, []);
+
+    await admin.request(`/api/users/${a.id}`, { method: 'PATCH', body: { password: 'senha-nova-123' } });
+    await admin.request(`/api/users/${b.id}`, { method: 'PATCH', body: { active: false } });
+    assert.deepEqual((await remembered(both)).body.valid, []);
+  });
+
+  it('a marca da loja sai sem login, sem os dados da notinha', async () => {
+    const r = await ctx.request('/api/brand');
+    assert.equal(r.status, 200);
+    assert.deepEqual(Object.keys(r.body).sort(), ['accent_color', 'brand_color', 'logo', 'trade_name']);
+  });
+});

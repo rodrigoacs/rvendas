@@ -1,17 +1,50 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import FormField from '../components/FormField.vue';
 import { fieldError } from '../composables/format.js';
+import { forget, pruneRemembered, readRemembered } from '../composables/rememberedUsers.js';
+import { useBrand } from '../composables/useBrand.js';
 import { useSession } from '../composables/useSession.js';
 
 const { login: signIn } = useSession();
+const brand = useBrand();
 const router = useRouter();
 const route = useRoute();
 const login = ref('');
 const password = ref('');
 const error = ref(null);
 const sending = ref(false);
+
+// Quem já entrou neste aparelho aparece como botão: toca no nome e digita só a senha.
+const known = ref(readRemembered());
+const chosen = ref(known.value[0] ?? null); // null: "Outro usuário", com o campo de usuário
+const loginInput = ref(null);
+const passwordInput = ref(null);
+if (chosen.value) login.value = chosen.value.login;
+
+onMounted(async () => {
+  brand.load();
+  known.value = await pruneRemembered();
+  if (chosen.value && !known.value.some((u) => u.login === chosen.value.login)) choose(known.value[0] ?? null);
+});
+
+async function choose(u) {
+  chosen.value = u;
+  login.value = u?.login ?? '';
+  password.value = '';
+  error.value = null;
+  await nextTick();
+  (u ? passwordInput : loginInput).value?.focus();
+}
+
+function forgetDevice() {
+  forget();
+  known.value = [];
+  choose(null);
+}
+
+const passwordLabel = computed(() => (chosen.value ? `Senha de ${chosen.value.name}` : 'Senha'));
 
 async function send() {
   sending.value = true;
@@ -30,34 +63,93 @@ async function send() {
 <template>
   <main class="login">
     <header class="banner">
-      <h1>RVendas</h1>
-      <p>Vendas e estoque</p>
+      <img v-if="brand.logo.value" :src="brand.logo.value" alt="" height="72" class="logo" />
+      <h1>{{ brand.name.value || 'RVendas' }}</h1>
+      <p>{{ brand.name.value ? 'RVendas · vendas e estoque' : 'Vendas e estoque' }}</p>
     </header>
-    <form class="block" novalidate @submit.prevent="send">
+
+    <form novalidate @submit.prevent="send">
       <div v-if="error && !error.fields" class="notice error" role="alert">
         {{ error.status === 0 ? 'Sem conexão com o servidor.' : error.message }}
       </div>
-      <FormField v-slot="f" label="Usuário" :error="fieldError(error, 'login')">
-        <input :id="f.id" v-model="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+
+      <fieldset v-if="known.length" class="people">
+        <legend>Quem vai vender?</legend>
+        <div class="people-grid">
+          <button
+            v-for="u in known"
+            :key="u.login"
+            type="button"
+            class="person"
+            :aria-pressed="chosen?.login === u.login"
+            @click="choose(u)"
+          >
+            <span class="person-name">{{ u.name }}</span>
+            <small>Loja {{ u.branch_name }}</small>
+          </button>
+          <button type="button" class="person" :aria-pressed="!chosen" @click="choose(null)">
+            <span class="person-name">Outro usuário</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="block credentials">
+      <FormField v-if="!chosen" v-slot="f" label="Usuário" :error="fieldError(error, 'login')">
+        <input
+          :id="f.id"
+          ref="loginInput"
+          v-model="login"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          autofocus
+          :aria-invalid="f.invalid"
+          :aria-describedby="f.describedby"
+        />
       </FormField>
-      <FormField v-slot="f" label="Senha" :error="fieldError(error, 'password')">
-        <input :id="f.id" v-model="password" type="password" autocomplete="current-password" required :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+      <!-- Com nome escolhido, o login vai escondido: o gerenciador de senhas do navegador continua achando o usuário. -->
+      <input v-else type="hidden" name="username" autocomplete="username" :value="login" />
+      <FormField v-slot="f" :label="passwordLabel" :error="fieldError(error, 'password')">
+        <input
+          :id="f.id"
+          ref="passwordInput"
+          v-model="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          :autofocus="!!chosen"
+          :aria-invalid="f.invalid"
+          :aria-describedby="f.describedby"
+        />
       </FormField>
-      <button type="submit" class="primary full" :disabled="sending">{{ sending ? 'Entrando...' : 'Entrar' }}</button>
+      <button type="submit" class="primary finish full" :disabled="sending">{{ sending ? 'Entrando...' : 'Entrar e vender' }}</button>
+      </div>
     </form>
+    <p class="after muted">Depois de entrar, a tela já abre na Nova venda.</p>
+
+    <p v-if="known.length" class="forget">
+      <button type="button" class="link" @click="forgetDevice">Esquecer este aparelho</button>
+    </p>
   </main>
 </template>
 
 <style scoped>
-/* Tela de entrada da HIG: título grande centrado, formulário num grupo logo abaixo. */
+/* Tela de entrada da HIG: a marca da loja centrada, formulário num grupo logo abaixo. */
 .login {
   max-width: 24rem;
   margin: 0 auto;
-  padding: 12vh var(--space-3) var(--space-4);
+  padding: 10vh var(--space-3) var(--space-4);
 }
 .banner {
   text-align: center;
   margin-bottom: var(--space-4);
+}
+.logo {
+  width: auto;
+  max-width: 12rem;
+  object-fit: contain;
+  margin-bottom: var(--space-2);
 }
 .banner h1 {
   margin: 0 0 var(--space-1);
@@ -66,10 +158,62 @@ async function send() {
   margin: 0;
   color: var(--text-muted);
 }
+.people {
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-3);
+}
+.people legend {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: var(--space-2);
+}
+.people-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-2);
+}
+/* Nome escolhido: preenchido em preto, como o item atual do menu, e não só pela cor (aria-pressed). */
+.person {
+  background: var(--surface);
+  color: var(--text);
+  flex-direction: column;
+  gap: 0;
+  min-height: 3.5rem;
+  padding: var(--space-1) var(--space-2);
+  white-space: normal;
+  line-height: 1.2;
+}
+.person-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.person small {
+  font-weight: 400;
+  font-size: 0.765rem;
+}
+.person[aria-pressed='true'] {
+  background: var(--menu-current-bg);
+  color: var(--menu-current-text);
+}
 form .primary {
   margin-top: var(--space-2);
 }
+.credentials {
+  margin: 0;
+}
+.after {
+  text-align: center;
+  font-size: 0.85rem;
+  margin: var(--space-3) 0 0;
+}
 .full {
   width: 100%;
+}
+.forget {
+  text-align: center;
+  margin-top: var(--space-3);
 }
 </style>

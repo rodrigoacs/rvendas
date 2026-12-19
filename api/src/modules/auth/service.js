@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { config } from '../../config.js';
 import { pool } from '../../db/pool.js';
 import { tooManyAttempts, unauthenticated } from '../../lib/errors.js';
@@ -37,7 +37,25 @@ export async function login(body, { ip, userAgent }) {
   const expiresAt = new Date(Date.now() + config.sessionHours * 3600 * 1000);
   await sessions.create(pool, { userId: user.id, tokenHash: hashToken(token), ip, userAgent, expiresAt });
   const { id, name, role, permissions, branch_id, branch_name } = user;
-  return { token, expiresAt, user: { id, name, login: loginName, role, permissions, branch_id, branch_name } };
+  return { token, expiresAt, rememberKey: rememberKey(user), user: { id, name, login: loginName, role, permissions, branch_id, branch_name } };
+}
+
+// Chave de "usuário lembrado neste aparelho" (tela de Entrar). Sai do hash da senha, que já tem sal
+// aleatório: ninguém de fora monta a chave, e ela deixa de valer sozinha quando a senha muda.
+const rememberKey = (user) => createHash('sha256').update(`${user.id}:${user.password_hash}`).digest('base64url');
+
+/** Dos usuários lembrados no aparelho ([{ login, key }]), devolve os logins que ainda valem. */
+export async function checkRemembered(body) {
+  const list = Array.isArray(body?.users) ? body.users.slice(0, 6) : [];
+  const valid = [];
+  for (const { login, key } of list) {
+    if (typeof login !== 'string' || typeof key !== 'string') continue;
+    const user = await users.findByLoginWithPassword(pool, login.trim().toLowerCase());
+    const expected = Buffer.from(user ? rememberKey(user) : '');
+    const given = Buffer.from(key);
+    if (user?.active && expected.length === given.length && timingSafeEqual(expected, given)) valid.push(user.login);
+  }
+  return { valid };
 }
 
 export const logout = (sessionId) => sessions.remove(pool, sessionId);

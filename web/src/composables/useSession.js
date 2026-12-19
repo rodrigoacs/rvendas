@@ -1,12 +1,15 @@
 import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
+import { remember } from './rememberedUsers.js';
 
 const user = ref(null);
+const greeting = ref(''); // "Bom dia, Ana · Loja Centro", mostrado no topo logo depois de entrar
 let checked = false;
 
 export function useSession() {
   return {
     user,
+    greeting,
     isAdmin: computed(() => user.value?.role === 'admin'),
     /** Permissão da lista do admin (api/src/lib/permissions.js); o admin pode tudo. */
     can: (permission) => user.value?.role === 'admin' || !!user.value?.permissions?.includes(permission),
@@ -25,7 +28,12 @@ export function useSession() {
     },
 
     async login(login, password) {
-      user.value = (await api.post('/auth/login', { login, password })).user;
+      const r = await api.post('/auth/login', { login, password });
+      user.value = r.user;
+      remember(r.user, r.remember_key);
+      const hour = new Date().getHours();
+      const hello = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
+      greeting.value = `${hello}, ${r.user.name} · Loja ${r.user.branch_name}`;
       checked = true;
     },
 
