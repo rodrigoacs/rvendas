@@ -11,6 +11,7 @@ const props = defineProps({
   placeholder: String,
   hint: String,
   autofocus: Boolean,
+  hideLabel: Boolean, // o placeholder já diz o que é: o rótulo fica só para o leitor de tela
 });
 const emit = defineEmits(['select', 'confirm']);
 
@@ -88,7 +89,8 @@ function onKeydown(e) {
 
 <template>
   <div class="field search">
-    <label :for="id">{{ label }}</label>
+    <label :for="id" :class="{ 'visually-hidden': hideLabel }">{{ label }}</label>
+    <div class="input-wrap">
     <input
       :id="id"
       ref="input"
@@ -105,6 +107,9 @@ function onKeydown(e) {
       @keydown="onKeydown"
       @blur="closeLater"
     />
+    <!-- Tecla de atalho dentro do campo, à direita (slot opcional). -->
+    <span v-if="$slots.end" class="end"><slot name="end" /></span>
+    </div>
     <p v-if="error" class="error">{{ error }}</p>
     <p v-else-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
     <ul v-show="open" :id="`${id}-list`" role="listbox" class="suggestions">
@@ -127,6 +132,17 @@ function onKeydown(e) {
 <style scoped>
 .search {
   position: relative;
+}
+.input-wrap {
+  position: relative;
+}
+.end {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--text-muted);
 }
 .suggestions {
   position: absolute;

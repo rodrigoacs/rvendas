@@ -7,6 +7,6 @@
     "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
     "db:down": "docker compose -f docker-compose.dev.yml down",
     "migrate": "npm --prefix api run migrate",
-    "test": "npm --prefix api test"
+    "test": "npm --prefix api test && npm --prefix web test"
   }
 }
