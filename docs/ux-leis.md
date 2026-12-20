@@ -121,20 +121,13 @@ O Rodrigo pode mudar qualquer item antes da primeira fase. Sem mudança, vale o 
   - Teste da API: a chave deixa de valer depois de trocar a senha e depois de desativar o usuário.
 - **D6 — Funcionar sem internet.** Fica para a Fase 11, separada e por último, e só começa depois de
   um plano aprovado pelo Rodrigo. As fases anteriores só mostram o estado da conexão.
-- **D7 — Marca da loja configurável.** Em Empresa e lojas, ao lado do logo (migration 022), a loja
-  define duas cores tiradas do próprio logo:
-  - **Cor principal** (substitui `--primary`). Precisa dar 4,5:1 com texto branco. A API recusa a
-    cor que não passa e a mensagem sugere o tom mais próximo que passa.
-  - **Cor de destaque** (opcional, `--brand-accent`). Usada só nas teclas da `ShortcutBar`, sobre o
-    painel escuro, onde precisa dar 4,5:1 com `--plate`. Nunca em selo, fundo de aviso ou texto
-    sobre branco: amarelo ali seria lido como alerta.
-  - Sem cor salva, valem os padrões do RVendas (azul royal, sem destaque).
-  - O web aplica as cores como variáveis CSS na raiz ao carregar a sessão. O hover sai de
-    `color-mix(in srgb, var(--primary) 85%, black)`, sem campo a mais.
-  - Exemplo conferido com um logo azul e amarelo: azul `#174398` dá 9,2:1 com branco, amarelo
-    `#f7ce23` dá 11,1:1 com `--plate`. Os valores ficam no banco, nunca no código.
-  - Barra do topo: logo e nome fantasia da loja, seguidos de "RVendas" menor em cinza ("{loja} ·
-    RVendas"), para a loja se ver e o sistema continuar identificado.
+- **D7 — Marca da loja.** Em Empresa e lojas, a loja define nome fantasia e logo (migration 022).
+  As cores por loja existiram de 18 a 19/12/2026 e saíram por decisão do dono (migration 025): as
+  cores são as da marca RVendas em toda loja, azul-marinho `#1e2a4f` no `--primary` (14:1 com
+  branco) e laranja `#f28c1e` no `--brand-accent`, só nas teclas da `ShortcutBar` sobre o painel
+  escuro (6,9:1 com `--plate`).
+  - Barra do topo: o logo do RVendas primeiro e, depois de um fio, o logo (48px) e o nome fantasia
+    da loja (ordem pedida pelo dono em 19/12/2026). Abaixo de 480px só a loja aparece.
 - **D8 — Ordem das formas de pagamento.** Fixa e configurável, decidida pelo dono em 18/12/2026.
   Coluna `position` em `payment_methods`, editada em Empresa e lojas (subir e descer). As duas
   primeiras ativas na loja aparecem grandes; as outras numa linha menor. Padrão: Pix, Dinheiro,
@@ -163,7 +156,7 @@ O Rodrigo pode mudar qualquer item antes da primeira fase. Sem mudança, vale o 
 |---|---|---|
 | `Kbd.vue` | `components/` | Mostra uma tecla (`F2`, `Enter`) dentro de botões e dicas. Some no celular (sem teclado físico). |
 | `useShortcuts.js` | `composables/` | Uma tabela só com todas as teclas (D9). Registra atalhos da página ao montar e remove ao desmontar. Teclas de função funcionam mesmo com foco num campo. Nenhum atalho usa letra solta: o leitor de código digita letras e Enter. Ignora quando há `AppDialog` aberto, a não ser que o atalho seja do próprio diálogo. Chama `preventDefault` só nas teclas que usa. |
-| `ShortcutBar.vue` | `components/` | Barra escura fixa no rodapé do conteúdo com os atalhos da tela. Só no computador. A tecla aparece em `--brand-accent` quando a loja definiu uma (D7); sem ela, em `--on-plate`. |
+| `ShortcutBar.vue` | `components/` | Barra escura fixa no rodapé do conteúdo com os atalhos da tela. Só no computador. A tecla aparece em `--brand-accent`, o laranja da marca (D7). |
 | `QuantityStepper.vue` | `components/` | − número + com alvos de 44px (40px no computador). Digitar continua possível: toque no número abre o campo. Chegar a 0 não remove: o − fica desabilitado em 1, e remover é pela lixeira. |
 | `IconButton.vue` | `components/` | Botão só com ícone (lixeira, câmera), 44px, `aria-label` obrigatório, cor neutra. A lixeira não é vermelha: o vermelho fica para a confirmação. |
 | `StatusTag.vue` | `components/` | Selo para exceções: `warn` (amarelo, como `--yellow-light`), `error` (`--error-bg`), `info`. Nunca usar para o estado normal. |
@@ -179,7 +172,7 @@ Adicionar `"test": "node --test"` em `web/package.json` e chamar os dois testes 
 da raiz.
 
 **Tokens.** Adicionar em `style.css`: `--primary` (`#4169e1`), `--primary-hover` (`#3759bf`),
-`--on-primary` (branco), `--brand-accent` (padrão `--on-plate`), `--menu-current-bg` e
+`--on-primary` (branco), `--brand-accent` (o laranja da marca desde 19/12/2026), `--menu-current-bg` e
 `--menu-current-text`, com os contrastes anotados no cabeçalho. Trocar a linha "Destaque em
 chumbo... botão principal" do cabeçalho: o chumbo segue nos botões comuns, links e foco, e o azul
 fica só na ação que conclui.

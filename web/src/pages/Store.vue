@@ -6,6 +6,7 @@ import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { fieldError as e, phone } from '../composables/format.js';
 import { useBrand } from '../composables/useBrand.js';
+import { contentBox } from '../composables/logo.js';
 import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 
@@ -44,11 +45,15 @@ async function pickLogo(event) {
   }
   try {
     const image = await createImageBitmap(file);
-    const scale = Math.min(1, 600 / image.width, 200 / image.height);
+    // Corta a margem em branco antes de reduzir: o desenho ocupa o espaço todo do logo.
+    const source = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    source.drawImage(image, 0, 0);
+    const box = contentBox(source.getImageData(0, 0, image.width, image.height).data, image.width, image.height);
+    const scale = Math.min(1, 600 / box.width, 200 / box.height);
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(image.width * scale);
-    canvas.height = Math.round(image.height * scale);
-    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    canvas.width = Math.round(box.width * scale);
+    canvas.height = Math.round(box.height * scale);
+    canvas.getContext('2d').drawImage(image, box.x, box.y, box.width, box.height, 0, 0, canvas.width, canvas.height);
     // PNG mantém o fundo transparente; foto grande demais vai em JPG.
     let url = canvas.toDataURL('image/png');
     if (url.length > 400_000) url = canvas.toDataURL('image/jpeg', 0.85);

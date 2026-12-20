@@ -85,7 +85,7 @@
   --space-5: 2.5rem;
   /* Altura de botão e campo: 44px em qualquer tela, o balcão pede controles grandes. */
   --target: 44px;
-  --toolbar-height: 3.25rem;
+  --toolbar-height: 4rem; /* cabe o logo da loja a 48px */
   --tabbar-height: 3.1rem;
 
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;

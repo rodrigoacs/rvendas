@@ -64,8 +64,12 @@ async function send() {
   <main class="login">
     <header class="banner">
       <img v-if="brand.logo.value" :src="brand.logo.value" alt="" height="72" class="logo" />
-      <h1>{{ brand.name.value || 'RVendas' }}</h1>
-      <p>{{ brand.name.value ? 'RVendas · vendas e estoque' : 'Vendas e estoque' }}</p>
+      <h1 v-if="brand.name.value">{{ brand.name.value }}</h1>
+      <h1 v-else><img src="/rvendas-horizontal.svg" alt="RVendas" width="208" height="50" class="system-logo" /></h1>
+      <p class="system">
+        <img v-if="brand.name.value" src="/rvendas-horizontal.svg" alt="RVendas" width="75" height="18" />
+        <span>{{ brand.name.value ? 'vendas e estoque' : 'Vendas e estoque' }}</span>
+      </p>
     </header>
 
     <form novalidate @submit.prevent="send">
@@ -157,6 +161,17 @@ async function send() {
 .banner p {
   margin: 0;
   color: var(--text-muted);
+}
+.system-logo {
+  display: block;
+  margin: 0 auto;
+}
+/* A marca do sistema, menor, abaixo da loja: o logo na linha do texto. */
+.system {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
 }
 .people {
   border: 0;

@@ -57,11 +57,14 @@ async function signOut() {
     <!-- Teclado: sem isto, cada tela começa passando por todos os itens do menu. -->
     <a href="#content" class="skip-link">Pular para o conteúdo</a>
     <header class="toolbar">
-      <!-- A loja se vê no topo (logo e nome de Empresa e lojas); "RVendas" fica ao lado, menor. -->
+      <!-- RVendas primeiro, a loja (logo e nome de Empresa e lojas) logo depois: pedido do dono em 19/12/2026. -->
       <RouterLink :to="{ name: 'sale' }" class="brand">
-        <img v-if="brand.logo.value" :src="brand.logo.value" alt="" height="28" class="brand-logo" />
-        <span class="brand-name">{{ brand.name.value || 'RVendas' }}</span>
-        <span v-if="brand.name.value" class="brand-system">RVendas</span>
+        <template v-if="brand.name.value">
+          <img src="/rvendas-horizontal.svg" alt="RVendas" width="116" height="28" class="brand-system" />
+          <img v-if="brand.logo.value" :src="brand.logo.value" alt="" height="48" class="brand-logo" />
+          <span class="brand-name">{{ brand.name.value }}</span>
+        </template>
+        <img v-else src="/rvendas-horizontal.svg" alt="RVendas" width="149" height="36" />
       </RouterLink>
       <div class="account">
         <ConnectionStatus />
@@ -145,23 +148,21 @@ async function signOut() {
 }
 .brand-logo {
   width: auto;
-  max-width: 7rem;
+  max-width: 12rem;
   object-fit: contain;
 }
 .brand-name {
   font-weight: 650;
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* O sistema identificado sem disputar com a loja: pequeno e cinza, separado por um fio. */
+/* O sistema identificado sem disputar com a loja: menor que ela, separado por um fio. */
 .brand-system {
-  font-size: 0.765rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--border-light);
+  box-sizing: content-box;
+  padding-right: var(--space-2);
+  border-right: 1px solid var(--border-light);
 }
 .account {
   margin-left: auto;
