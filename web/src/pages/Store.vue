@@ -6,6 +6,7 @@ import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { fieldError as e, phone } from '../composables/format.js';
 import { useBrand } from '../composables/useBrand.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 
 const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo', 'brand_color', 'accent_color', 'auto_print'];
@@ -65,6 +66,7 @@ async function pickLogo(event) {
 }
 
 const branches = useLoader(() => api.get('/branches'));
+const { busy, guard } = useBusy(); // um diálogo aberto por vez: uma trava serve para os três
 const BRANCH_FIELDS = ['name', 'address', 'phone', 'whatsapp', 'legal_name', 'cnpj', 'receipt_format', 'receipt_footer'];
 const branch = ref(null); // em edição: { id?, ...BRANCH_FIELDS }
 const branchError = ref(null);
@@ -72,7 +74,7 @@ function editBranch(b) {
   branchError.value = null;
   branch.value = { id: b?.id, ...Object.fromEntries(BRANCH_FIELDS.map((k) => [k, b?.[k] ?? ''])) };
 }
-async function saveBranch() {
+const saveBranch = guard(async () => {
   branchError.value = null;
   const { id, ...fields } = branch.value;
   const body = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === '' ? null : v]));
@@ -84,7 +86,7 @@ async function saveBranch() {
   } catch (x) {
     branchError.value = x;
   }
-}
+});
 
 // Formas de pagamento e condições: nome e regras valem para a empresa; ligada e taxa, para a loja escolhida.
 const settingsBranch = ref(null);
@@ -136,7 +138,7 @@ function startRemove(kind, row) {
   removeError.value = '';
   removing.value = { kind, row };
 }
-async function confirmRemove() {
+const confirmRemove = guard(async () => {
   const { kind, row } = removing.value;
   try {
     await api.delete(`${KINDS[kind].path}/${row.code}`);
@@ -145,7 +147,7 @@ async function confirmRemove() {
   } catch (x) {
     removeError.value = x.message;
   }
-}
+});
 
 // Cadastro de forma ou condição nova: entra ligada em todas as lojas.
 const adding = ref(null); // { kind, name, requires_customer?, fee_percent?, admin_only? }
@@ -154,7 +156,7 @@ function startAdd(kind) {
   addError.value = null;
   adding.value = kind === 'method' ? { kind, name: '', requires_customer: false, fee_percent: '' } : { kind, name: '', admin_only: false };
 }
-async function saveNew() {
+const saveNew = guard(async () => {
   addError.value = null;
   const { kind, ...body } = adding.value;
   try {
@@ -164,7 +166,7 @@ async function saveNew() {
   } catch (x) {
     addError.value = x;
   }
-}
+});
 </script>
 
 <template>
@@ -240,9 +242,8 @@ async function saveNew() {
     </div>
   </LoadState>
 
-  <AppDialog :open="!!branch" :title="branch?.id ? `Editar ${branch.name}` : 'Adicionar loja'" @close="branch = null">
+  <AppDialog :open="!!branch" :title="branch?.id ? `Editar ${branch.name}` : 'Adicionar loja'" :error="branchError" @close="branch = null">
     <form v-if="branch" novalidate @submit.prevent="saveBranch">
-      <p v-if="branchError && !branchError.fields" class="notice error" role="alert">{{ branchError.message }}</p>
       <FormField v-slot="f" label="Nome da loja" hint="Como a equipe chama a loja. Ex.: Centro." :error="e(branchError, 'name')">
         <input :id="f.id" v-model="branch.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
@@ -253,20 +254,23 @@ async function saveNew() {
         <FormField v-slot="f" label="Telefone" :error="e(branchError, 'phone')"><input :id="f.id" v-model="branch.phone" type="tel" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
         <FormField v-slot="f" label="WhatsApp" :error="e(branchError, 'whatsapp')"><input :id="f.id" v-model="branch.whatsapp" type="tel" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
       </div>
-      <p class="muted">Notinha desta loja. Em branco, vale o que está nos dados da empresa.</p>
-      <div class="grid">
-        <FormField v-slot="f" label="Razão social" :error="e(branchError, 'legal_name')"><input :id="f.id" v-model="branch.legal_name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
-        <FormField v-slot="f" label="CNPJ" :error="e(branchError, 'cnpj')"><input :id="f.id" v-model="branch.cnpj" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
-      </div>
-      <FormField v-slot="f" label="Formato da notinha">
-        <select :id="f.id" v-model="branch.receipt_format"><option value="">O da empresa</option><option value="80mm">Impressora térmica 80mm</option><option value="a4">Folha A4</option></select>
-      </FormField>
-      <FormField v-slot="f" label="Rodapé da notinha" :error="e(branchError, 'receipt_footer')">
-        <textarea :id="f.id" v-model="branch.receipt_footer" :aria-describedby="f.describedby" />
-      </FormField>
+      <fieldset class="section receipt">
+        <legend>Notinha desta loja</legend>
+        <p class="muted">Em branco, vale o que está nos dados da empresa.</p>
+        <div class="grid">
+          <FormField v-slot="f" label="Razão social" :error="e(branchError, 'legal_name')"><input :id="f.id" v-model="branch.legal_name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+          <FormField v-slot="f" label="CNPJ" :error="e(branchError, 'cnpj')"><input :id="f.id" v-model="branch.cnpj" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
+        </div>
+        <FormField v-slot="f" label="Formato da notinha">
+          <select :id="f.id" v-model="branch.receipt_format"><option value="">O da empresa</option><option value="80mm">Impressora térmica 80mm</option><option value="a4">Folha A4</option></select>
+        </FormField>
+        <FormField v-slot="f" label="Rodapé da notinha" :error="e(branchError, 'receipt_footer')">
+          <textarea :id="f.id" v-model="branch.receipt_footer" :aria-describedby="f.describedby" />
+        </FormField>
+      </fieldset>
       <div class="dialog-footer">
         <button type="button" @click="branch = null">Cancelar</button>
-        <button type="submit" class="primary">Salvar loja</button>
+        <button type="submit" class="primary" :disabled="busy">Salvar loja</button>
       </div>
     </form>
   </AppDialog>
@@ -340,22 +344,20 @@ async function saveNew() {
     </div>
   </LoadState>
 
-  <AppDialog :open="!!removing" :title="`Excluir ${removing?.row.name}?`" @close="removing = null">
+  <AppDialog :open="!!removing" :title="`Excluir ${removing?.row.name}?`" :error="removeError" @close="removing = null">
     <div v-if="removing">
       <p v-if="removing.kind === 'method'">A forma de pagamento sai de todas as lojas.</p>
       <p v-else>A condição sai de todas as lojas, e os preços dos produtos nela são apagados.</p>
       <p class="muted">Se alguma venda já usou, ela não é excluída: desligue nas lojas.</p>
-      <p v-if="removeError" class="negative-value" role="alert">{{ removeError }}</p>
       <div class="dialog-footer">
         <button type="button" @click="removing = null">Voltar</button>
-        <button type="button" class="danger" @click="confirmRemove">Excluir</button>
+        <button type="button" class="danger" :disabled="busy" @click="confirmRemove">{{ removing.kind === 'method' ? 'Excluir forma de pagamento' : 'Excluir condição' }}</button>
       </div>
     </div>
   </AppDialog>
 
-  <AppDialog :open="!!adding" :title="adding?.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição'" @close="adding = null">
+  <AppDialog :open="!!adding" :title="adding?.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição'" :error="addError" @close="adding = null">
     <form v-if="adding" novalidate @submit.prevent="saveNew">
-      <p v-if="addError && !addError.fields" class="notice error" role="alert">{{ addError.message }}</p>
       <FormField v-slot="f" label="Nome" :hint="adding.kind === 'method' ? 'Ex.: Boleto' : 'Ex.: Cartão 18x'" :error="e(addError, 'name')">
         <input :id="f.id" v-model="adding.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
@@ -368,13 +370,18 @@ async function saveNew() {
       <label v-else class="check"><input v-model="adding.admin_only" type="checkbox" /> Restrita (só para quem pode dar desconto acima do limite)</label>
       <div class="dialog-footer">
         <button type="button" @click="adding = null">Cancelar</button>
-        <button type="submit" class="primary">Adicionar</button>
+        <button type="submit" class="primary" :disabled="busy">{{ adding.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição' }}</button>
       </div>
     </form>
   </AppDialog>
 </template>
 
 <style scoped>
+/* A notinha é o segundo grupo do formulário da loja: mantém a linha que o separa dos dados da loja. */
+fieldset.section.receipt {
+  border-top: 1px solid var(--border-light);
+  padding-top: var(--space-3);
+}
 .color-preview {
   display: flex;
   flex-wrap: wrap;

@@ -17,6 +17,7 @@ import QuantityStepper from '../components/QuantityStepper.vue';
 import { addressFilled, addressLine, emptyAddress } from '../composables/address.js';
 import { decimal, document, fieldError, money, parseMoneyInput, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
 import { parseCodeEntry } from '../composables/productEntry.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 import { useShortcuts } from '../composables/useShortcuts.js';
@@ -280,8 +281,17 @@ const blankCustomer = () => ({ type: 'PF', name: '', document: '', mobile: '' })
 const newCustomer = ref(blankCustomer());
 const newAddress = ref(emptyAddress());
 const customerError = ref(null);
+const { busy, guard } = useBusy();
 
-async function registerCustomer() {
+// O nome buscado e não achado já vem no cadastro. Só texto com letra: número pode ser CPF ou celular.
+function openRegister() {
+  const term = customerSearch.value?.term.trim() ?? '';
+  if (/\p{L}/u.test(term) && !newCustomer.value.name) newCustomer.value.name = term;
+  customerOpen.value = false;
+  registerOpen.value = true;
+}
+
+const registerCustomer = guard(async () => {
   customerError.value = null;
   try {
     const body = { ...newCustomer.value, ...(addressFilled(newAddress.value) && { addresses: [newAddress.value] }) };
@@ -293,7 +303,7 @@ async function registerCustomer() {
   } catch (e) {
     customerError.value = e;
   }
-}
+});
 
 // ---------- Pagamento ----------
 const payments = ref([]);
@@ -348,9 +358,9 @@ async function complete({ force = false } = {}) {
 const outOfStock = computed(() => notice.value?.errorAt === 'complete' && notice.value.error?.status === 409);
 
 const cancelOpen = ref(false);
-async function cancel() {
+const cancel = guard(async () => {
   if (await run(() => api.post(`/orders/${id}/cancel`, {}))) router.push({ name: 'sale' });
-}
+});
 </script>
 
 <template>
@@ -644,12 +654,14 @@ async function cancel() {
             {{ item.name }}<br /><small class="muted">{{ addressLine(item.address) || 'sem endereço' }}</small>
           </template>
         </Autocomplete>
-        <button type="button" class="link" @click="(customerOpen = false), (registerOpen = true)">Cliente novo? Cadastrar</button>
+        <div class="dialog-footer">
+          <button type="button" @click="customerOpen = false">Voltar</button>
+          <button type="button" @click="openRegister">Cadastrar cliente novo</button>
+        </div>
       </AppDialog>
 
-      <AppDialog :open="registerOpen" title="Cadastrar cliente" @close="registerOpen = false">
+      <AppDialog :open="registerOpen" title="Cadastrar cliente" :error="customerError" @close="registerOpen = false">
         <form @submit.prevent="registerCustomer">
-          <p v-if="customerError && !customerError.fields" class="notice error" role="alert">{{ customerError.message }}</p>
           <FormField v-slot="f" label="Tipo">
             <select :id="f.id" v-model="newCustomer.type">
               <option value="PF">Pessoa física</option>
@@ -674,12 +686,12 @@ async function cancel() {
           </fieldset>
           <div class="dialog-footer">
             <button type="button" @click="registerOpen = false">Cancelar</button>
-            <button type="submit" class="primary">Cadastrar e usar na venda</button>
+            <button type="submit" class="primary" :disabled="busy">Cadastrar e usar na venda</button>
           </div>
         </form>
       </AppDialog>
 
-      <AppDialog :open="forceOpen" title="Vender sem estoque" @close="forceOpen = false">
+      <AppDialog :open="forceOpen" title="Finalizar sem estoque?" @close="forceOpen = false">
         <form @submit.prevent="complete({ force: true })">
           <p>O estoque desses itens vai ficar negativo. Diga o motivo, ele fica registrado na movimentação.</p>
           <FormField v-slot="f" label="Motivo">
@@ -687,7 +699,7 @@ async function cancel() {
           </FormField>
           <div class="dialog-footer">
             <button type="button" @click="forceOpen = false">Voltar</button>
-            <button type="submit" class="danger" :disabled="!forceReason.trim()">Finalizar sem estoque</button>
+            <button type="submit" class="danger" :disabled="completing || !forceReason.trim()">Finalizar sem estoque</button>
           </div>
         </form>
       </AppDialog>
@@ -696,7 +708,7 @@ async function cancel() {
         <p>A venda nº {{ order.data.value.number }} ainda não foi finalizada, então o estoque não muda.</p>
         <div class="dialog-footer">
           <button type="button" @click="cancelOpen = false">Voltar</button>
-          <button type="button" class="danger" @click="cancel">Cancelar a venda</button>
+          <button type="button" class="danger" :disabled="busy" @click="cancel">Cancelar a venda</button>
         </div>
       </AppDialog>
     </template>

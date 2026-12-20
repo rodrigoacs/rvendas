@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
 import AddressFields from '../components/AddressFields.vue';
 import AppDialog from '../components/AppDialog.vue';
@@ -7,6 +7,7 @@ import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { emptyAddress } from '../composables/address.js';
 import { ORDER_STATUS, dateTime, document, money, phone, postalCode } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -15,6 +16,7 @@ const { id } = defineProps({ id: { type: String, required: true } });
 const customer = useLoader(() => api.get(`/customers/${id}`));
 // Quanto falta receber nas notas assinadas dele (o operador vê as da própria loja).
 const owed = useLoader(() => api.get(`/signed-notes?customer_id=${id}&per_page=1`));
+const { busy, guard } = useBusy();
 
 const address = ref(null); // em edição: { id?, ...campos, is_primary }
 const addressError = ref(null);
@@ -27,7 +29,7 @@ function editAddress(current) {
     : { ...emptyAddress(), is_primary: !customer.data.value.addresses.length };
 }
 
-async function saveAddress() {
+const saveAddress = guard(async () => {
   addressError.value = null;
   const { id: addressId, ...fields } = address.value;
   const body = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v === '' ? null : v]));
@@ -39,7 +41,7 @@ async function saveAddress() {
   } catch (x) {
     addressError.value = x;
   }
-}
+});
 
 const notice = ref(null);
 async function removeAddress(a) {
@@ -53,15 +55,20 @@ async function removeAddress(a) {
 
 const anonymizing = ref(false);
 const confirmation = ref('');
-async function anonymize() {
+const anonymizeError = ref('');
+// Confere o nome sem exigir maiúsculas, acentos e espaços iguais: o que importa é a pessoa ter lido.
+const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const confirmed = computed(() => plain(confirmation.value) === plain(customer.data.value?.name ?? ''));
+const anonymize = guard(async () => {
+  anonymizeError.value = '';
   try {
     await api.post(`/customers/${id}/anonymize`, {});
     anonymizing.value = false;
     await customer.reload();
   } catch (x) {
-    notice.value = x.message;
+    anonymizeError.value = x.message;
   }
-}
+});
 </script>
 
 <template>
@@ -150,23 +157,22 @@ async function anonymize() {
         <p class="muted">Quando o cliente pede uma cópia dos dados dele, exporte. Quando pede a exclusão, anonimize: apaga os dados pessoais e mantém as vendas.</p>
         <div class="actions">
           <a :href="`/api/customers/${id}/export`" class="button" download>Exportar dados</a>
-          <button type="button" class="danger" @click="(confirmation = ''), (anonymizing = true)">Anonimizar cliente</button>
+          <button type="button" class="danger" @click="(confirmation = ''), (anonymizeError = ''), (anonymizing = true)">Anonimizar cliente</button>
         </div>
       </section>
 
-      <AppDialog :open="!!address" :title="address?.id ? 'Editar endereço' : 'Adicionar endereço'" @close="address = null">
+      <AppDialog :open="!!address" :title="address?.id ? 'Editar endereço' : 'Adicionar endereço'" :error="addressError" @close="address = null">
         <form v-if="address" novalidate @submit.prevent="saveAddress">
-          <p v-if="addressError && !addressError.fields" class="notice error" role="alert">{{ addressError.message }}</p>
           <AddressFields :address="address" :error="addressError" />
           <label class="check"><input v-model="address.is_primary" type="checkbox" /> Endereço principal (sai na notinha)</label>
           <div class="dialog-footer">
             <button type="button" @click="address = null">Cancelar</button>
-            <button type="submit" class="primary">Salvar endereço</button>
+            <button type="submit" class="primary" :disabled="busy">Salvar endereço</button>
           </div>
         </form>
       </AppDialog>
 
-      <AppDialog :open="anonymizing" title="Anonimizar cliente" @close="anonymizing = false">
+      <AppDialog :open="anonymizing" title="Anonimizar este cliente?" :error="anonymizeError" @close="anonymizing = false">
         <form @submit.prevent="anonymize">
           <p>Apaga nome, documento, contatos e endereços de forma definitiva. As vendas continuam no histórico, sem os dados pessoais.</p>
           <FormField v-slot="f" :label="`Para confirmar, digite o nome: ${customer.data.value.name}`">
@@ -174,7 +180,7 @@ async function anonymize() {
           </FormField>
           <div class="dialog-footer">
             <button type="button" @click="anonymizing = false">Voltar</button>
-            <button type="submit" class="danger" :disabled="confirmation.trim() !== customer.data.value.name.trim()">Anonimizar para sempre</button>
+            <button type="submit" class="danger" :disabled="busy || !confirmed">Anonimizar cliente</button>
           </div>
         </form>
       </AppDialog>

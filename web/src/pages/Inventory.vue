@@ -7,6 +7,7 @@ import DetailDialog from '../components/DetailDialog.vue';
 import LoadState from '../components/LoadState.vue';
 import ProductDetail from '../components/ProductDetail.vue';
 import { INVENTORY_STATUS, dateTime, quantity as qty } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -19,7 +20,8 @@ const rows = computed(() => (inv.data.value?.items ?? []).filter((i) => !onlyDif
 
 const confirming = ref(null); // 'close' | 'cancel'
 const error = ref('');
-async function run() {
+const { busy, guard } = useBusy();
+const run = guard(async () => {
   error.value = '';
   try {
     await api.post(`/inventories/${id}/${confirming.value}`, {});
@@ -28,7 +30,7 @@ async function run() {
   } catch (x) {
     error.value = x.message;
   }
-}
+});
 </script>
 
 <template>
@@ -38,9 +40,9 @@ async function run() {
       <div class="page-header">
         <h1>Inventário nº {{ inv.data.value.id }} <span class="badge" :class="inv.data.value.status">{{ INVENTORY_STATUS[inv.data.value.status] }}</span></h1>
         <div v-if="inv.data.value.status === 'open'" class="actions">
-          <button v-if="can('manage_inventory')" type="button" class="danger" @click="confirming = 'cancel'">Cancelar inventário</button>
+          <button v-if="can('manage_inventory')" type="button" class="danger" @click="(error = ''), (confirming = 'cancel')">Cancelar inventário</button>
           <RouterLink :to="{ name: 'count' }" class="button" :class="{ primary: !can('manage_inventory') }">Ir para a contagem</RouterLink>
-          <button v-if="can('manage_inventory')" type="button" class="primary" :disabled="!inv.data.value.items.length" @click="confirming = 'close'">Fechar e ajustar estoque</button>
+          <button v-if="can('manage_inventory')" type="button" class="primary" :disabled="!inv.data.value.items.length" @click="(error = ''), (confirming = 'close')">Fechar e ajustar estoque</button>
         </div>
       </div>
       <p v-if="inv.data.value.description">{{ inv.data.value.description }}</p>
@@ -49,8 +51,6 @@ async function run() {
         <template v-if="inv.data.value.closed_at">Fechado em {{ dateTime(inv.data.value.closed_at) }}.</template>
         <template v-if="inv.data.value.canceled_at">Cancelado em {{ dateTime(inv.data.value.canceled_at) }}.</template>
       </p>
-      <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-
       <div class="block summary num">
         <p><strong>{{ inv.data.value.items.length }}</strong> produtos contados</p>
         <p><strong>{{ inv.data.value.with_difference }}</strong> com diferença do sistema</p>
@@ -81,14 +81,14 @@ async function run() {
       </div>
       <p v-if="inv.data.value.status === 'open'" class="muted">O "sistema" é o estoque de agora: vendas feitas durante a contagem já entram na conta.</p>
 
-      <AppDialog :open="!!confirming" :title="confirming === 'close' ? 'Fechar inventário?' : 'Cancelar inventário?'" @close="confirming = null">
+      <AppDialog :open="!!confirming" :title="confirming === 'close' ? 'Fechar inventário?' : 'Cancelar inventário?'" :error="error" @close="confirming = null">
         <p v-if="confirming === 'close'">
           Lança {{ inv.data.value.with_difference }} ajustes de estoque para o sistema ficar igual ao contado. Produtos não contados ficam como estão. Não dá para desfazer; para corrigir depois, lance um ajuste.
         </p>
         <p v-else>As contagens são descartadas e o estoque não muda.</p>
         <div class="dialog-footer">
           <button type="button" @click="confirming = null">Voltar</button>
-          <button type="button" :class="confirming === 'close' ? 'primary' : 'danger'" @click="run">{{ confirming === 'close' ? 'Fechar e ajustar' : 'Cancelar inventário' }}</button>
+          <button type="button" :class="confirming === 'close' ? 'primary' : 'danger'" :disabled="busy" @click="run">{{ confirming === 'close' ? 'Fechar e ajustar' : 'Cancelar inventário' }}</button>
         </div>
       </AppDialog>
     </template>

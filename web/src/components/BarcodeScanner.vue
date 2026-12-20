@@ -56,13 +56,14 @@ onBeforeUnmount(close);
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16 8v8" /></svg>
     <template v-if="!compact">Ler com a câmera</template>
   </button>
-  <AppDialog :open="open" title="Ler código de barras" @close="close">
-    <p v-if="error" class="negative-value" role="alert">{{ error }}</p>
-    <template v-else>
+  <AppDialog :open="open" title="Ler código de barras" :error="error" @close="close">
+    <template v-if="!error">
       <video ref="video" class="preview" muted playsinline autoplay />
       <p class="muted">Aponte para o código de barras, com o código inteiro dentro do quadro.<template v-if="continuous"> Cada código lido entra na venda; feche quando terminar.</template></p>
-      <button v-if="continuous" type="button" class="full-width" @click="close">Fechar a câmera</button>
     </template>
+    <div class="dialog-footer">
+      <button type="button" @click="close">Fechar a câmera</button>
+    </div>
   </AppDialog>
 </template>
 
@@ -83,9 +84,6 @@ onBeforeUnmount(close);
 .scan.compact:hover {
   background: var(--plate);
   color: var(--on-plate);
-}
-.full-width {
-  width: 100%;
 }
 .scan svg {
   width: 22px;

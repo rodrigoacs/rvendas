@@ -1,19 +1,36 @@
 <script setup>
 // <dialog> nativo: fecha com Esc, prende o foco e devolve o foco para quem abriu.
-import { onMounted, ref, watch } from 'vue';
+// Duas famílias, cada uma com uma regra só (Jakob):
+// - ficha (wide): um item aberto por cima da lista, como uma página; sai pelo Fechar do topo.
+// - diálogo: título, texto ou campos, e o rodapé (.dialog-footer) com sair à esquerda e a ação à
+//   direita. Com rodapé, o Fechar do topo some: uma saída só (Hick), embaixo, perto do polegar (Fitts).
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 // wide: ficha de um item, que traz o próprio título; o title fica só como nome acessível.
-const props = defineProps({ open: Boolean, title: { type: String, required: true }, wide: Boolean });
+// error: erro geral (texto, ou o erro da API sem campos marcados), sempre logo abaixo do título.
+const props = defineProps({ open: Boolean, title: { type: String, required: true }, wide: Boolean, error: [String, Object] });
 const emit = defineEmits(['close']);
 const dialog = ref(null);
+const errorBox = ref(null);
+const message = computed(() => (typeof props.error === 'string' ? props.error : props.error && !props.error.fields ? props.error.message : ''));
+// No formulário longo o topo pode estar fora da tela: o erro rola até ficar à vista.
+watch(message, async (m) => m && (await nextTick(), errorBox.value?.scrollIntoView({ block: 'nearest' })));
+
+// O showModal focaria o Fechar; o diálogo curto abre com o cursor no primeiro campo, pronto para digitar.
+// A ficha (wide) não: é para ler, e o teclado do celular cobriria a ficha.
+const FIELD = 'input:not([type=checkbox]):not([type=radio]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+function show() {
+  dialog.value.showModal();
+  if (!props.wide) dialog.value.querySelector(FIELD)?.focus();
+}
 
 watch(
   () => props.open,
-  (open) => (open ? dialog.value?.showModal() : dialog.value?.close()),
+  (open) => (open ? show() : dialog.value?.close()),
   { flush: 'post' },
 );
 // Aberto já na montagem (link direto para ?open=): o watch só pega mudanças.
-onMounted(() => props.open && dialog.value.showModal());
+onMounted(() => props.open && show());
 </script>
 
 <template>
@@ -22,6 +39,7 @@ onMounted(() => props.open && dialog.value.showModal());
       <h2 v-if="!wide">{{ title }}</h2>
       <button type="button" class="link close" @click="emit('close')">Fechar</button>
     </div>
+    <p v-if="message" ref="errorBox" class="notice error" role="alert">{{ message }}</p>
     <slot v-if="open" />
   </dialog>
 </template>
@@ -56,6 +74,13 @@ onMounted(() => props.open && dialog.value.showModal());
 }
 .header h2 {
   margin: 0;
+}
+.dialog:not(.wide) > .header {
+  margin-bottom: var(--space-3);
+}
+/* Diálogo com rodapé: sai pelo Voltar/Cancelar do rodapé ou pelo Esc (ver o topo do script). */
+.dialog:not(.wide):has(.dialog-footer) > .header .close {
+  display: none;
 }
 /* Fechar é neutro: botão de texto, como o "Fechar" das folhas do iOS, fora do caminho das ações. */
 .close,

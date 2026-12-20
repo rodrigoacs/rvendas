@@ -6,6 +6,7 @@ import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import SuggestedValues from '../components/SuggestedValues.vue';
 import { fieldError as e, withBrand } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -44,7 +45,8 @@ async function save() {
 const creatingCategory = ref(false);
 const newCategory = ref('');
 const categoryError = ref('');
-async function createCategory() {
+const { busy, guard } = useBusy();
+const createCategory = guard(async () => {
   categoryError.value = '';
   try {
     const c = await api.post('/categories', { name: newCategory.value });
@@ -55,7 +57,7 @@ async function createCategory() {
   } catch (x) {
     categoryError.value = x.fields?.name ?? x.message;
   }
-}
+});
 </script>
 
 <template>
@@ -148,14 +150,14 @@ async function createCategory() {
     </form>
   </LoadState>
 
-  <AppDialog :open="creatingCategory" title="Nova categoria" @close="creatingCategory = false">
+  <AppDialog :open="creatingCategory" title="Cadastrar categoria" @close="creatingCategory = false">
     <form novalidate @submit.prevent="newCategory.trim() && createCategory()">
       <FormField v-slot="f" label="Nome da categoria" :error="categoryError || undefined">
         <input :id="f.id" v-model="newCategory" autocomplete="off" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
       <div class="dialog-footer">
-        <button type="button" @click="creatingCategory = false">Voltar</button>
-        <button type="submit" class="primary" :disabled="!newCategory.trim()">Criar e usar</button>
+        <button type="button" @click="creatingCategory = false">Cancelar</button>
+        <button type="submit" class="primary" :disabled="busy || !newCategory.trim()">Criar e usar</button>
       </div>
     </form>
   </AppDialog>

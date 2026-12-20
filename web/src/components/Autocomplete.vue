@@ -58,7 +58,7 @@ const focus = () => input.value?.focus();
 // O atributo autofocus só vale no carregamento da página; numa navegação do router, foca aqui.
 onMounted(() => props.autofocus && focus());
 
-defineExpose({ clear, focus });
+defineExpose({ clear, focus, term }); // term: quem abre um cadastro aproveita o que já foi digitado
 
 function choose(item) {
   emit('select', item);

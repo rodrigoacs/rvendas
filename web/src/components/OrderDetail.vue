@@ -6,6 +6,7 @@ import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { addressLine } from '../composables/address.js';
 import { ORDER_STATUS, dateTime, document, itemCode, money, quantity as qty, withBrand } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -13,6 +14,7 @@ const { can, isAdmin } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
 const emit = defineEmits(['cancel']); // fecha a ficha (DetailDialog)
 const order = useLoader(() => api.get(`/orders/${id}`));
+const { busy, guard } = useBusy();
 
 const canCancel = computed(() => {
   const s = order.data.value?.status;
@@ -22,7 +24,7 @@ const canceling = ref(false);
 const reason = ref('');
 const error = ref(null);
 
-async function cancel() {
+const cancel = guard(async () => {
   error.value = null;
   try {
     order.data.value = await api.post(`/orders/${id}/cancel`, { reason: reason.value || undefined });
@@ -30,13 +32,13 @@ async function cancel() {
   } catch (e) {
     error.value = e.fields?.reason ?? e.message;
   }
-}
+});
 
 // Excluir (só o admin): a venda some de tudo; a finalizada devolve o estoque.
 const deleting = ref(false);
 const deleteReason = ref('');
 const deleteError = ref(null);
-async function remove() {
+const remove = guard(async () => {
   deleteError.value = null;
   try {
     await api.delete(`/orders/${id}`, { reason: deleteReason.value });
@@ -45,7 +47,7 @@ async function remove() {
   } catch (e) {
     deleteError.value = e.fields?.reason ?? e.message;
   }
-}
+});
 
 const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_id === item.id);
 </script>
@@ -167,7 +169,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           </FormField>
           <div class="dialog-footer">
             <button type="button" @click="deleting = false">Voltar</button>
-            <button type="submit" class="danger">Excluir a venda</button>
+            <button type="submit" class="danger" :disabled="busy">Excluir a venda</button>
           </div>
         </form>
       </AppDialog>
@@ -181,7 +183,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           </FormField>
           <div class="dialog-footer">
             <button type="button" @click="canceling = false">Voltar</button>
-            <button type="submit" class="danger">Cancelar a venda</button>
+            <button type="submit" class="danger" :disabled="busy">Cancelar a venda</button>
           </div>
         </form>
       </AppDialog>

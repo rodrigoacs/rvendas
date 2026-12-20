@@ -7,6 +7,7 @@ import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
 import { MOVEMENT_TYPES, dateTime, fieldError, money, quantity as qty, withBrand } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -24,6 +25,7 @@ const merging = ref(false);
 const source = ref(null);
 const mergeTerm = ref('');
 const mergeError = ref(null);
+const { busy, guard } = useBusy();
 function startMerge() {
   source.value = null;
   mergeTerm.value = '';
@@ -35,7 +37,7 @@ function pickSource(p) {
   source.value = self ? null : p;
   mergeError.value = self ? { fields: { product_id: 'Este é o próprio produto: escolha outro' } } : null;
 }
-async function merge() {
+const merge = guard(async () => {
   mergeError.value = null;
   try {
     product.data.value = await api.post(`/products/${id}/merge`, { product_id: source.value?.id, price_term: mergeTerm.value });
@@ -44,7 +46,7 @@ async function merge() {
   } catch (e) {
     mergeError.value = e;
   }
-}
+});
 </script>
 
 <template>
@@ -116,9 +118,8 @@ async function merge() {
     </template>
   </LoadState>
 
-  <AppDialog :open="merging" title="Unir outro produto" @close="merging = false">
+  <AppDialog :open="merging" title="Unir outro produto" :error="mergeError" @close="merging = false">
     <form @submit.prevent="merge">
-      <p v-if="mergeError && !mergeError.fields" class="notice error" role="alert">{{ mergeError.message }}</p>
       <p>O preço à vista do outro produto vira o preço da condição escolhida aqui. Ele sai de linha e o estoque e a contagem aberta passam para este.</p>
       <Autocomplete label="Produto que vai ser unido" path="/products" placeholder="SKU ou nome" @select="pickSource">
         <template #default="{ item }">{{ withBrand(item) }}<br /><small class="muted">{{ item.sku }} · {{ money(item.price) || 'sem preço' }}</small></template>
@@ -135,7 +136,7 @@ async function merge() {
       </FormField>
       <div class="dialog-footer">
         <button type="button" @click="merging = false">Cancelar</button>
-        <button type="submit" class="primary" :disabled="!source || !mergeTerm">Unir</button>
+        <button type="submit" class="primary" :disabled="busy || !source || !mergeTerm">Unir produto</button>
       </div>
     </form>
   </AppDialog>

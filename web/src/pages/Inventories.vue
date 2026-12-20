@@ -3,9 +3,11 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
+import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
 import { INVENTORY_STATUS, dateTime } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -17,7 +19,8 @@ const opening = ref(false);
 const description = ref('');
 const error = ref('');
 
-async function open() {
+const { busy, guard } = useBusy();
+const open = guard(async () => {
   error.value = '';
   try {
     const inv = await api.post('/inventories', { description: description.value || null });
@@ -25,7 +28,7 @@ async function open() {
   } catch (x) {
     error.value = x.message;
   }
-}
+});
 const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
 </script>
 
@@ -58,17 +61,15 @@ const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
     <Pagination :page="list.data.value?.page" :per-page="list.data.value?.per_page" :total="list.data.value?.total" @go="(p) => (page = p)" />
   </LoadState>
 
-  <AppDialog :open="opening" title="Abrir inventário" @close="opening = false">
+  <AppDialog :open="opening" title="Abrir inventário" :error="error" @close="opening = false">
     <form @submit.prevent="open">
-      <p v-if="error" class="notice error" role="alert">{{ error }}</p>
       <p>A equipe conta pela tela Contagem. O estoque só muda quando você fechar o inventário.</p>
-      <div class="field">
-        <label for="inv-desc">Descrição (opcional)</label>
-        <input id="inv-desc" v-model="description" placeholder="Ex.: Inventário geral de dezembro" autocomplete="off" />
-      </div>
+      <FormField v-slot="f" label="Descrição (opcional)" hint="Ex.: Inventário geral de dezembro">
+        <input :id="f.id" v-model="description" autocomplete="off" :aria-describedby="f.describedby" />
+      </FormField>
       <div class="dialog-footer">
         <button type="button" @click="opening = false">Cancelar</button>
-        <button type="submit" class="primary">Abrir inventário</button>
+        <button type="submit" class="primary" :disabled="busy">Abrir inventário</button>
       </div>
     </form>
   </AppDialog>

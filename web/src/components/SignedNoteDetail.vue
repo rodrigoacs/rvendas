@@ -6,6 +6,7 @@ import AppDialog from './AppDialog.vue';
 import FormField from './FormField.vue';
 import LoadState from './LoadState.vue';
 import { dateTime, decimal, fieldError, money } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -37,7 +38,8 @@ async function receive() {
 
 const undoing = ref(null);
 const undoError = ref(null);
-async function undo() {
+const { busy: undoBusy, guard } = useBusy();
+const undo = guard(async () => {
   undoError.value = null;
   try {
     note.data.value = await api.post(`/signed-notes/${id}/payments/${undoing.value.id}/cancel`);
@@ -46,7 +48,7 @@ async function undo() {
   } catch (e) {
     undoError.value = e.message;
   }
-}
+});
 const paidOff = computed(() => note.data.value?.balance === 0);
 </script>
 
@@ -112,13 +114,12 @@ const paidOff = computed(() => note.data.value?.balance === 0);
         </div>
       </section>
 
-      <AppDialog :open="!!undoing" title="Estornar este recebimento?" @close="undoing = null">
+      <AppDialog :open="!!undoing" title="Estornar este recebimento?" :error="undoError" @close="undoing = null">
         <div v-if="undoing">
           <p>{{ money(undoing.amount) }} em {{ undoing.method_name }}, de {{ dateTime(undoing.received_at) }}, volta a faltar na nota. O estorno fica registrado com o seu nome.</p>
-          <p v-if="undoError" class="error" role="alert">{{ undoError }}</p>
           <div class="dialog-footer">
             <button type="button" @click="undoing = null">Voltar</button>
-            <button type="button" class="danger" @click="undo">Estornar</button>
+            <button type="button" class="danger" :disabled="undoBusy" @click="undo">Estornar recebimento</button>
           </div>
         </div>
       </AppDialog>

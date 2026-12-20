@@ -440,7 +440,8 @@ fieldset.section > legend + * {
 dialog .action-bar {
   bottom: calc(-1 * var(--space-3));
 }
-/* Rodapé de diálogo: mesma ordem, sem prender. No celular os botões dividem a largura, como num alerta do iOS. */
+/* Rodapé de diálogo: sair à esquerda, ação à direita. No celular os botões empilham sempre, na largura
+   toda e na mesma ordem (a ação embaixo, perto do polegar), qualquer que seja o tamanho do texto. */
 .dialog-footer {
   display: flex;
   flex-wrap: wrap;
@@ -449,8 +450,12 @@ dialog .action-bar {
   margin-top: var(--space-3);
 }
 @media (max-width: 600px) {
-  .dialog-footer > * {
-    flex: 1 1 8rem;
+  .dialog-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  dialog .dialog-footer {
+    --pad-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   }
 }
 
@@ -462,6 +467,16 @@ dialog .action-bar {
   border-radius: var(--radius);
   padding: var(--space-3);
   margin-bottom: var(--space-3);
+}
+/* Preso no pé do diálogo, como a .action-bar: no formulário longo o Salvar fica à vista sem rolar. */
+dialog .dialog-footer {
+  --pad-bottom: var(--space-3); /* o respiro de baixo do diálogo, que o rodapé cobre */
+  position: sticky;
+  bottom: calc(-1 * var(--pad-bottom));
+  z-index: 5;
+  margin: var(--space-2) 0 calc(-1 * var(--pad-bottom));
+  padding: var(--space-2) 0 var(--pad-bottom);
+  background: var(--surface);
 }
 
 /* Topo de toda tela: volta, título e ações. A ação principal fica na ponta direita. */

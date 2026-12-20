@@ -5,6 +5,7 @@ import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { dateTime, fieldError as e } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -22,7 +23,8 @@ function edit(u) {
     : { name: '', login: '', role: 'operator', branch_id: branches.data.value?.[0]?.id, permissions: ['change_price', 'sell_without_stock', 'count'], password: '' };
 }
 
-async function save() {
+const { busy, guard } = useBusy();
+const save = guard(async () => {
   error.value = null;
   const { id, password, ...data } = editing.value;
   try {
@@ -35,7 +37,7 @@ async function save() {
   } catch (x) {
     error.value = x;
   }
-}
+});
 </script>
 
 <template>
@@ -61,9 +63,8 @@ async function save() {
     </div>
   </LoadState>
 
-  <AppDialog :open="!!editing" :title="editing?.id ? 'Editar usuário' : 'Cadastrar usuário'" @close="editing = null">
+  <AppDialog :open="!!editing" :title="editing?.id ? 'Editar usuário' : 'Cadastrar usuário'" :error="error" @close="editing = null">
     <form v-if="editing" novalidate @submit.prevent="save">
-      <p v-if="error && !error.fields" class="notice error" role="alert">{{ error.message }}</p>
       <FormField v-slot="f" label="Nome" :error="e(error, 'name')"><input :id="f.id" v-model="editing.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
       <FormField v-slot="f" label="Usuário (para entrar)" :error="e(error, 'login')" hint="Letras sem acento, números, ponto, hífen ou _. Ex.: joana"><input :id="f.id" v-model="editing.login" autocomplete="off" autocapitalize="none" spellcheck="false" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
       <FormField v-slot="f" label="Papel">
@@ -91,7 +92,7 @@ async function save() {
       <p v-if="editing.id" class="muted">Trocar a senha, o papel ou desativar desconecta a pessoa de todos os aparelhos.</p>
       <div class="dialog-footer">
         <button type="button" @click="editing = null">Cancelar</button>
-        <button type="submit" class="primary">Salvar usuário</button>
+        <button type="submit" class="primary" :disabled="busy">Salvar usuário</button>
       </div>
     </form>
   </AppDialog>
