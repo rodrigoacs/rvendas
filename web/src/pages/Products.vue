@@ -31,12 +31,12 @@ const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () 
 
 // Atalhos do topo: o número é o que pede ação (repor, completar o custo); tocar filtra a lista.
 const SHORTCUTS = [
-  { key: 'below_min', label: 'Abaixo do mínimo', chip: 'Repor', tone: 'warn' },
+  { key: 'below_min', label: 'Repor', chip: 'Repor', tone: 'warn' },
   { key: 'missing_cost', label: 'Sem custo', chip: 'Sem custo', tone: 'bad', cost: true },
   { key: '', label: 'Ativos' },
 ];
 const shortcuts = computed(() => SHORTCUTS.filter((s) => !s.cost || can('view_cost')));
-const products = (n) => (n == null ? '–' : `${n.toLocaleString('pt-BR')} ${n === 1 ? 'produto' : 'produtos'}`);
+const products = (n) => (n == null ? '–' : n.toLocaleString('pt-BR')); // o rótulo do cartão já diz o que conta
 function pick(key) {
   Object.assign(filters, { shortcut: filters.shortcut === key ? '' : key, inactive: false });
   page.value = 1;
@@ -110,7 +110,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
               <span v-if="belowMin(p)" class="badge open">abaixo do mínimo</span>
               <span :class="{ 'negative-value': p.stock < 0 }">{{ qty(p.stock, p.unit) }}</span>
             </td>
-            <td class="right">{{ p.price === null ? 'sem preço' : money(p.price) }}</td>
+            <td class="right">{{ p.price === null ? 'sem\u00a0preço' : money(p.price) }}</td>
             <td v-if="can('view_cost')" class="right wide-only num">{{ margin(p) }}</td>
           </tr>
         </tbody>

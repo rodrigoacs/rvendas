@@ -316,7 +316,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
           <div class="headline">
             <h2 id="revenue-title" class="range">Faturamento · {{ activePreset ? activePreset.label : `${dateBr(d.filters.from)} a ${dateBr(d.filters.to)}` }}</h2>
             <p class="revenue num">{{ money(d.totals.revenue) }}</p>
-            <p v-if="revenueDelta" class="compare">
+            <p v-if="revenueDelta" class="compare balance">
               <strong class="delta" :class="{ up: revenueDelta.up, down: revenueDelta.down }" :aria-label="revenueDelta.label">{{ revenueDelta.text }}</strong>
               sobre {{ money(d.previous.revenue) }} de {{ dateBr(d.previous.from) }} a {{ dateBr(d.previous.to) }}
             </p>

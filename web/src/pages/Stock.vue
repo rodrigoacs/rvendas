@@ -5,7 +5,7 @@ import { api } from '../api/client.js';
 import Autocomplete from '../components/Autocomplete.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
-import { MOVEMENT_TYPES, dateTime, fieldError as e, quantity as qty } from '../composables/format.js';
+import { MOVEMENT_TYPES, shortDateTime, fieldError as e, quantity as qty } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -36,7 +36,7 @@ async function post() {
 </script>
 
 <template>
-  <h1>Entrada e saída de estoque</h1>
+  <h1>Entrada e saída</h1>
 
   <form class="block form" novalidate @submit.prevent="post">
     <p class="muted">Chegada de mercadoria, perda, quebra ou uso interno. Venda baixa o estoque sozinha; não lance aqui.</p>
@@ -86,11 +86,11 @@ async function post() {
         <thead><tr><th>Data</th><th>Produto</th><th>Tipo</th><th class="right">Qtd.</th><th class="wide-only">Quem</th><th class="wide-only">Motivo</th></tr></thead>
         <tbody>
           <tr v-for="m in recent.data.value?.items" :key="m.id">
-            <td>{{ dateTime(m.created_at) }}</td>
+            <td>{{ shortDateTime(m.created_at) }}</td>
             <td><RouterLink :to="{ name: 'product', params: { id: m.product_id } }">{{ m.product }}</RouterLink></td>
             <td>{{ MOVEMENT_TYPES[m.type] }}</td>
             <td class="right" :class="{ 'negative-value': m.quantity < 0 }">{{ m.quantity > 0 ? '+' : '' }}{{ qty(m.quantity) }}</td>
-            <td class="wide-only">{{ m.user }}</td>
+            <td class="wide-only cell-name" :title="m.user">{{ m.user }}</td>
             <td class="wide-only">{{ m.reason }}</td>
           </tr>
         </tbody>

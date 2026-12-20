@@ -53,7 +53,7 @@ const save = guard(async () => {
           <tr v-for="u in list.data.value?.items" :key="u.id">
             <td>{{ u.name }} <span v-if="!u.active" class="badge canceled">inativo</span><span v-if="u.id === me?.id" class="muted"> (você)</span></td>
             <td>{{ u.login }}</td>
-            <td>{{ u.role === 'admin' ? 'Administrador' : `Operador · ${u.permissions.length} ${u.permissions.length === 1 ? 'permissão' : 'permissões'}` }}</td>
+            <td>{{ u.role === 'admin' ? 'Administrador' : `Operador · ${u.permissions.length}\u00a0${u.permissions.length === 1 ? 'permissão' : 'permissões'}` }}</td>
             <td>{{ u.branch_name }}</td>
             <td class="wide-only">{{ dateTime(u.created_at) }}</td>
             <td><button type="button" class="link" :aria-label="`Editar ${u.name}`" @click="edit(u)">Editar</button></td>

@@ -6,9 +6,11 @@ const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' });
 export const money = (v) => (v === null || v === undefined ? '' : currency.format(v));
 // Valor em reais para campo editável: "80,50", sem o "R$".
 export const decimal = (v) => (v === null || v === undefined ? '' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-export const quantity = (v, unit) => (v === null || v === undefined ? '' : `${number.format(v)}${unit ? ` ${unit}` : ''}`);
+// Espaço que não quebra (\u00a0) entre as partes: "10" e "UN", ou a data e a hora, nunca em linhas diferentes.
+// A notinha térmica troca por espaço comum (receiptText.js).
+export const quantity = (v, unit) => (v === null || v === undefined ? '' : `${number.format(v)}${unit ? `\u00a0${unit}` : ''}`);
 export const date = (v) => (v ? dateFormat.format(new Date(v)) : '');
-export const dateTime = (v) => (v ? dateTimeFormat.format(new Date(v)) : '');
+export const dateTime = (v) => (v ? dateTimeFormat.format(new Date(v)).replace(', ', ',\u00a0') : '');
 
 /** Máscara de exibição. O que já vier mascarado (ex.: CPF da listagem) passa direto. */
 export function document(doc) {
@@ -94,5 +96,5 @@ export function shortDateTime(v, now = new Date()) {
   const d = new Date(v);
   const key = dayKey(d);
   const day = key === dayKey(now) ? 'Hoje' : key === dayKey(new Date(now - 86400000)) ? 'Ontem' : dayMonth.format(d);
-  return `${day} ${timeOnly.format(d)}`;
+  return `${day}\u00a0${timeOnly.format(d)}`;
 }

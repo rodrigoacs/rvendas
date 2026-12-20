@@ -8,7 +8,7 @@ import FilterBar from '../components/FilterBar.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
 import SignedNoteDetail from '../components/SignedNoteDetail.vue';
-import { dateTime, money } from '../composables/format.js';
+import { shortDateTime, money } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -48,7 +48,7 @@ const open = (n) => router.replace({ query: { open: n.id } });
     :empty-message="filters.status === 'open' && !filters.q ? 'Nenhuma nota assinada em aberto.' : 'Nenhuma nota com esses filtros.'"
     @retry="list.reload"
   >
-    <p v-if="filters.status !== 'paid'" class="owed">
+    <p v-if="filters.status !== 'paid'" class="owed balance">
       Falta receber <strong>{{ money(list.data.value?.balance) }}</strong>{{ ' ' }}<span class="muted">em {{ list.data.value?.total }} {{ list.data.value?.total === 1 ? 'nota' : 'notas' }}</span>
     </p>
     <div class="table-scroll">
@@ -57,7 +57,7 @@ const open = (n) => router.replace({ query: { open: n.id } });
         <tbody>
           <tr v-for="n in list.data.value?.items" :key="n.id" class="clickable" @click="open(n)">
             <td><RouterLink :to="{ query: { open: n.id } }" class="num" replace @click.stop>{{ n.number }}</RouterLink></td>
-            <td>{{ dateTime(n.completed_at) }}</td>
+            <td>{{ shortDateTime(n.completed_at) }}</td>
             <td>{{ n.customer }}</td>
             <td v-if="isAdmin" class="wide-only">{{ n.branch }}</td>
             <td class="right">{{ money(n.amount) }}</td>

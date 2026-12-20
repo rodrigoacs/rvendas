@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import { api } from '../api/client.js';
 import BranchFilter from '../components/BranchFilter.vue';
 import LoadState from '../components/LoadState.vue';
-import { dateTime, money, today } from '../composables/format.js';
+import { shortDateTime, money, today } from '../composables/format.js';
 import { useLoader } from '../composables/useLoader.js';
 
 const now = today();
@@ -25,7 +25,7 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
   <LoadState :loading="report.loading.value && !report.data.value" :error="report.error.value" @retry="report.reload">
     <template v-if="report.data.value">
       <section class="block total num" aria-label="Total do período">
-        <p class="headline">
+        <p class="headline balance">
           Margem de {{ money(report.data.value.total.margin) }}
           <span v-if="report.data.value.total.margin_percent !== null">({{ pct(report.data.value.total.margin_percent) }} da receita)</span>
         </p>
@@ -44,7 +44,7 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
           <tbody>
             <tr v-for="o in report.data.value.orders" :key="o.id">
               <td><RouterLink :to="{ name: 'order', params: { id: o.id } }">{{ o.number }}</RouterLink></td>
-              <td>{{ dateTime(o.completed_at) }}</td>
+              <td>{{ shortDateTime(o.completed_at) }}</td>
               <td class="wide-only">{{ o.customer ?? 'Consumidor final' }}</td>
               <td class="wide-only">{{ o.branch }}</td>
               <td class="right">{{ money(o.revenue) }}</td>

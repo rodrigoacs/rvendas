@@ -260,7 +260,7 @@ const saveNew = guard(async () => {
   </AppDialog>
 
   <div class="page-header settings-header">
-    <h2>Formas de pagamento e condições</h2>
+    <h2>Pagamento e condições</h2>
     <div class="field inline">
       <label for="settings-branch">Loja</label>
       <select id="settings-branch" v-model="settingsBranch">

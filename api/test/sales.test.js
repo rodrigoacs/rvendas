@@ -294,7 +294,7 @@ describe('nota assinada, filtro por pagamento e fechamento de caixa', () => {
     await complete(operator, order, { payments: [{ method: 'pix', amount: 10 }, { method: 'debit', amount: 20 }] });
     const pix = (await operator.request('/api/orders?payment=pix&status=completed')).body.items;
     assert.ok(pix.some((o) => o.id === order));
-    assert.equal(pix.find((o) => o.id === order).payments, 'Cartão de débito, Pix');
+    assert.equal(pix.find((o) => o.id === order).payments, 'Débito, Pix');
     const credit = (await operator.request('/api/orders?payment=credit')).body.items;
     assert.ok(!credit.some((o) => o.id === order));
   });

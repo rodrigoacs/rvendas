@@ -112,6 +112,7 @@ h2,
 h3 {
   line-height: 1.2;
   margin: 0 0 var(--space-3);
+  text-wrap: balance; /* título que quebra fica com as linhas do mesmo tamanho, sem palavra sozinha */
 }
 /* Título da tela em 27px (o canvas de leis de UX), título 2 (22px), cabeçalho (17px semibold). */
 h1 {
@@ -130,6 +131,19 @@ h3 {
 
 p {
   margin: 0 0 var(--space-3);
+  text-wrap: pretty; /* texto corrido sem palavra sozinha na última linha */
+}
+/* Frase de destaque com valor no meio (Margem de R$..., Falta receber R$...): quebra equilibrada. */
+.balance {
+  text-wrap: balance;
+}
+/* Nome de pessoa numa coluna de tabela: uma linha, e o que passar vira reticências (o nome inteiro
+   fica no title e na ficha). Sem isso, a coluna espremida empilha o nome em 3 ou 4 linhas. */
+.cell-name {
+  max-width: 12rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Link em chumbo com sublinhado fino: o sublinhado separa o link do texto sem depender da cor. */
@@ -450,6 +464,16 @@ dialog .action-bar {
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
+/* Preso no pé do diálogo, como a .action-bar: no formulário longo o Salvar fica à vista sem rolar. */
+dialog .dialog-footer {
+  --pad-bottom: var(--space-3); /* o respiro de baixo do diálogo, que o rodapé cobre */
+  position: sticky;
+  bottom: calc(-1 * var(--pad-bottom));
+  z-index: 5;
+  margin: var(--space-2) 0 calc(-1 * var(--pad-bottom));
+  padding: var(--space-2) 0 var(--pad-bottom);
+  background: var(--surface);
+}
 @media (max-width: 600px) {
   .dialog-footer {
     flex-direction: column;
@@ -468,16 +492,6 @@ dialog .action-bar {
   border-radius: var(--radius);
   padding: var(--space-3);
   margin-bottom: var(--space-3);
-}
-/* Preso no pé do diálogo, como a .action-bar: no formulário longo o Salvar fica à vista sem rolar. */
-dialog .dialog-footer {
-  --pad-bottom: var(--space-3); /* o respiro de baixo do diálogo, que o rodapé cobre */
-  position: sticky;
-  bottom: calc(-1 * var(--pad-bottom));
-  z-index: 5;
-  margin: var(--space-2) 0 calc(-1 * var(--pad-bottom));
-  padding: var(--space-2) 0 var(--pad-bottom);
-  background: var(--surface);
 }
 
 /* Topo de toda tela: volta, título e ações. A ação principal fica na ponta direita. */

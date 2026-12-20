@@ -64,7 +64,7 @@ const merge = guard(async () => {
       <section class="block">
         <dl class="facts">
           <div><dt>Estoque</dt><dd class="highlight num" :class="{ 'negative-value': product.data.value.stock < 0 }">{{ qty(product.data.value.stock, product.data.value.unit) }}</dd></div>
-          <div><dt>Preço</dt><dd class="highlight num">{{ product.data.value.price === null ? 'sem preço' : money(product.data.value.price) }}</dd></div>
+          <div><dt>Preço</dt><dd class="highlight num">{{ product.data.value.price === null ? 'sem\u00a0preço' : money(product.data.value.price) }}</dd></div>
           <div v-for="t in prices" :key="t.code"><dt>{{ t.name }}</dt><dd class="num">{{ money(product.data.value.prices[t.code]) }}</dd></div>
           <div v-if="can('view_cost')"><dt>Custo</dt><dd class="num">{{ money(product.data.value.cost) || 'sem custo' }}</dd></div>
           <div><dt>SKU</dt><dd>{{ product.data.value.sku }}</dd></div>
