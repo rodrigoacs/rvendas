@@ -1041,11 +1041,11 @@ const cancel = guard(async () => {
   font-size: 1.1rem;
   border-color: transparent;
   background: var(--primary-light);
-  color: var(--primary-hover);
+  color: var(--primary);
 }
 .method-big:hover:not(:disabled) {
   background: color-mix(in srgb, var(--primary) 20%, white);
-  color: var(--primary-hover);
+  color: var(--primary);
 }
 .method-small {
   grid-column: span 2;

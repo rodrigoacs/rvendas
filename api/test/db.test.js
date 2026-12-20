@@ -34,7 +34,7 @@ describe('migrations', () => {
     const { applyMigrations } = await import('../src/db/migrations.js');
     assert.deepEqual(await applyMigrations(ctx.pool), []);
     const names = (await ctx.pool.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name);
-    assert.deepEqual(names, ['001_init.sql', '002_branches.sql', '003_price_terms.sql', '004_sales_history.sql', '005_signed_note.sql', '006_credit_price_term.sql', '007_min_stock.sql', '008_volume_price_terms.sql', '009_sale_hour.sql', '010_item_price_change.sql', '011_user_permissions.sql', '012_settings_by_branch.sql', '013_receipt_a5.sql', '014_signed_note_payments.sql', '015_drop_store_credit.sql', '016_dashboard.sql', '017_delete_order.sql', '018_legacy_sales_branch.sql', '019_legacy_seller_links.sql', '020_delivery_fee.sql', '021_receipt_a4.sql', '022_store_logo.sql', '023_brand_and_payment_order.sql', '024_auto_print.sql']);
+    assert.deepEqual(names, ['001_init.sql', '002_branches.sql', '003_price_terms.sql', '004_sales_history.sql', '005_signed_note.sql', '006_credit_price_term.sql', '007_min_stock.sql', '008_volume_price_terms.sql', '009_sale_hour.sql', '010_item_price_change.sql', '011_user_permissions.sql', '012_settings_by_branch.sql', '013_receipt_a5.sql', '014_signed_note_payments.sql', '015_drop_store_credit.sql', '016_dashboard.sql', '017_delete_order.sql', '018_legacy_sales_branch.sql', '019_legacy_seller_links.sql', '020_delivery_fee.sql', '021_receipt_a4.sql', '022_store_logo.sql', '023_brand_and_payment_order.sql', '024_auto_print.sql', '025_drop_store_colors.sql']);
   });
 
   it('cadastram a loja e as formas de pagamento', async () => {

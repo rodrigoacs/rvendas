@@ -167,6 +167,6 @@ describe('usuários lembrados no aparelho', () => {
   it('a marca da loja sai sem login, sem os dados da notinha', async () => {
     const r = await ctx.request('/api/brand');
     assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.body).sort(), ['accent_color', 'brand_color', 'logo', 'trade_name']);
+    assert.deepEqual(Object.keys(r.body).sort(), ['logo', 'trade_name']);
   });
 });

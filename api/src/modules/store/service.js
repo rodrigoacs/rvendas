@@ -1,16 +1,15 @@
 import { inTransaction, pool } from '../../db/pool.js';
 import { conflict, invalidData, notFound } from '../../lib/errors.js';
 import { isAdmin } from '../../lib/permissions.js';
-import { closestPassing, contrastRatio } from '../../lib/contrast.js';
 import { createValidator, isValidCnpj } from '../../lib/validation.js';
 import * as repo from './repository.js';
 
 export const findStore = () => repo.findStore(pool);
 
-/** O que a tela de Entrar mostra antes do login: nome, logo e cores. Nada de CNPJ nem rodapé. */
+/** O que a tela de Entrar mostra antes do login: nome e logo. Nada de CNPJ nem rodapé. */
 export async function findBrand() {
-  const { trade_name, logo, brand_color, accent_color } = await repo.findStore(pool);
-  return { trade_name, logo, brand_color, accent_color };
+  const { trade_name, logo } = await repo.findStore(pool);
+  return { trade_name, logo };
 }
 
 const LOGO_FORMAT = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
@@ -36,21 +35,7 @@ export function updateStore(body) {
       v.error('logo', 'Use uma imagem PNG, JPG ou WebP de até 300 KB');
     } else v.data.logo = logo;
   }
-  validateColor(v, 'brand_color', '#ffffff', 'com texto branco');
-  validateColor(v, 'accent_color', PLATE, 'no painel escuro');
   return repo.updateStore(pool, v.finish());
-}
-
-// Cor da marca: precisa dar 4,5:1 contra o fundo em que aparece, senão a API sugere o tom que passa.
-const HEX = /^#[0-9a-f]{6}$/;
-const PLATE = '#1d1d1f'; // --plate do web, fundo da barra de atalhos
-function validateColor(v, field, background, where) {
-  const color = v.text(field, { max: 7 })?.toLowerCase();
-  if (!color) return; // ausente fica como está; vazio vira null (volta a cor do RVendas)
-  if (!HEX.test(color)) v.error(field, 'Use uma cor no formato #1a2b3c');
-  else if (contrastRatio(color, background) < 4.5) {
-    v.error(field, `Esta cor não dá para ler ${where}. O tom mais próximo que passa é ${closestPassing(color, background)}.`);
-  } else v.data[field] = color;
 }
 
 export const listBranches = () => repo.listBranches(pool);

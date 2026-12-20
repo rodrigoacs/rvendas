@@ -275,8 +275,8 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | POST/PATCH/DELETE | /api/customers/:id/addresses[/:address_id] | operador+ | Gerenciar endereços |
 | GET | /api/customers/:id/export | admin | Exportação LGPD (JSON) |
 | POST | /api/customers/:id/anonymize | admin | Anonimização LGPD |
-| GET | /api/store | logado | Dados da loja para a notinha e a marca no topo (nome, logo, cores) |
-| PATCH | /api/store | admin | Editar dados da loja, formato padrão da notinha e cores da marca (`brand_color` precisa de 4,5:1 com branco, `accent_color` de 4,5:1 com `#1d1d1f`; a recusa sugere o tom mais próximo que passa) |
+| GET | /api/store | logado | Dados da loja para a notinha e a marca no topo (nome, logo) |
+| PATCH | /api/store | admin | Editar dados da loja, logo e formato padrão da notinha |
 | GET | /api/branches | logado | Listar as lojas |
 | POST | /api/branches | admin | Criar `{ name, address?, phone?, whatsapp? }` |
 | PATCH | /api/branches/:id | admin | Editar loja |

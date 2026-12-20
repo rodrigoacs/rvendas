@@ -112,20 +112,6 @@ describe('excluir forma de pagamento e condição', () => {
     assert.equal((await codes()).at(-1), 'vale_troca');
   });
 
-  it('cores da marca: só passam as que dão para ler, e vazio volta ao padrão', async () => {
-    const save = (body) => admin.request('/api/store', { method: 'PATCH', body });
-    const ok = await save({ brand_color: '#174398', accent_color: '#F7CE23' });
-    assert.equal(ok.status, 200);
-    assert.deepEqual([ok.body.brand_color, ok.body.accent_color], ['#174398', '#f7ce23']);
-    const yellowButton = await save({ brand_color: '#f7ce23' });
-    assert.equal(yellowButton.status, 422);
-    assert.match(yellowButton.body.error.fields.brand_color, /mais próximo que passa é #[0-9a-f]{6}/);
-    assert.equal((await save({ accent_color: '#174398' })).status, 422); // azul escuro some no painel escuro
-    assert.equal((await save({ brand_color: 'azul' })).status, 422);
-    assert.equal((await save({ brand_color: '' })).body.brand_color, null);
-    assert.equal((await first.request('/api/store', { method: 'PATCH', body: { brand_color: '#174398' } })).status, 403);
-  });
-
   it('impressão automática da notinha começa desligada e o admin liga', async () => {
     assert.equal((await admin.request('/api/store')).body.auto_print, false);
     assert.equal((await admin.request('/api/store', { method: 'PATCH', body: { auto_print: true } })).body.auto_print, true);

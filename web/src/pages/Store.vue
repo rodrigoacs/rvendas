@@ -9,7 +9,7 @@ import { useBrand } from '../composables/useBrand.js';
 import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 
-const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo', 'brand_color', 'accent_color', 'auto_print'];
+const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo', 'auto_print'];
 const brand = useBrand();
 const form = ref({});
 const store = useLoader(async () => {
@@ -29,13 +29,6 @@ async function save() {
     error.value = x;
   }
 }
-
-// Prévia das cores da marca: só aplica o que já tem cara de cor; a API confere o contraste ao salvar.
-const HEX = /^#[0-9a-fA-F]{6}$/;
-const colorPreview = computed(() => ({
-  ...(HEX.test(form.value.brand_color ?? '') && { '--primary': form.value.brand_color }),
-  ...(HEX.test(form.value.accent_color ?? '') && { '--brand-accent': form.value.accent_color }),
-}));
 
 // Lojas (frentes de venda): cada uma com o endereço e o telefone que saem na notinha dela.
 // Logo: reduzido aqui para no máximo 600 × 200 px (sobra para a notinha) e guardado como imagem.
@@ -190,20 +183,6 @@ const saveNew = guard(async () => {
           <img :src="form.logo" alt="Logo atual" />
           <button type="button" class="danger quiet" @click="form.logo = ''">Tirar o logo</button>
         </div>
-      </div>
-      <h3>Cores da marca</h3>
-      <p class="muted">Tire as cores do logo. Em branco, valem as do RVendas. A cor principal pinta só o botão que conclui (Entrar, Receber, Finalizar, Imprimir notinha) e precisa ser escura o bastante para o texto branco.</p>
-      <div class="grid">
-        <FormField v-slot="f" label="Cor principal" hint="Ex.: #174398" :error="e(error, 'brand_color')">
-          <input :id="f.id" v-model.trim="form.brand_color" placeholder="#4169e1" maxlength="7" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
-        </FormField>
-        <FormField v-slot="f" label="Cor de destaque" hint="Opcional. Aparece nas teclas de atalho, sobre a barra escura." :error="e(error, 'accent_color')">
-          <input :id="f.id" v-model.trim="form.accent_color" placeholder="#f7ce23" maxlength="7" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
-        </FormField>
-      </div>
-      <div class="color-preview" :style="colorPreview">
-        <span class="button primary finish" aria-hidden="true">Finalizar venda</span>
-        <span class="plate-sample" aria-hidden="true"><kbd>F10</kbd> Finalizar</span>
       </div>
       <div class="grid">
         <FormField v-slot="f" label="Formato padrão da notinha">
@@ -381,31 +360,6 @@ const saveNew = guard(async () => {
 fieldset.section.receipt {
   border-top: 1px solid var(--border-light);
   padding-top: var(--space-3);
-}
-.color-preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.color-preview .button {
-  cursor: default;
-}
-.plate-sample {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--target);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--plate);
-  color: var(--on-plate);
-  font-weight: 600;
-}
-.plate-sample kbd {
-  font: inherit;
-  color: var(--brand-accent);
 }
 .order-cell {
   white-space: nowrap;
