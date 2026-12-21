@@ -190,4 +190,22 @@ describe('atalhos da lista de produtos', () => {
     assert.equal(operatorCounts.missing_cost, undefined);
     assert.equal(operatorCounts.below_min, below.length);
   });
+
+  it('filtra e conta por saldo: com estoque, sem estoque e negativo', async () => {
+    const zero = (await createProduct({ sku: 'SALDO-0', name: 'Saldo zero', price: 10 })).body.id;
+    const neg = (await createProduct({ sku: 'SALDO-NEG', name: 'Saldo negativo', price: 10 })).body.id;
+    await admin.request('/api/stock/movements', { method: 'POST', body: { product_id: neg, type: 'out', quantity: 2, force: true, reason: '(TESTE) negativo' } });
+    const pos = (await createProduct({ sku: 'SALDO-POS', name: 'Saldo positivo', price: 10 })).body.id;
+    await admin.request('/api/stock/movements', { method: 'POST', body: { product_id: pos, type: 'in', quantity: 4 } });
+
+    const ids = async (q) => (await admin.request(`/api/products?${q}&per_page=200`)).body.items.map((p) => p.id);
+    const [positive, zeroed, negative] = await Promise.all(['positive', 'zero', 'negative'].map((v) => ids(`stock=${v}`)));
+    assert.ok(positive.includes(pos) && !positive.includes(zero) && !positive.includes(neg));
+    assert.ok(zeroed.includes(zero) && !zeroed.includes(pos) && !zeroed.includes(neg));
+    assert.ok(negative.includes(neg) && !negative.includes(zero) && !negative.includes(pos));
+    assert.ok((await ids('stock=qualquer')).length >= 3);
+
+    const counts = (await admin.request('/api/products')).body.counts;
+    assert.deepEqual([counts.stock_positive, counts.stock_zero, counts.stock_negative], [positive.length, zeroed.length, negative.length]);
+  });
 });

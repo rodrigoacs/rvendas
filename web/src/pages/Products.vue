@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import DetailDialog from '../components/DetailDialog.vue';
+import FilterBar from '../components/FilterBar.vue';
 import ProductDetail from '../components/ProductDetail.vue';
 import ProductForm from '../components/ProductForm.vue';
 import LoadState from '../components/LoadState.vue';
@@ -15,13 +16,14 @@ const router = useRouter();
 const { can } = useSession();
 const categories = useLoader(() => api.get('/categories'));
 // ?shortcut= vem do "O que fazer agora" do Desempenho, já com a lista filtrada.
-const filters = reactive({ q: '', category_id: '', shortcut: useRoute().query.shortcut ?? '', missing_shipping_data: false, inactive: false });
+const filters = reactive({ q: '', category_id: '', stock: '', shortcut: useRoute().query.shortcut ?? '', missing_shipping_data: false, inactive: false });
 const page = ref(1);
 
 function query() {
   const p = new URLSearchParams({ page: page.value });
   if (filters.q.trim()) p.set('q', filters.q.trim());
   if (filters.category_id) p.set('category_id', filters.category_id);
+  if (filters.stock) p.set('stock', filters.stock);
   if (filters.shortcut) p.set(filters.shortcut, 'true');
   if (filters.missing_shipping_data) p.set('missing_shipping_data', 'true');
   if (filters.inactive) p.set('active', 'false');
@@ -29,19 +31,27 @@ function query() {
 }
 const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () => [{ ...filters }, page.value], delay: 250 });
 
-// Atalhos do topo: o número é o que pede ação (repor, completar o custo); tocar filtra a lista.
-const SHORTCUTS = [
-  { key: 'below_min', label: 'Repor', chip: 'Repor', tone: 'warn' },
-  { key: 'missing_cost', label: 'Sem custo', chip: 'Sem custo', tone: 'bad', cost: true },
-  { key: '', label: 'Ativos' },
+// Cartões do topo, entre os ativos: o total, o saldo (com, sem, negativo) e o que pede ação
+// (repor, completar o custo). Tocar filtra a lista; tocar de novo, ou em Ativos, limpa.
+const STOCK = [
+  { value: 'positive', label: 'Com estoque', option: 'Com estoque' },
+  { value: 'zero', label: 'Sem estoque', option: 'Sem estoque' },
+  { value: 'negative', label: 'Negativo', option: 'Estoque negativo', tone: 'bad' },
 ];
-const shortcuts = computed(() => SHORTCUTS.filter((s) => !s.cost || can('view_cost')));
+const CARDS = [
+  { label: 'Ativos', count: 'active' },
+  ...STOCK.map((s) => ({ ...s, field: 'stock', count: `stock_${s.value}` })),
+  { label: 'Repor', field: 'shortcut', value: 'below_min', count: 'below_min', tone: 'warn' },
+  { label: 'Sem custo', field: 'shortcut', value: 'missing_cost', count: 'missing_cost', tone: 'bad', cost: true },
+];
+const cards = computed(() => CARDS.filter((c) => !c.cost || can('view_cost')));
 const products = (n) => (n == null ? '–' : n.toLocaleString('pt-BR')); // o rótulo do cartão já diz o que conta
-function pick(key) {
-  Object.assign(filters, { shortcut: filters.shortcut === key ? '' : key, inactive: false });
+const pressed = (c) => !filters.inactive && (c.field ? filters[c.field] === c.value : !filters.shortcut && !filters.stock);
+function pick(c) {
+  const on = c.field && filters[c.field] !== c.value;
+  Object.assign(filters, { shortcut: '', stock: '', inactive: false }, on ? { [c.field]: c.value } : {});
   page.value = 1;
 }
-const countOf = (key) => list.data.value?.counts[key || 'active'];
 const belowMin = (p) => p.min_stock != null && Number(p.stock) < Number(p.min_stock);
 const missingCost = (p) => can('view_cost') && !Number(p.cost);
 const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.price - p.cost) / p.price) * 1000) / 10}%`.replace('.', ',') : '');
@@ -52,38 +62,37 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
     <h1>Produtos</h1>
     <RouterLink v-if="can('manage_products')" :to="{ name: 'product-new' }" class="button primary">Cadastrar produto</RouterLink>
   </div>
-  <!-- Resumo no topo: quantos repor e quantos sem custo. Tocar filtra a lista. -->
+  <!-- Resumo no topo: total, saldo e o que pede ação. Tocar filtra a lista. -->
   <div class="shortcuts" role="group" aria-label="Resumo dos produtos">
-    <button
-      v-for="s in shortcuts"
-      :key="s.label"
-      type="button"
-      class="shortcut"
-      :aria-pressed="filters.shortcut === s.key && !filters.inactive"
-      @click="pick(s.key)"
-    >
-      <span class="label">{{ s.label }}</span>
-      <strong class="num" :class="s.tone">{{ products(countOf(s.key)) }}</strong>
+    <button v-for="c in cards" :key="c.label" type="button" class="shortcut" :aria-pressed="pressed(c)" @click="pick(c)">
+      <span class="label">{{ c.label }}</span>
+      <strong class="num" :class="c.tone">{{ products(list.data.value?.counts[c.count]) }}</strong>
     </button>
   </div>
-  <form class="filters" role="search" @submit.prevent @input="page = 1" @change="page = 1">
-    <div class="field search search-icon">
-      <label for="p-q" class="visually-hidden">Buscar produto</label>
-      <input id="p-q" v-model="filters.q" type="search" placeholder="Nome, SKU ou código de barras" />
-    </div>
-    <div class="field category">
+  <FilterBar role="search" @input="page = 1" @change="page = 1">
+    <template #main>
+      <div class="field search search-icon">
+        <label for="p-q" class="visually-hidden">Buscar produto</label>
+        <input id="p-q" v-model="filters.q" type="search" placeholder="Nome, SKU ou código de barras" />
+      </div>
+    </template>
+    <div class="field pick">
       <label for="p-cat" class="visually-hidden">Categoria</label>
       <select id="p-cat" v-model="filters.category_id">
         <option value="">Todas as categorias</option>
         <option v-for="c in categories.data.value" :key="c.id" :value="c.id">{{ c.name }}</option>
       </select>
     </div>
-    <div class="chips" role="group" aria-label="Atalhos">
-      <button v-for="s in shortcuts.filter((x) => x.chip)" :key="s.key" type="button" :aria-pressed="filters.shortcut === s.key" @click="pick(s.key)">{{ s.chip }}</button>
-      <button type="button" :aria-pressed="filters.inactive" @click="(filters.inactive = !filters.inactive), (filters.shortcut = ''), (page = 1)">Inativos</button>
-      <button type="button" :aria-pressed="filters.missing_shipping_data" @click="(filters.missing_shipping_data = !filters.missing_shipping_data), (page = 1)">Falta dado de envio</button>
+    <div class="field pick">
+      <label for="p-stock" class="visually-hidden">Estoque</label>
+      <select id="p-stock" v-model="filters.stock">
+        <option value="">Qualquer estoque</option>
+        <option v-for="s in STOCK" :key="s.value" :value="s.value">{{ s.option }}</option>
+      </select>
     </div>
-  </form>
+    <label class="check"><input v-model="filters.inactive" type="checkbox" @change="filters.shortcut = ''" /> Inativos</label>
+    <label class="check"><input v-model="filters.missing_shipping_data" type="checkbox" /> Falta dado de envio</label>
+  </FilterBar>
   <LoadState
     :loading="list.loading.value && !list.data.value"
     :error="list.error.value"
@@ -122,7 +131,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 </template>
 
 <style scoped>
-/* Três cartões lado a lado: rótulo pequeno e o número em destaque, na cor do que pede ação. */
+/* Cartões lado a lado: rótulo pequeno e o número em destaque, na cor do que pede ação. */
 .shortcuts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -142,6 +151,10 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   font-weight: 400;
   text-align: left;
   white-space: normal;
+}
+/* Selects na largura do texto: a busca fica com o resto da faixa. */
+.filters .pick {
+  flex: 0 0 auto;
 }
 .shortcut:hover {
   background: var(--surface);
@@ -164,32 +177,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 .bad {
   color: var(--error);
 }
-.filters {
-  align-items: center;
-}
-.search {
-  flex: 1 1 12rem;
-}
-.category {
-  flex: 0 0 auto;
-}
-/* Atalhos da lista: botões de alternar; o ligado fica escuro, como o item atual do menu. */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.chips button {
-  min-height: var(--target);
-  font-size: 0.88rem;
-  padding: 0 var(--space-2);
-}
-.chips button[aria-pressed='true'] {
-  background: var(--plate);
-  color: var(--on-plate);
-  border-color: var(--plate);
-}
-/* Celular: os três cartões numa linha, menores; o resumo não empurra a lista para longe. */
+/* Celular: três cartões por linha, menores; o resumo não empurra a lista para longe. */
 @media (max-width: 600px) {
   .shortcuts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -204,8 +192,8 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   .shortcut strong {
     font-size: 1rem;
   }
-  .category {
-    flex: 1 1 100%;
+  .filters .pick {
+    flex: 1 1 10rem;
   }
 }
 .name {
