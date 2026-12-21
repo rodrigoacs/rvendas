@@ -99,18 +99,18 @@ const currentTerm = () => order.data.value?.items.at(-1)?.price_term ?? 'cash';
 
 // Sem preço próprio na condição, vale o à vista (a API faz a mesma conta).
 const priceFor = (product, code) => product.prices?.[code] ?? product.price;
-// Opção do dropdown com o preço; sem preço próprio a condição usa o à vista, e a opção diz isso.
+// Opção do dropdown com o preço: a condição com preço próprio se destaca pelo valor diferente.
 function termOption(product, code) {
   const name = terms.data.value.find((t) => t.code === code).name;
   const price = priceFor(product, code);
-  if (price == null) return `${name} (sem preço)`;
-  const same = code !== 'cash' && product.prices?.[code] == null;
-  return `${name} (${money(price)}${same ? ', igual ao à vista' : ''})`;
+  return price == null ? `${name} · sem preço` : `${name} · ${money(price)}`;
 }
-// Duas linhas com a mesma marca (ou sem marca) só se distinguem pelo código.
-const brandLabel = (p, list) => {
+// As outras marcas com o estoque, para escolher sem sair da venda; a atual sem ele, para caber no
+// campo fechado. Duas com a mesma marca (ou sem marca) só se distinguem pelo código.
+const brandOption = (p, list, current) => {
   const label = p.brand ?? 'Sem marca';
-  return list.filter((b) => b.brand === p.brand).length > 1 ? `${label} (${p.sku})` : label;
+  const name = list.filter((b) => b.brand === p.brand).length > 1 ? `${label} (${p.sku})` : label;
+  return p.id === current ? name : `${name} · estoque ${qty(p.stock, p.unit)}`;
 };
 
 function showError(e) {
@@ -196,6 +196,16 @@ async function changeItem(item, field, value) {
   rest.delete(item.id);
   savingItems.value = rest;
   return ok;
+}
+// Preço e desconto do item aceitam "R$ 22,80" e "22,80"; o desconto também "5%" do item.
+function changeItemMoney(item, field, text) {
+  const gross = Number(item.unit_price) * Number(item.quantity);
+  const r = parseMoneyInput(text, field === 'discount' ? { percentOf: gross } : {});
+  if (r.error) {
+    notice.value = { type: 'error', text: r.error, error: { fields: { [field]: r.error } }, errorAt: `item-${item.id}-${field}`, input: text };
+    return;
+  }
+  return changeItem(item, field, r.value);
 }
 // Quantidade pedida enquanto a gravação não volta: o − e o + mostram o número na hora e contam a
 // partir dele, e vai um pedido por item de cada vez, sempre com o último valor. Sem isso, cada
@@ -445,7 +455,10 @@ const cancel = guard(async () => {
                     :aria-controls="`item-panel-${item.id}`"
                     @click="toggleItem(item)"
                   >
-                    <span class="item-name">{{ withBrand(item) }}</span>
+                    <span class="item-head">
+                      <span class="item-name">{{ withBrand(item) }}</span>
+                      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                    </span>
                     <span class="item-meta muted num">
                       {{ itemCode(item) }} · {{ money(item.unit_price) }} / {{ item.unit }}
                       <template v-if="Number(item.discount)"> · desconto {{ money(item.discount) }}</template>
@@ -459,52 +472,60 @@ const cancel = guard(async () => {
                     {{ errorIn(`item-${item.id}-quantity`, 'quantity') }}
                   </p>
                   <div v-if="openItem === item.id" :id="`item-panel-${item.id}`" class="item-panel">
-                    <!-- Marca e condição: rótulo pequeno dentro do bloco cinza, valor em negrito, como o stepper. -->
-                    <div v-if="itemProduct(item) && (sameName[item.name].length > 1 || terms.data.value?.length > 1)" class="options">
-                      <div v-if="sameName[item.name].length > 1" class="picker">
+                    <!-- Os quatro no bloco cinza do stepper (rótulo pequeno dentro, valor em negrito), em dois
+                         pares: o que é (marca e condição) e quanto custa (preço e desconto). -->
+                    <div class="options">
+                      <div v-if="sameName[item.name]?.length > 1" class="picker">
                         <label :for="`brand-${item.id}`">Marca</label>
                         <select :id="`brand-${item.id}`" :value="item.product_id" @change="switchItem(item, 'product_id', Number($event.target.value))">
                           <option v-for="p in sameName[item.name]" :key="p.id" :value="p.id" :disabled="priceFor(p, item.price_term) == null">
-                            {{ brandLabel(p, sameName[item.name]) }}
+                            {{ brandOption(p, sameName[item.name], item.product_id) }}
                           </option>
                         </select>
                       </div>
                       <div v-if="terms.data.value?.length > 1" class="picker">
                         <label :for="`term-${item.id}`">Condição</label>
-                        <select :id="`term-${item.id}`" :value="item.price_term" @change="switchItem(item, 'price_term', $event.target.value)">
-                          <option v-for="t in terms.data.value" :key="t.code" :value="t.code" :disabled="priceFor(itemProduct(item), t.code) == null">
-                            {{ termOption(itemProduct(item), t.code) }}
-                          </option>
+                        <select :id="`term-${item.id}`" :value="item.price_term" :disabled="!itemProduct(item)" @change="switchItem(item, 'price_term', $event.target.value)">
+                          <option v-if="!itemProduct(item)" :value="item.price_term">{{ item.price_term_name }}</option>
+                          <template v-else>
+                            <option v-for="t in terms.data.value" :key="t.code" :value="t.code" :disabled="priceFor(itemProduct(item), t.code) == null">
+                              {{ termOption(itemProduct(item), t.code) }}
+                            </option>
+                          </template>
                         </select>
                       </div>
+                      <p v-if="switchError(item)" class="cell-error span-all" role="alert">{{ switchError(item) }}</p>
+                      <div v-if="can('change_price')" class="picker" :class="{ invalid: errorIn(`item-${item.id}-unit_price`, 'unit_price') }">
+                        <label :for="`price-${item.id}`">Preço</label>
+                        <input
+                          :id="`price-${item.id}`"
+                          class="num"
+                          :value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
+                          inputmode="decimal"
+                          enterkeyhint="done"
+                          :aria-invalid="errorIn(`item-${item.id}-unit_price`, 'unit_price') ? 'true' : undefined"
+                          :aria-describedby="Number(item.list_price) !== Number(item.unit_price) ? `list-${item.id}` : undefined"
+                          @change="changeItemMoney(item, 'unit_price', $event.target.value)"
+                        />
+                      </div>
+                      <div class="picker" :class="{ invalid: errorIn(`item-${item.id}-discount`, 'discount') }">
+                        <label :for="`discount-${item.id}`">Desconto</label>
+                        <input
+                          :id="`discount-${item.id}`"
+                          class="num"
+                          :value="draft(`item-${item.id}-discount`) ?? (Number(item.discount) ? decimal(item.discount) : '')"
+                          inputmode="decimal"
+                          enterkeyhint="done"
+                          placeholder="R$ ou %"
+                          :aria-invalid="errorIn(`item-${item.id}-discount`, 'discount') ? 'true' : undefined"
+                          @change="changeItemMoney(item, 'discount', $event.target.value)"
+                        />
+                      </div>
+                      <p v-for="field in ['unit_price', 'discount']" v-show="errorIn(`item-${item.id}-${field}`, field)" :key="field" class="cell-error span-all" role="alert">
+                        {{ errorIn(`item-${item.id}-${field}`, field) }}
+                      </p>
                     </div>
-                    <p v-if="switchError(item)" class="cell-error" role="alert">{{ switchError(item) }}</p>
-                    <FormField v-if="can('change_price')" v-slot="f" :label="`Preço por ${item.unit} (R$)`" :error="errorIn(`item-${item.id}-unit_price`, 'unit_price')">
-                      <input
-                        :id="f.id"
-                        class="short"
-                        :value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
-                        inputmode="decimal"
-                        enterkeyhint="done"
-                        :aria-invalid="f.invalid"
-                        :aria-describedby="f.describedby"
-                        @change="changeItem(item, 'unit_price', $event.target.value)"
-                      />
-                    </FormField>
-                    <FormField v-slot="f" label="Desconto no item (R$)" :error="errorIn(`item-${item.id}-discount`, 'discount')">
-                      <input
-                        :id="f.id"
-                        class="short"
-                        :value="draft(`item-${item.id}-discount`) ?? (Number(item.discount) ? decimal(item.discount) : '')"
-                        inputmode="decimal"
-                        enterkeyhint="done"
-                        placeholder="0,00"
-                        :aria-invalid="f.invalid"
-                        :aria-describedby="f.describedby"
-                        @change="changeItem(item, 'discount', $event.target.value || 0)"
-                      />
-                    </FormField>
-                    <p v-if="Number(item.list_price) !== Number(item.unit_price)" class="muted">Preço de tabela {{ money(item.list_price) }}.</p>
+                    <p v-if="Number(item.list_price) !== Number(item.unit_price)" :id="`list-${item.id}`" class="list-price muted num">Preço de tabela {{ money(item.list_price) }}</p>
                   </div>
                 </li>
                 <li v-for="row in adding" :key="`adding-${row.key}`" class="item">
@@ -764,13 +785,15 @@ const cancel = guard(async () => {
   }
 }
 
-/* Marca e condição do item aberto lado a lado, da mesma largura; no celular, uma por linha. */
+/* Campos do item aberto em duas colunas da mesma largura. */
 .options {
   flex: 1 0 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
-  margin-top: var(--space-2);
+}
+.span-all {
+  grid-column: 1 / -1;
 }
 /* Mesmo bloco do QuantityStepper: fundo cinza, sem borda, cantos de controle. */
 .picker {
@@ -789,7 +812,7 @@ const cancel = guard(async () => {
   margin: 0;
   font-size: 0.8rem;
   font-weight: 400;
-  color: var(--text-muted);
+  color: var(--on-tint-light); /* 6,3:1; o --text-muted dava 4,48:1 no cinza */
   white-space: nowrap;
 }
 .picker select {
@@ -801,17 +824,41 @@ const cancel = guard(async () => {
   font-weight: 600;
   padding: 0 var(--space-3) 0 var(--space-2);
 }
-.picker select:focus-visible {
+.picker input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-weight: 600;
+  text-align: right;
+  padding: 0 var(--space-3) 0 var(--space-2);
+}
+.picker select:focus-visible,
+.picker input:focus-visible {
   outline: none; /* o anel fica no bloco inteiro (:focus-within) */
+}
+.picker.invalid {
+  box-shadow: inset 0 0 0 2px var(--error);
+}
+.list-price {
+  flex-basis: 100%;
+  font-size: 0.82rem;
+  text-align: right;
 }
 /* No computador com mouse, a mesma altura de 40px do stepper. */
 @media (min-width: 900px) and (hover: hover) {
-  .picker select {
+  .picker select,
+  .picker input {
     min-height: 40px;
   }
 }
+/* Celular: marca e condição, de texto longo, uma por linha; preço e desconto continuam lado a lado. */
 @media (max-width: 700px) {
-  .picker label {
+  .options .picker:has(select) {
+    grid-column: 1 / -1;
+  }
+  .picker:has(select) label {
     flex: 0 0 4.5rem;
   }
 }
@@ -868,6 +915,32 @@ const cancel = guard(async () => {
   background: none;
   color: var(--text);
 }
+/* A seta diz que o item abre (marca, condição, preço e desconto) e gira quando está aberto. */
+.item-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+}
+.chevron {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.item-main[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chevron {
+    transition: transform 0.15s ease-out;
+  }
+}
 .item-name {
   max-width: 100%;
   overflow: hidden;
@@ -896,11 +969,8 @@ const cancel = guard(async () => {
   gap: var(--space-1) var(--space-3);
   padding: var(--space-2) 0 var(--space-1);
 }
-.item-panel .field {
-  margin: 0;
-}
 .item-panel p {
-  margin: 0 0 var(--space-2);
+  margin: 0;
 }
 
 .notes summary {
