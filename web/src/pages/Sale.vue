@@ -328,6 +328,8 @@ const change = (p) => {
   const r = parseNumber(p.amount_received) - parseNumber(p.amount);
   return Number.isFinite(r) && r > 0 ? r : 0;
 };
+// Formas já lançadas ficam marcadas nos botões, para ver de relance como a venda está sendo paga.
+const chosenMethods = computed(() => new Set(payments.value.map((p) => p.method)));
 const methodName = (code) => methods.data.value?.find((m) => m.code === code)?.name ?? code;
 
 const receivedInput = ref(null);
@@ -567,11 +569,12 @@ const cancel = guard(async () => {
                 v-for="(m, i) in methods.data.value"
                 :key="m.code"
                 type="button"
-                :class="i < 2 ? 'method-big' : 'method-small'"
+                :class="[i < 2 ? 'method-big' : 'method-small', { chosen: chosenMethods.has(m.code) }]"
                 :disabled="!hasItems || (payments.length > 1 && remaining <= 0)"
                 @click="receive(m.code)"
               >
-                {{ m.name }}
+                <svg v-if="chosenMethods.has(m.code)" class="done-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                {{ m.name }}<span v-if="chosenMethods.has(m.code)" class="visually-hidden">, escolhida</span>
               </button>
             </div>
 
@@ -983,6 +986,17 @@ const cancel = guard(async () => {
 .method-big:hover:not(:disabled) {
   background: color-mix(in srgb, var(--primary) 20%, white);
   color: var(--primary);
+}
+/* Forma já lançada: borda da cor principal e o visto, para não depender só da cor. */
+.methods button.chosen {
+  border: 2px solid var(--primary);
+  background: var(--primary-light);
+  color: var(--primary);
+  font-weight: 700;
+  gap: var(--space-1);
+}
+.methods .done-mark {
+  flex-shrink: 0;
 }
 .method-small {
   grid-column: span 2;
