@@ -5,6 +5,7 @@ export const PERMISSIONS = [
   ['sell_without_stock', 'Vender sem estoque'],
   ['discount_over_limit', 'Dar desconto acima do limite e usar condições restritas (como valor autorizado)'],
   ['cancel_sale', 'Cancelar venda finalizada'],
+  ['change_sale_customer', 'Trocar o cliente de venda finalizada'],
   ['view_cost', 'Ver custo e margem'],
   ['count', 'Contar no inventário'],
   ['manage_inventory', 'Abrir, fechar e cancelar inventário'],

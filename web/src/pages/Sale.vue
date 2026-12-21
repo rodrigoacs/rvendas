@@ -9,13 +9,14 @@ import AddressFields from '../components/AddressFields.vue';
 import AppDialog from '../components/AppDialog.vue';
 import Autocomplete from '../components/Autocomplete.vue';
 import BarcodeScanner from '../components/BarcodeScanner.vue';
+import CustomerDialog from '../components/CustomerDialog.vue';
 import FormField from '../components/FormField.vue';
 import IconButton from '../components/IconButton.vue';
 import Kbd from '../components/Kbd.vue';
 import LoadState from '../components/LoadState.vue';
 import QuantityStepper from '../components/QuantityStepper.vue';
-import { addressFilled, addressLine, emptyAddress } from '../composables/address.js';
-import { decimal, document, fieldError, money, parseMoneyInput, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
+import { addressFilled, emptyAddress } from '../composables/address.js';
+import { decimal, fieldError, money, parseMoneyInput, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
 import { parseCodeEntry } from '../composables/productEntry.js';
 import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
@@ -660,27 +661,16 @@ const cancel = guard(async () => {
         </div>
       </div>
 
-      <AppDialog :open="customerOpen" class="customer-dialog" title="Cliente da venda" @close="customerOpen = false">
-        <template v-if="order.data.value.customer">
-          <p>
-            <strong>{{ order.data.value.customer.name }}</strong><br />
-            <span v-if="order.data.value.customer.address">{{ addressLine(order.data.value.customer.address) }}</span>
-            <span v-else class="muted">Sem endereço cadastrado.</span>
-            <template v-if="order.data.value.customer.document"><br /><small class="muted num">{{ document(order.data.value.customer.document) }}</small></template>
-          </p>
-          <button type="button" class="link" @click="pickCustomer(null)">Trocar para consumidor final</button>
-        </template>
-        <p v-else class="muted">Consumidor final. Escolha um cliente só se a venda precisar de nome na notinha.</p>
-        <Autocomplete ref="customerSearch" label="Buscar cliente" path="/customers" placeholder="Nome, CPF/CNPJ ou telefone" @select="(c) => pickCustomer(c.id)">
-          <template #default="{ item }">
-            <span class="customer-option">{{ item.name }} <small class="muted">{{ addressLine(item.address) || 'sem endereço' }}</small></span>
-          </template>
-        </Autocomplete>
-        <div class="dialog-footer">
-          <button type="button" @click="customerOpen = false">Voltar</button>
-          <button type="button" @click="openRegister">Cadastrar cliente novo</button>
-        </div>
-      </AppDialog>
+      <CustomerDialog
+        ref="customerSearch"
+        :open="customerOpen"
+        :customer="order.data.value.customer"
+        intro="Consumidor final. Escolha um cliente só se a venda precisar de nome na notinha."
+        @pick="pickCustomer"
+        @close="customerOpen = false"
+      >
+        <template #footer><button type="button" @click="openRegister">Cadastrar cliente novo</button></template>
+      </CustomerDialog>
 
       <AppDialog :open="registerOpen" title="Cadastrar cliente" :error="customerError" @close="registerOpen = false">
         <form @submit.prevent="registerCustomer">
@@ -738,19 +728,6 @@ const cancel = guard(async () => {
 </template>
 
 <style scoped>
-/* Busca de cliente: mais larga no computador para nome e endereço caberem numa linha só, e caberem
-   mais clientes na lista sem rolar. No celular segue a folha presa embaixo do AppDialog. */
-@media (min-width: 601px) {
-  .customer-dialog {
-    width: min(48rem, calc(100vw - 2rem));
-  }
-}
-.customer-option {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-2);
-}
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

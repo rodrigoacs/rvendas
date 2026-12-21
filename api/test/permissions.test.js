@@ -62,4 +62,39 @@ describe('permissões por usuário', () => {
     assert.equal((await price()).status, 200);
     assert.equal((await seller.request(`/api/orders/${order}/complete`, { method: 'POST', body: { payments: [{ method: 'cash', amount: 1 }], force: true, reason: 'x' } })).status, 200);
   });
+
+  it('trocar o cliente de venda finalizada depende da permissão, negada por padrão', async () => {
+    await grant([]);
+    const product = (await admin.request('/api/products', { method: 'POST', body: { sku: 'P-C1', name: 'Cimento', price: 10 } })).body;
+    await admin.request('/api/stock/movements', { method: 'POST', body: { product_id: product.id, type: 'in', quantity: 5 } });
+    const customer = async (name) => (await seller.request('/api/customers', { method: 'POST', body: { type: 'PF', name } })).body.id;
+    const [ana, bia] = [await customer('(TESTE) Ana'), await customer('(TESTE) Bia')];
+    const sale = async (customer_id, method) => {
+      const id = (await seller.request('/api/orders', { method: 'POST', body: { customer_id } })).body.id;
+      await seller.request(`/api/orders/${id}/items`, { method: 'POST', body: { product_id: product.id, quantity: 1 } });
+      assert.equal((await seller.request(`/api/orders/${id}/complete`, { method: 'POST', body: { payments: [{ method, amount: 10 }] } })).status, 200);
+      return id;
+    };
+    const change = (id, customer_id) => seller.request(`/api/orders/${id}/customer`, { method: 'PATCH', body: { customer_id } });
+
+    const paid = await sale(ana, 'pix');
+    assert.equal((await change(paid, bia)).status, 403);
+
+    await grant(['change_sale_customer']);
+    const r = await change(paid, bia);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.customer.id, bia);
+    assert.equal(r.body.customer_changed_by, seller.id);
+    assert.equal((await change(paid, null)).body.customer, null);
+
+    // Nota assinada fica com cliente; venda em aberto troca pela própria venda.
+    const note = await sale(ana, 'signed_note');
+    assert.equal((await change(note, null)).body.error.fields.customer_id, 'Venda com nota assinada precisa de cliente');
+    assert.equal((await change(note, bia)).status, 200);
+    const open = (await seller.request('/api/orders', { method: 'POST', body: { customer_id: ana } })).body.id;
+    assert.equal((await change(open, bia)).status, 409);
+    // No banco, a finalizada continua travada para o resto (total, vendedor, observações).
+    await assert.rejects(ctx.pool.query("UPDATE orders SET notes = 'x' WHERE id = $1", [paid]), /finalizado/);
+    await assert.rejects(ctx.pool.query('UPDATE orders SET customer_id = $2 WHERE id = $1', [paid, ana]), /finalizado/);
+  });
 });

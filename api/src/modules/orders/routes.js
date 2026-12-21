@@ -11,6 +11,7 @@ orderRoutes.get('/cash-closing', async (req, res) => res.json(await service.cash
 orderRoutes.post('/', async (req, res) => res.status(201).json(await service.open(req.body, req.user)));
 orderRoutes.get('/:id', async (req, res) => res.json(await service.find(req.params.id, req.user)));
 orderRoutes.patch('/:id', async (req, res) => res.json(await service.update(req.params.id, req.body, req.user)));
+orderRoutes.patch('/:id/customer', async (req, res) => res.json(await service.changeCustomer(req.params.id, req.body, req.user)));
 orderRoutes.post('/:id/items', async (req, res) => res.status(201).json(await service.addItem(req.params.id, req.body, req.user)));
 orderRoutes.patch('/:id/items/:item_id', async (req, res) =>
   res.json(await service.updateItem(req.params.id, req.params.item_id, req.body, req.user)),

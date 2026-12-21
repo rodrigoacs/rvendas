@@ -194,6 +194,30 @@ export function update(id, body, user) {
 }
 
 /**
+ * Troca o cliente de uma venda finalizada (cliente errado na notinha), só com a permissão. Paga numa
+ * forma que exige cliente (nota assinada), a venda não volta a consumidor final. A venda em aberto
+ * troca de cliente pelo PATCH do pedido, como sempre.
+ */
+export async function changeCustomer(id, body, user) {
+  if (!can(user, 'change_sale_customer')) throw forbidden('Você não tem permissão para trocar o cliente de venda finalizada');
+  const v = createValidator(body);
+  const customerId = v.id('customer_id');
+  v.finish();
+  return inTransaction(async (db) => {
+    const order = await findVisible(db, id, user, { lock: true });
+    if (order.status !== 'completed') throw conflict(`O pedido nº ${order.number} não está finalizado: troque o cliente na própria venda`);
+    await requireValidCustomer(db, customerId);
+    if (!customerId) {
+      const methods = await listMethods(db, order.branch_id);
+      const later = (await repo.payments(db, id)).map((p) => methods.find((m) => m.code === p.method)).find((m) => m?.requires_customer);
+      if (later) throw invalidData({ customer_id: `Venda com ${later.name.toLowerCase()} precisa de cliente` });
+    }
+    await repo.changeCustomer(db, id, { customerId: customerId ?? null, userId: user.id });
+    return detail(db, id, user);
+  });
+}
+
+/**
  * O preço sai da condição do item; sem preço próprio naquela condição, vale o à vista. O mesmo
  * produto adicionado de novo na mesma condição soma na linha que já existe.
  */

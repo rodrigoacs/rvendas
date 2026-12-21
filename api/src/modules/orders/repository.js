@@ -78,12 +78,13 @@ export async function listSummary(db, filters) {
 
 export async function find(db, id, { lock } = {}) {
   const { rows } = await db.query(
-    `SELECT o.*, u.name AS seller, cb.name AS canceled_by_name,
+    `SELECT o.*, u.name AS seller, cb.name AS canceled_by_name, ccb.name AS customer_changed_by_name,
             to_jsonb(b) AS branch
        FROM orders o
        JOIN users u ON u.id = o.user_id
        JOIN branches b ON b.id = o.branch_id
        LEFT JOIN users cb ON cb.id = o.canceled_by
+       LEFT JOIN users ccb ON ccb.id = o.customer_changed_by
       WHERE o.id = $1 ${lock ? 'FOR UPDATE OF o' : ''}`,
     [id],
   );
@@ -154,6 +155,11 @@ export async function updateHeader(db, id, data) {
   const names = Object.keys(data).filter((c) => ['customer_id', 'notes'].includes(c));
   if (!names.length) return;
   await db.query(`UPDATE orders SET ${names.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...names.map((c) => data[c])]);
+}
+
+/** Troca o cliente da venda finalizada e registra quem trocou. */
+export async function changeCustomer(db, id, { customerId, userId }) {
+  await db.query('UPDATE orders SET customer_id = $2, customer_changed_at = now(), customer_changed_by = $3 WHERE id = $1', [id, customerId, userId]);
 }
 
 export async function saveTotals(db, id, { subtotal, discount, delivery_fee, total }) {

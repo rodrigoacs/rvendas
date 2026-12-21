@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
+import CustomerDialog from '../components/CustomerDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { addressLine } from '../composables/address.js';
@@ -49,6 +50,20 @@ const remove = guard(async () => {
   }
 });
 
+// Trocar o cliente de venda finalizada (cliente errado na notinha): só com a permissão.
+const canChangeCustomer = computed(() => order.data.value?.status === 'completed' && can('change_sale_customer'));
+const customerOpen = ref(false);
+const customerError = ref(null);
+async function changeCustomer(customerId) {
+  customerError.value = null;
+  try {
+    order.data.value = await api.patch(`/orders/${id}/customer`, { customer_id: customerId });
+    customerOpen.value = false;
+  } catch (e) {
+    customerError.value = e.fields?.customer_id ?? e.message;
+  }
+}
+
 const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_id === item.id);
 </script>
 
@@ -78,6 +93,8 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
               <template v-else>{{ order.data.value.customer?.name ?? 'Consumidor final' }}</template>
               <template v-if="order.data.value.customer?.address"><br /><small>{{ addressLine(order.data.value.customer.address) }}</small></template>
               <template v-if="order.data.value.customer?.document"><br /><small class="muted num">{{ document(order.data.value.customer.document) }}</small></template>
+              <template v-if="order.data.value.customer_changed_at"><br /><small class="muted">Trocado em {{ dateTime(order.data.value.customer_changed_at) }} por {{ order.data.value.customer_changed_by_name }}</small></template>
+              <template v-if="canChangeCustomer"><br /><button type="button" class="link" @click="(customerError = null), (customerOpen = true)">Trocar cliente</button></template>
             </dd>
           </div>
           <div><dt>Vendedor</dt><dd>{{ order.data.value.seller }}</dd></div>
@@ -160,6 +177,15 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
         <button v-if="canCancel" type="button" class="danger quiet" @click="canceling = true">Cancelar esta venda</button>
         <button v-if="isAdmin" type="button" class="danger quiet" @click="deleting = true">Excluir esta venda</button>
       </div>
+
+      <CustomerDialog
+        :open="customerOpen"
+        :customer="order.data.value.customer"
+        :error="customerError"
+        intro="Consumidor final. A notinha passa a sair com o cliente escolhido, e a troca fica registrada com o seu nome."
+        @pick="changeCustomer"
+        @close="customerOpen = false"
+      />
 
       <AppDialog :open="deleting" title="Excluir esta venda?" @close="deleting = false">
         <form @submit.prevent="remove">
