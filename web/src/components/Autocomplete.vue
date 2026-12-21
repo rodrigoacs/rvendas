@@ -55,6 +55,10 @@ function clear() {
 }
 
 const focus = () => input.value?.focus();
+// Dentro de um diálogo a lista não pode flutuar: a borda do diálogo a cortaria e o rodapé a cobriria.
+// Ali ela entra no fluxo, o diálogo cresce até a altura da tela e a lista rola por dentro.
+const inDialog = ref(false);
+onMounted(() => (inDialog.value = !!input.value?.closest('dialog')));
 // O atributo autofocus só vale no carregamento da página; numa navegação do router, foca aqui.
 onMounted(() => props.autofocus && focus());
 
@@ -112,7 +116,7 @@ function onKeydown(e) {
     </div>
     <p v-if="error" class="error">{{ error }}</p>
     <p v-else-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
-    <ul v-show="open" :id="`${id}-list`" role="listbox" class="suggestions">
+    <ul v-show="open" :id="`${id}-list`" role="listbox" class="suggestions" :class="{ inline: inDialog }">
       <li v-if="!suggestions.length" class="muted empty">Nada encontrado para "{{ term }}".</li>
       <li
         v-for="(item, i) in suggestions"
@@ -158,6 +162,12 @@ function onKeydown(e) {
   box-shadow: var(--shadow); /* elevação: a lista flutua sobre o formulário */
   max-height: 20rem;
   overflow-y: auto;
+}
+.suggestions.inline {
+  position: static;
+  margin-top: var(--space-2);
+  box-shadow: none;
+  max-height: max(12rem, calc(100dvh - 20rem));
 }
 .suggestions li {
   padding: var(--space-2) var(--space-3);

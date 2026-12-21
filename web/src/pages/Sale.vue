@@ -660,7 +660,7 @@ const cancel = guard(async () => {
         </div>
       </div>
 
-      <AppDialog :open="customerOpen" title="Cliente da venda" @close="customerOpen = false">
+      <AppDialog :open="customerOpen" class="customer-dialog" title="Cliente da venda" @close="customerOpen = false">
         <template v-if="order.data.value.customer">
           <p>
             <strong>{{ order.data.value.customer.name }}</strong><br />
@@ -673,7 +673,7 @@ const cancel = guard(async () => {
         <p v-else class="muted">Consumidor final. Escolha um cliente só se a venda precisar de nome na notinha.</p>
         <Autocomplete ref="customerSearch" label="Buscar cliente" path="/customers" placeholder="Nome, CPF/CNPJ ou telefone" @select="(c) => pickCustomer(c.id)">
           <template #default="{ item }">
-            {{ item.name }}<br /><small class="muted">{{ addressLine(item.address) || 'sem endereço' }}</small>
+            <span class="customer-option">{{ item.name }} <small class="muted">{{ addressLine(item.address) || 'sem endereço' }}</small></span>
           </template>
         </Autocomplete>
         <div class="dialog-footer">
@@ -738,6 +738,19 @@ const cancel = guard(async () => {
 </template>
 
 <style scoped>
+/* Busca de cliente: mais larga no computador para nome e endereço caberem numa linha só, e caberem
+   mais clientes na lista sem rolar. No celular segue a folha presa embaixo do AppDialog. */
+@media (min-width: 601px) {
+  .customer-dialog {
+    width: min(48rem, calc(100vw - 2rem));
+  }
+}
+.customer-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
