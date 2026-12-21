@@ -61,6 +61,11 @@ async function exec(fn, { errorAt, input } = {}) {
     return true;
   } catch (e) {
     notice.value = { type: 'error', text: e.fields ? Object.values(e.fields).join(' ') : e.message, error: e, errorAt, input };
+    // Sem resposta da API, a gravação pode ter entrado mesmo assim: relê o pedido para a tela não
+    // mostrar quantidade e total velhos (e o Finalizar não cobrar um valor que o banco não tem).
+    if (e.code === 'no_connection' || e.code === 'no_response') {
+      order.data.value = await api.get(`/orders/${id}`).catch(() => order.data.value);
+    }
     return false;
   } finally {
     pending.value--;

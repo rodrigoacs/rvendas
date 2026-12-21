@@ -40,7 +40,16 @@ async function request(method, path, body) {
   }
 
   const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // Resposta que não é JSON vem do proxy (502/504 quando a API demora demais), não da API.
+    throw new ApiError(response.status, {
+      code: 'no_response',
+      message: `O servidor demorou demais para responder (erro ${response.status}). Confira se a mudança entrou antes de repetir.`,
+    });
+  }
 
   // /auth/* trata o 401 na própria tela (senha errada, checagem de sessão na abertura).
   if (response.status === 401 && !path.startsWith('/auth/')) handleUnauthenticated();
