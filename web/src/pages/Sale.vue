@@ -213,6 +213,22 @@ async function changeItem(item, field, value) {
   savingItems.value = rest;
   return ok;
 }
+// Quantidade pedida enquanto a gravação não volta: o − e o + mostram o número na hora e contam a
+// partir dele, e vai um pedido por item de cada vez, sempre com o último valor. Sem isso, cada
+// clique durante a espera mandava a mesma quantidade de novo e a fila de "salvando" só crescia.
+const wanted = ref({});
+async function changeQuantity(item, q) {
+  const sending = item.id in wanted.value;
+  wanted.value = { ...wanted.value, [item.id]: q };
+  if (sending) return;
+  let sent;
+  do {
+    sent = wanted.value[item.id];
+    if (!(await changeItem(item, 'quantity', sent))) break;
+  } while (wanted.value[item.id] !== sent);
+  const { [item.id]: _, ...rest } = wanted.value;
+  wanted.value = rest;
+}
 // O botão some com a linha: o foco volta ao campo de produto para o leitor continuar funcionando.
 // Remover é na hora, sem "tem certeza?": o aviso oferece Desfazer, que põe o item de volta com a
 // mesma condição, quantidade e desconto.
@@ -486,7 +502,7 @@ const cancel = guard(async () => {
                       <span v-if="savingItems.has(item.id)" class="saving"> · ● salvando</span>
                     </span>
                   </button>
-                  <QuantityStepper :value="item.quantity" :unit="item.unit" :label="withBrand(item)" @change="(q) => changeItem(item, 'quantity', q)" />
+                  <QuantityStepper :value="wanted[item.id] ?? item.quantity" :unit="item.unit" :label="withBrand(item)" @change="(q) => changeQuantity(item, q)" />
                   <strong class="item-total num">{{ money(item.total) }}</strong>
                   <IconButton icon="trash" :label="`Remover ${withBrand(item)}`" class="item-remove" @click="removeItem(item)" />
                   <p v-if="errorIn(`item-${item.id}-quantity`, 'quantity')" class="cell-error item-error" role="alert">
