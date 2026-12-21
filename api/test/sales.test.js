@@ -264,6 +264,30 @@ describe('condições de preço', () => {
     assert.equal(again.body.items[0].quantity, 3);
   });
 
+  it('o item troca de condição e de marca na venda, repreçado e com a mesma quantidade', async () => {
+    const id = await cement();
+    const other = await product({ price: 30 });
+    const order = await open();
+    const item = (await addItem(operator, order, { product_id: id, quantity: 2 })).body.items[0];
+    const patch = (itemId, body) => operator.request(`/api/orders/${order}/items/${itemId}`, { method: 'PATCH', body });
+    await patch(item.id, { discount: 1 });
+
+    const term = await patch(item.id, { price_term: 'installments_12' });
+    assert.deepEqual(term.body.items.map((i) => [i.product_id, i.price_term, i.unit_price, i.quantity, i.discount]), [[id, 'installments_12', 41.9, 2, 1]]);
+
+    const brand = await patch(term.body.items[0].id, { product_id: other });
+    assert.deepEqual(brand.body.items.map((i) => [i.product_id, i.price_term, i.unit_price, i.quantity]), [[other, 'installments_12', 30, 2]]);
+    assert.equal(brand.body.total, 59);
+
+    // Trocar para uma linha que já existe soma nela.
+    await addItem(operator, order, { product_id: other, quantity: 1 });
+    const merged = await patch(brand.body.items[0].id, { price_term: 'cash' });
+    assert.deepEqual(merged.body.items.map((i) => [i.product_id, i.price_term, i.quantity]), [[other, 'cash', 3]]);
+
+    const denied = await patch(merged.body.items[0].id, { price_term: 'authorized' });
+    assert.equal(denied.status, 403);
+  });
+
   it('valor autorizado só o admin libera', async () => {
     const id = await cement();
     const order = await open();

@@ -132,10 +132,9 @@ function validateHeader(body) {
 
 function validateItem(body, { partial, terms = [] }) {
   const v = createValidator(body, { partial });
-  if (!partial) {
-    v.id('product_id', { required: true });
-    v.option('price_term', terms.map((t) => t.code), { fallback: 'cash', labels: terms.map((t) => t.name) });
-  }
+  // Na edição, trocar produto (outra marca) ou condição repreça a linha.
+  v.id('product_id', { required: !partial });
+  v.option('price_term', terms.map((t) => t.code), { ...(!partial && { fallback: 'cash' }), labels: terms.map((t) => t.name) });
   v.decimal('quantity', { required: true, greaterThan: 0, places: 3, max: 999_999 });
   v.decimal('discount', { min: 0, places: 2, max: 9_999_999_999 });
   // Preço cobrado diferente da tabela, para cima ou para baixo. Liberado ao operador a pedido do dono.
@@ -218,32 +217,36 @@ export async function changeCustomer(id, body, user) {
 }
 
 /**
- * O preço sai da condição do item; sem preço próprio naquela condição, vale o à vista. O mesmo
- * produto adicionado de novo na mesma condição soma na linha que já existe.
+ * Põe um produto na venda. O preço sai da condição do item; sem preço próprio naquela condição, vale
+ * o à vista. O mesmo produto na mesma condição soma na linha que já existe.
  */
+async function putItem(db, order, { productId, term, quantity, discount }) {
+  // A condição precisa estar ligada na loja do pedido.
+  const inBranch = (await listTerms(db, order.branch_id)).find((t) => t.code === term.code);
+  if (!inBranch?.active) throw invalidData({ price_term: `A condição "${term.name}" não é usada nesta loja` });
+  const existing = (await repo.items(db, order.id)).find((i) => Number(i.product_id) === productId && i.price_term === term.code);
+  if (existing) {
+    const merged = discount == null ? undefined : fromCents(toCents(existing.discount) + toCents(discount));
+    return repo.updateItem(db, existing.id, { quantity: Number(existing.quantity) + quantity, discount: merged });
+  }
+  const product = await findProduct(db, productId);
+  if (!product || !product.active) throw invalidData({ product_id: 'Produto não encontrado ou inativo' });
+  const price = product.prices[term.code] ?? product.price;
+  if (price === null) throw invalidData({ product_id: `${product.sku} está sem preço ${term.name.toLowerCase()}` });
+  await repo.insertItem(db, { orderId: order.id, product, priceTerm: term.code, price, quantity, discount: discount ?? 0 });
+}
+
+function allowedTerm(terms, code, user) {
+  const term = terms.find((t) => t.code === code);
+  if (term.admin_only && !can(user, 'discount_over_limit')) throw forbidden(`Você não tem permissão para o preço "${term.name}"`);
+  return term;
+}
+
 export async function addItem(id, body, user) {
   const terms = await listTerms(pool);
   const data = validateItem(body, { partial: false, terms });
-  const term = terms.find((t) => t.code === data.price_term);
-  if (term.admin_only && !can(user, 'discount_over_limit')) throw forbidden(`Você não tem permissão para o preço "${term.name}"`);
-  return change(id, user, async (db, order) => {
-    // A condição precisa estar ligada na loja do pedido.
-    const inBranch = (await listTerms(db, order.branch_id)).find((t) => t.code === term.code);
-    if (!inBranch?.active) throw invalidData({ price_term: `A condição "${term.name}" não é usada nesta loja` });
-    const existing = (await repo.items(db, id)).find(
-      (i) => Number(i.product_id) === data.product_id && i.price_term === term.code,
-    );
-    if (existing) {
-      return repo.updateItem(db, existing.id, { quantity: existing.quantity + data.quantity, discount: data.discount });
-    }
-    const product = await findProduct(db, data.product_id);
-    if (!product || !product.active) throw invalidData({ product_id: 'Produto não encontrado ou inativo' });
-    const price = product.prices[term.code] ?? product.price;
-    if (price === null) throw invalidData({ product_id: `${product.sku} está sem preço ${term.name.toLowerCase()}` });
-    await repo.insertItem(db, {
-      orderId: id, product, priceTerm: term.code, price, quantity: data.quantity, discount: data.discount ?? 0,
-    });
-  });
+  const term = allowedTerm(terms, data.price_term, user);
+  return change(id, user, (db, order) => putItem(db, order, { productId: data.product_id, term, quantity: data.quantity, discount: data.discount }));
 }
 
 async function requireItem(db, orderId, itemId) {
@@ -252,12 +255,27 @@ async function requireItem(db, orderId, itemId) {
   return item;
 }
 
-export function updateItem(id, itemId, body, user) {
-  const data = validateItem(body, { partial: true });
+export async function updateItem(id, itemId, body, user) {
+  const terms = await listTerms(pool);
+  const { product_id, price_term, ...data } = validateItem(body, { partial: true, terms });
   if (data.unit_price !== undefined && !can(user, 'change_price')) throw forbidden('Você não tem permissão para alterar o preço');
-  return change(id, user, async (db) => {
-    await requireItem(db, id, itemId);
-    await repo.updateItem(db, itemId, { ...data, ...(data.discount === null && { discount: 0 }) });
+  const term = price_term == null ? null : allowedTerm(terms, price_term, user);
+  return change(id, user, async (db, order) => {
+    const item = await requireItem(db, id, itemId);
+    const productId = product_id ?? Number(item.product_id);
+    const code = term?.code ?? item.price_term;
+    if (productId === Number(item.product_id) && code === item.price_term) {
+      return repo.updateItem(db, itemId, { ...data, ...(data.discount === null && { discount: 0 }) });
+    }
+    // Outra marca ou condição: a linha sai e o produto entra de novo pelo preço da tabela,
+    // com a mesma quantidade e desconto (somando numa linha igual, se já houver).
+    await repo.removeItem(db, itemId);
+    await putItem(db, order, {
+      productId,
+      term: term ?? terms.find((t) => t.code === code),
+      quantity: data.quantity ?? Number(item.quantity),
+      discount: data.discount === undefined ? item.discount : data.discount ?? 0,
+    });
   });
 }
 

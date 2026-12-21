@@ -185,6 +185,8 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - **Condição do item:** cada item tem a sua `price_term` (padrão `cash`), então uma venda mistura
   condições (o cimento em 12x, a areia à vista). O preço sai de `product_prices` daquela condição;
   sem preço próprio, vale o à vista. `authorized` só o admin usa, porque é preço abaixo do à vista.
+  Trocar a condição ou a marca (outro produto de mesmo nome) de um item repreça a linha pela tabela,
+  com a mesma quantidade e desconto; se já houver linha igual, soma nela.
   As formas de pagamento não dependem da condição; só a soma precisa fechar o total.
 - **Crediário e nota assinada:** pagamento `store_credit` ou `signed_note` (o cliente assina a nota e
   paga depois) exige cliente na venda. Controle de contas a receber fica para outra fase.
@@ -291,7 +293,7 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | GET | /api/orders/:id | logado | Detalhe com itens e pagamentos (margem só para admin) |
 | PATCH | /api/orders/:id | operador+ | Cliente, desconto do pedido, observações (só `open`) |
 | POST | /api/orders/:id/items | operador+ | Adicionar `{ product_id, quantity, price_term?, discount? }` |
-| PATCH/DELETE | /api/orders/:id/items/:item_id | operador+ | Alterar quantidade ou desconto / remover |
+| PATCH/DELETE | /api/orders/:id/items/:item_id | operador+ | Alterar quantidade, desconto, preço, condição (`price_term`) ou marca (`product_id`) / remover |
 | POST | /api/orders/:id/complete | operador+ | `{ payments: [...], force?, reason? }`; `force` só admin |
 | POST | /api/orders/:id/cancel | operador+ / admin | `{ reason }`; pedido finalizado só admin |
 | GET | /api/analytics | admin | Painel de desempenho: `?from=&to=&seller=&brand=&product_id=&customer_id=`; totais e período anterior, série, rankings, dia da semana, curva ABC, clientes para reativar, clientes novos, produtos em alta e em queda e formas de pagamento (só vendas do RVendas); `from=all` começa na primeira venda |
@@ -322,7 +324,9 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
   confirmação digitando o nome do cliente.
 - **Venda (balcão):** pensada para o computador do caixa, mas usável no celular. Campo de código
   com foco automático, como na contagem (Enter adiciona o item), busca por nome como alternativa,
-  ao escolher o produto, os dropdowns **Marca** (os produtos de mesmo nome) e **Condição** (cada uma com o seu preço; a escolhida vale para os próximos itens), lista de itens com quantidade e desconto editáveis, cliente opcional (busca ou cadastro rápido
+  o produto escolhido entra direto na venda, na condição do último item (à vista na primeira). No
+  item, quantidade, **Marca** (os produtos de mesmo nome), **Condição** (cada uma com o seu preço),
+  preço e desconto se trocam; escolhido pelo nome, o item já abre com esses campos. Lista de itens com quantidade e desconto editáveis, cliente opcional (busca ou cadastro rápido
   sem sair da tela), totais sempre visíveis e, ao finalizar, os pagamentos com cálculo de troco.
   Depois de finalizar, mostra o resumo e o botão de imprimir a notinha, já no formato padrão.
 - **Notinha:** um componente de impressão único, com CSS `@media print` e `@page` para cada

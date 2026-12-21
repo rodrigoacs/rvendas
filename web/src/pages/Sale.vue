@@ -92,17 +92,13 @@ const completeProblems = computed(() =>
     }),
 );
 
-// ---------- Produto: escolher (busca ou leitor), marca e condição, depois adicionar ----------
+// ---------- Produto: entra direto na venda; condição, marca e quantidade se trocam no item ----------
 const productSearch = ref(null);
-const selected = ref(null);
-const brands = ref([]); // o mesmo produto (mesmo nome) em todas as marcas
-const term = ref('cash'); // a condição fica escolhida para os próximos itens: a venda costuma sair toda nela
-const newQuantity = ref(1);
-let lookup = null; // busca por código em andamento: o Enter seguinte espera por ela
+// O item novo entra na condição do último item: a venda costuma sair toda numa condição só.
+const currentTerm = () => order.data.value?.items.at(-1)?.price_term ?? 'cash';
 
 // Sem preço próprio na condição, vale o à vista (a API faz a mesma conta).
 const priceFor = (product, code) => product.prices?.[code] ?? product.price;
-const selectedPrice = computed(() => selected.value && priceFor(selected.value, term.value));
 // Opção do dropdown com o preço; sem preço próprio a condição usa o à vista, e a opção diz isso.
 function termOption(product, code) {
   const name = terms.data.value.find((t) => t.code === code).name;
@@ -112,101 +108,87 @@ function termOption(product, code) {
   return `${name} (${money(price)}${same ? ', igual ao à vista' : ''})`;
 }
 // Duas linhas com a mesma marca (ou sem marca) só se distinguem pelo código.
-const brandLabel = (p) => {
+const brandLabel = (p, list) => {
   const label = p.brand ?? 'Sem marca';
-  return brands.value.filter((b) => b.brand === p.brand).length > 1 ? `${label} (${p.sku})` : label;
+  return list.filter((b) => b.brand === p.brand).length > 1 ? `${label} (${p.sku})` : label;
 };
 
 function showError(e) {
   notice.value = { type: 'error', text: e.message };
 }
 
-// A busca não traz os preços por condição: o detalhe traz. As marcas vêm dos produtos de mesmo nome.
-async function select(product) {
-  notice.value = null;
-  newQuantity.value = 1;
-  try {
-    const [full, same] = await Promise.all([
-      product.prices ? product : api.get(`/products/${product.id}`),
-      api.get(`/products?name=${encodeURIComponent(product.name)}&per_page=50`),
-    ]);
-    selected.value = full;
-    brands.value = same.items;
-  } catch (e) {
-    showError(e);
-  }
-}
-
-// Vindo da Nova venda com um produto escolhido pela busca (?product=&quantity=): abre para conferir.
-if (route.query.product) {
-  const { product, quantity } = route.query;
-  router.replace({ query: {} });
-  api.get(`/products/${product}`).then(async (p) => {
-    await select(p);
-    newQuantity.value = parseNumber(String(quantity ?? 1)) || 1;
-  }, showError);
-}
-
-async function pickBrand(productId) {
-  try {
-    selected.value = await api.get(`/products/${productId}`);
-  } catch (e) {
-    showError(e);
-  }
-}
-
-// Linhas que acabaram de entrar pelo código e ainda esperam a API: aparecem na hora, com "salvando".
+// Linhas que acabaram de entrar e ainda esperam a API: aparecem na hora, com "salvando".
 const adding = ref([]);
 let addingKey = 0;
 
-// Código exato (leitor ou digitado com Enter) entra direto com a quantidade, na condição atual (D2).
-// Sem preço nessa condição, ou se a API recusar, o produto fica escolhido para conferir.
+// Entra direto, na condição atual (D2). Escolhido pelo nome, o item já abre com marca e condição
+// à vista para conferir; pelo leitor, não, para a lista não crescer a cada bipe.
+async function addProduct(product, quantity = 1, { open = false } = {}) {
+  const row = { key: ++addingKey, name: withBrand(product), sku: product.sku, unit: product.unit, quantity };
+  adding.value.push(row);
+  let term;
+  const ok = await run(() => api.post(`/orders/${id}/items`, { product_id: product.id, price_term: (term = currentTerm()), quantity }));
+  adding.value = adding.value.filter((r) => r.key !== row.key); // o array guarda proxies: compara pela chave
+  const item = ok && order.data.value.items.find((i) => i.product_id === product.id && i.price_term === term);
+  if (open && item) openPanel(item);
+}
+
 async function addByCode(text) {
   const { quantity, code } = parseCodeEntry(text);
-  let product;
   try {
-    product = await api.get(`/products/code/${encodeURIComponent(code)}`);
+    await addProduct(await api.get(`/products/code/${encodeURIComponent(code)}`), quantity);
   } catch (e) {
     notice.value = { type: 'error', text: e.status === 404 ? `Nenhum produto com o código ${code}. Confira o código ou digite parte do nome.` : e.message };
-    return;
   }
-  if (priceFor(product, term.value) == null) return select(product);
-  const row = { key: ++addingKey, name: withBrand(product), sku: product.sku, unit: product.unit, price: priceFor(product, term.value), quantity };
-  adding.value.push(row);
-  const ok = await run(() => api.post(`/orders/${id}/items`, { product_id: product.id, price_term: term.value, quantity }));
-  adding.value = adding.value.filter((r) => r !== row);
-  if (!ok) await select(product);
 }
 
-// Enter sem sugestão escolhida: com texto, é um código e entra direto; com o campo vazio,
-// adiciona o produto que já está escolhido para conferir.
-async function onConfirm(text) {
-  if (text) {
-    lookup = addByCode(text);
-    await lookup;
-    lookup = null;
-  } else {
-    await lookup;
-    await addSelected();
-  }
+// Vindo da Nova venda com um produto escolhido pela busca (?product=&quantity=).
+if (route.query.product) {
+  const { product, quantity } = route.query;
+  router.replace({ query: {} });
+  api.get(`/products/${product}`).then((p) => addProduct(p, parseNumber(String(quantity ?? 1)) || 1, { open: true }), showError);
+}
+
+async function select(product) {
+  await addProduct(product, 1, { open: true });
   productSearch.value?.focus();
 }
-
-async function addSelected() {
-  if (!selected.value || selectedPrice.value == null) return;
-  const body = { product_id: selected.value.id, price_term: term.value, quantity: newQuantity.value || 1 };
-  const ok = await run(() => api.post(`/orders/${id}/items`, body));
-  if (ok) {
-    selected.value = null;
-    newQuantity.value = 1;
-  }
-  await nextTick();
+// Enter sem sugestão escolhida: o texto é um código (ou "3*código") e entra direto.
+async function onConfirm(text) {
+  if (text) await addByCode(text);
   productSearch.value?.focus();
 }
 
 // Item com gravação pendente mostra "salvando"; item aberto mostra preço e desconto para ajustar.
 const savingItems = ref(new Set());
 const openItem = ref(null);
+// Item aberto: as marcas são os produtos de mesmo nome (por nome) e os preços por condição vêm do
+// detalhe do produto (por id), que a lista não traz. Ficam guardados enquanto a venda está aberta.
+const sameName = ref({});
+const details = ref({});
+async function openPanel(item) {
+  openItem.value = item.id;
+  try {
+    const [same, full] = await Promise.all([
+      sameName.value[item.name] ?? api.get(`/products?name=${encodeURIComponent(item.name)}&per_page=50`).then((r) => r.items),
+      details.value[item.product_id] ?? api.get(`/products/${item.product_id}`),
+    ]);
+    sameName.value = { ...sameName.value, [item.name]: same };
+    details.value = { ...details.value, [item.product_id]: full };
+  } catch (e) {
+    showError(e);
+  }
+}
+const toggleItem = (item) => (openItem.value === item.id ? (openItem.value = null) : openPanel(item));
+const itemProduct = (item) => sameName.value[item.name] && details.value[item.product_id];
+// Trocar marca ou condição troca a linha na API (nova id): o painel continua aberto na linha nova.
+async function switchItem(item, field, value) {
+  const want = { product_id: item.product_id, price_term: item.price_term, [field]: value };
+  if (!(await changeItem(item, field, value))) return;
+  const line = order.data.value.items.find((i) => i.product_id === want.product_id && i.price_term === want.price_term);
+  if (line) await openPanel(line);
+}
+const switchError = (item) => ([`item-${item.id}-product_id`, `item-${item.id}-price_term`].includes(notice.value?.errorAt) ? notice.value.text : null);
 async function changeItem(item, field, value) {
   savingItems.value = new Set(savingItems.value).add(item.id);
   const ok = await run(() => api.patch(`/orders/${id}/items/${item.id}`, { [field]: value }), { errorAt: `item-${item.id}-${field}`, input: value });
@@ -285,7 +267,6 @@ const methodsGroup = ref(null);
 const finishSale = () => completeButton.value && !completeButton.value.disabled && complete();
 const focusFirstMethod = () => methodsGroup.value?.querySelector('button:not(:disabled)')?.focus();
 function clearEntry() {
-  selected.value = null;
   productSearch.value?.clear();
   productSearch.value?.focus();
 }
@@ -417,7 +398,7 @@ const cancel = guard(async () => {
 
         <div class="columns">
           <div class="main">
-            <!-- Entrada de produto: código entra direto (D2); nome abre o produto para conferir. -->
+            <!-- Entrada de produto: código ou nome, o produto entra direto na venda (D2). -->
             <section class="block entry" aria-labelledby="entry-title">
               <h2 id="entry-title" class="visually-hidden">Adicionar produto</h2>
               <div class="entry-line">
@@ -446,41 +427,6 @@ const cancel = guard(async () => {
               <BarcodeScanner compact continuous class="camera" @detected="onConfirm" />
               </div>
 
-              <!-- Produto escolhido pelo nome: a mesma linha de um item da venda, para conferir antes de pôr. -->
-              <form v-if="selected" class="selected" aria-label="Produto escolhido" @submit.prevent="addSelected">
-                <div class="selected-line">
-                  <div class="selected-info" aria-live="polite">
-                    <strong class="item-name">{{ withBrand(selected) }}</strong>
-                    <span class="item-meta muted num">
-                      {{ selected.sku }} · {{ selectedPrice == null ? 'sem preço' : `${money(selectedPrice)} / ${selected.unit}` }} · estoque {{ qty(selected.stock, selected.unit) }}
-                    </span>
-                    <span v-if="selectedPrice == null || selected.stock <= 0" class="flags">
-                      <span v-if="selectedPrice == null" class="badge warning">sem preço nesta condição</span>
-                      <span v-if="selected.stock <= 0" class="badge warning">sem estoque no sistema</span>
-                    </span>
-                  </div>
-                  <QuantityStepper :value="newQuantity" :unit="selected.unit" :label="withBrand(selected)" @change="(q) => (newQuantity = q)" />
-                  <button type="submit" class="primary add" :disabled="selectedPrice == null">Adicionar</button>
-                  <IconButton icon="close" :label="`Descartar ${withBrand(selected)}`" class="discard" @click="(selected = null), productSearch?.focus()" />
-                </div>
-                <!-- Marca e condição no mesmo bloco cinza da quantidade: rótulo pequeno dentro, valor em negrito. -->
-                <div v-if="brands.length > 1 || terms.data.value?.length > 1" class="options">
-                  <div v-if="brands.length > 1" class="picker">
-                    <label for="new-brand">Marca</label>
-                    <select id="new-brand" :value="selected.id" @change="pickBrand($event.target.value)">
-                      <option v-for="p in brands" :key="p.id" :value="p.id">{{ brandLabel(p) }}</option>
-                    </select>
-                  </div>
-                  <div v-if="terms.data.value?.length > 1" class="picker">
-                    <label for="new-term">Condição</label>
-                    <select id="new-term" v-model="term">
-                      <option v-for="t in terms.data.value" :key="t.code" :value="t.code" :disabled="priceFor(selected, t.code) == null">
-                        {{ termOption(selected, t.code) }}
-                      </option>
-                    </select>
-                  </div>
-                </div>
-              </form>
             </section>
 
             <!-- Itens da venda -->
@@ -495,7 +441,7 @@ const cancel = guard(async () => {
                     class="item-main"
                     :aria-expanded="openItem === item.id"
                     :aria-controls="`item-panel-${item.id}`"
-                    @click="openItem = openItem === item.id ? null : item.id"
+                    @click="toggleItem(item)"
                   >
                     <span class="item-name">{{ withBrand(item) }}</span>
                     <span class="item-meta muted num">
@@ -511,6 +457,26 @@ const cancel = guard(async () => {
                     {{ errorIn(`item-${item.id}-quantity`, 'quantity') }}
                   </p>
                   <div v-if="openItem === item.id" :id="`item-panel-${item.id}`" class="item-panel">
+                    <!-- Marca e condição: rótulo pequeno dentro do bloco cinza, valor em negrito, como o stepper. -->
+                    <div v-if="itemProduct(item) && (sameName[item.name].length > 1 || terms.data.value?.length > 1)" class="options">
+                      <div v-if="sameName[item.name].length > 1" class="picker">
+                        <label :for="`brand-${item.id}`">Marca</label>
+                        <select :id="`brand-${item.id}`" :value="item.product_id" @change="switchItem(item, 'product_id', Number($event.target.value))">
+                          <option v-for="p in sameName[item.name]" :key="p.id" :value="p.id" :disabled="priceFor(p, item.price_term) == null">
+                            {{ brandLabel(p, sameName[item.name]) }}
+                          </option>
+                        </select>
+                      </div>
+                      <div v-if="terms.data.value?.length > 1" class="picker">
+                        <label :for="`term-${item.id}`">Condição</label>
+                        <select :id="`term-${item.id}`" :value="item.price_term" @change="switchItem(item, 'price_term', $event.target.value)">
+                          <option v-for="t in terms.data.value" :key="t.code" :value="t.code" :disabled="priceFor(itemProduct(item), t.code) == null">
+                            {{ termOption(itemProduct(item), t.code) }}
+                          </option>
+                        </select>
+                      </div>
+                    </div>
+                    <p v-if="switchError(item)" class="cell-error" role="alert">{{ switchError(item) }}</p>
                     <FormField v-if="can('change_price')" v-slot="f" :label="`Preço por ${item.unit} (R$)`" :error="errorIn(`item-${item.id}-unit_price`, 'unit_price')">
                       <input
                         :id="f.id"
@@ -542,7 +508,7 @@ const cancel = guard(async () => {
                 <li v-for="row in adding" :key="`adding-${row.key}`" class="item">
                   <span class="item-main">
                     <span class="item-name">{{ row.name }}</span>
-                    <span class="item-meta muted num">{{ row.sku }} · {{ money(row.price) }} / {{ row.unit }} <span class="saving">· ● salvando</span></span>
+                    <span class="item-meta muted num">{{ row.sku }} <span class="saving">· ● salvando</span></span>
                   </span>
                   <span class="item-qty num">{{ qty(row.quantity, row.unit) }}</span>
                 </li>
@@ -795,36 +761,9 @@ const cancel = guard(async () => {
   }
 }
 
-/* Produto escolhido: a mesma linha de um item (nome, "código · preço", quantidade), com Adicionar
-   no lugar do total. Marca e condição numa linha menor embaixo, só quando há escolha. */
-.selected {
-  margin-top: var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 0.5px solid var(--border-light);
-}
-.selected-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-.selected-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: 2px;
-}
-.add {
-  padding: 0 var(--space-4);
-}
-/* Marca e condição lado a lado, da mesma largura; no celular, uma por linha. */
+/* Marca e condição do item aberto lado a lado, da mesma largura; no celular, uma por linha. */
 .options {
+  flex: 1 0 100%;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-2);
@@ -864,25 +803,11 @@ const cancel = guard(async () => {
 }
 /* No computador com mouse, a mesma altura de 40px do stepper. */
 @media (min-width: 900px) and (hover: hover) {
-  .add,
   .picker select {
     min-height: 40px;
   }
 }
 @media (max-width: 700px) {
-  .selected-line {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .selected-info {
-    grid-column: 1 / 3;
-  }
-  .discard {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .add {
-    grid-column: 2 / -1;
-  }
   .picker label {
     flex: 0 0 4.5rem;
   }
