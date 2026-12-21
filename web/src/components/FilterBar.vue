@@ -18,10 +18,14 @@ function count() {
 }
 onMounted(count);
 onUpdated(count);
+// O select só grava a escolha no change, que vem depois do input. Contar já no input redesenhava a
+// faixa no meio do caminho, o v-model repunha o valor antigo e a escolha se perdia: no select,
+// conta só no change.
+const countInput = (e) => e.target.tagName !== 'SELECT' && count();
 </script>
 
 <template>
-  <form class="filters" :class="{ collapsed }" @submit.prevent @input="count" @change="count">
+  <form class="filters" :class="{ collapsed }" @submit.prevent @input="countInput" @change="count">
     <slot name="main" />
     <button type="button" class="more-toggle" :aria-expanded="open" aria-controls="more-filters" @click="open = !open">
       {{ open ? 'Menos filtros' : 'Mais filtros' }}<template v-if="active && !open"> ({{ active }})</template>
