@@ -1,4 +1,4 @@
-import { createFilters, queryPage } from '../../db/sql.js';
+import { LOCAL_DAY, createFilters, queryPage } from '../../db/sql.js';
 
 /**
  * Trava as linhas dos produtos (FOR UPDATE, em ordem de id para duas transações com os mesmos
@@ -28,17 +28,27 @@ export async function insertMovement(db, m) {
   return rows[0];
 }
 
-export function listMovements(db, { product_id, order_id }, pagination) {
+// Lista e auditoria: cada linha traz o saldo do produto logo depois dela e a origem (venda, inventário).
+export function listMovements(db, { product_id, order_id, type, user_id, from, to, q }, pagination) {
   const f = createFilters();
   if (product_id) f.add('m.product_id = ?', product_id);
   if (order_id) f.add('m.order_id = ?', order_id);
+  if (type) f.add('m.type = ?', type);
+  if (user_id) f.add('m.user_id = ?', user_id);
+  if (from) f.add(`${LOCAL_DAY('m.created_at')} >= ?`, from);
+  if (to) f.add(`${LOCAL_DAY('m.created_at')} <= ?`, to);
+  const text = q?.trim();
+  if (text) f.add("(normalize_search(p.name) LIKE '%' || normalize_search(?) || '%' OR p.sku = ?)", text, text);
   return queryPage(
     db,
     {
-      sql: `SELECT m.*, p.sku, p.name AS product, u.name AS user
+      sql: `SELECT m.*, p.sku, p.name AS product, p.unit, u.name AS user, o.number AS order_number,
+                   (SELECT sum(b.quantity) FROM stock_movements b
+                     WHERE b.product_id = m.product_id AND (b.created_at, b.id) <= (m.created_at, m.id)) AS balance
               FROM stock_movements m
               JOIN products p ON p.id = m.product_id
               JOIN users u ON u.id = m.user_id
+              LEFT JOIN orders o ON o.id = m.order_id
             ${f.where}`,
       params: f.params,
       order: 'created_at DESC, id DESC',

@@ -263,7 +263,7 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | GET | /api/products/code/:code | logado | Busca exata por EAN ou SKU (para a contagem e a venda) |
 | POST | /api/products | admin | Criar; `prices: { condição: preço }` para as condições além do à vista |
 | PATCH | /api/products/:id | admin | Editar; em `prices`, valor null apaga o preço da condição |
-| GET | /api/stock/movements | logado | Histórico, `?product_id=`, `?order_id=` |
+| GET | /api/stock/movements | logado | Histórico com o saldo depois de cada linha; `?product_id=`, `?order_id=`, `?type=`, `?user_id=`, `?from=`, `?to=` (dia da loja), `?q=` (nome ou SKU) |
 | POST | /api/stock/movements | operador+ | Lançar entrada ou saída; `adjustment` só admin |
 | GET/POST | /api/inventories | logado / admin | Listar / abrir |
 | GET | /api/inventories/:id | logado | Detalhe com prévia de diferenças |
@@ -359,6 +359,9 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
 - **Margem** (admin): relatório por período, com a margem de cada pedido e o total, e destaque para itens
   `missing_cost` e margem negativa
 - **Formas de pagamento** (admin): taxas
+- **Auditoria de estoque** (admin): toda movimentação de estoque (venda, inventário fechado, entrada,
+  saída, ajuste, importação), do mais novo para o mais antigo, com quem lançou, a origem (venda ou
+  inventário, com link), o motivo e o saldo do produto logo depois. Filtros: produto, período, tipo e usuário.
 - **Usuários** (admin)
 
 Use um cliente `fetch` único em `web/src/api/` com `credentials: 'include'`, que trata 401

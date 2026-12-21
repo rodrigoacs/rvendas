@@ -1,7 +1,4 @@
-import { createFilters, queryPage } from '../../db/sql.js';
-
-// Fuso da loja: "vendas do dia 10" são as do dia 10 no horário de Brasília, não em UTC.
-const LOCAL_DAY = (column) => `(${column} AT TIME ZONE 'America/Sao_Paulo')::date`;
+import { LOCAL_DAY, createFilters, queryPage } from '../../db/sql.js';
 
 // Valor digitado como dinheiro: "123,45", "123.45", "R$ 1.234,50". Devolve o número ou null.
 function moneyValue(text) {

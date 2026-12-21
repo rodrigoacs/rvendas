@@ -18,6 +18,7 @@ const moreButton = ref(null);
 const administration = computed(() => [
   can('view_analytics') && ['performance', 'Desempenho'],
   can('view_cost') && ['margin', 'Margem'],
+  isAdmin.value && ['stock-audit', 'Auditoria de estoque'],
   isAdmin.value && ['store', 'Empresa e lojas'],
   isAdmin.value && ['users', 'Usuários'],
 ].filter(Boolean));

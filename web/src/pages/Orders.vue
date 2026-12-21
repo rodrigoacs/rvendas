@@ -9,6 +9,7 @@ import LegacySales from '../components/LegacySales.vue';
 import OrderDetail from '../components/OrderDetail.vue';
 import LoadState from '../components/LoadState.vue';
 import { money, shortDateTime } from '../composables/format.js';
+import { PERIODS, usePeriods } from '../composables/periods.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -21,19 +22,8 @@ const { isAdmin } = useSession();
 const filters = reactive({ q: '', status: '', from: '', to: '', branch_id: '', payment: '' });
 const methods = useLoader(() => api.get('/payment-methods'));
 
-// Atalhos de período no horário da loja; Hoje é o padrão. Clicar no que está marcado tira o filtro.
-const localDay = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-const PERIODS = [
-  { label: 'Hoje', from: () => localDay(0), to: () => localDay(0) },
-  { label: 'Ontem', from: () => localDay(-1), to: () => localDay(-1) },
-  { label: '7 dias', from: () => localDay(-6), to: () => localDay(0) },
-  { label: 'Mês', from: () => `${localDay(0).slice(0, 8)}01`, to: () => localDay(0) },
-];
-const period = computed(() => PERIODS.find((p) => filters.from === p.from() && filters.to === p.to()));
-function pickPeriod(p) {
-  Object.assign(filters, period.value === p ? { from: '', to: '' } : { from: p.from(), to: p.to() });
-}
-Object.assign(filters, { from: localDay(0), to: localDay(0) });
+const { period, pick: pickPeriod, name: periodName } = usePeriods(filters);
+Object.assign(filters, { from: PERIODS[0].from(), to: PERIODS[0].to() });
 
 // O fechamento abre no dia filtrado (se for um dia só) ou em hoje, na loja filtrada.
 const closing = computed(() => ({
@@ -61,7 +51,6 @@ const refresh = () => (page.value === 1 ? list.reload() : (page.value = 1));
 
 // Vendedor e Loja só aparecem quando a lista tem mais de um.
 const several = (key) => new Set(items.value.map((o) => o[key])).size > 1;
-const periodName = computed(() => period.value?.label ?? (filters.from || filters.to ? 'Período escolhido' : 'Todas as datas'));
 const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Cancelada' };
 </script>
 
@@ -142,7 +131,7 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
         <strong>{{ money(list.data.value?.summary.amount) }}</strong>
       </p>
     </div>
-    <p v-if="items.length < (list.data.value?.total ?? 0)" class="more">
+    <p v-if="items.length < (list.data.value?.total ?? 0)" class="load-more">
       <button type="button" :disabled="list.loading.value" @click="page++">
         {{ list.loading.value ? 'Carregando...' : `Carregar mais (${list.data.value.total - items.length})` }}
       </button>
@@ -153,29 +142,14 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
 </template>
 
 <style scoped>
+.search {
+  flex: 1 1 16rem;
+}
 .head-link {
   display: inline-flex;
   align-items: center;
   min-height: var(--target);
   margin-right: var(--space-2);
-}
-.search {
-  flex: 1 1 16rem;
-}
-.periods {
-  flex: 0 0 auto;
-}
-@media (max-width: 700px) {
-  .periods {
-    display: flex;
-    width: 100%;
-    flex: 1 1 100%;
-  }
-  .periods button {
-    flex: 1;
-    min-width: 0;
-    padding-inline: var(--space-1);
-  }
 }
 .nowrap {
   white-space: nowrap;
@@ -192,15 +166,6 @@ tr.canceled td {
 tr.canceled .badge {
   text-decoration: none;
 }
-.list-card {
-  background: var(--surface);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-.list-card .table-scroll {
-  margin: 0;
-  border-radius: 0;
-}
 .list-footer {
   display: flex;
   flex-wrap: wrap;
@@ -211,9 +176,5 @@ tr.canceled .badge {
   padding: var(--space-3);
   border-top: 0.5px solid var(--border-light);
   background: var(--table-header);
-}
-.more {
-  text-align: center;
-  margin: var(--space-3) 0 0;
 }
 </style>

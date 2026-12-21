@@ -593,8 +593,39 @@ dialog .dialog-footer {
 .filters .check {
   flex: 0 0 auto;
 }
+/* Atalhos de período (Hoje, Ontem...) na faixa de filtros; no celular, uma linha inteira. */
+.filters .periods {
+  flex: 0 0 auto;
+}
+@media (max-width: 700px) {
+  .filters .periods {
+    display: flex;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .filters .periods button {
+    flex: 1;
+    min-width: 0;
+    padding-inline: var(--space-1);
+  }
+}
 
 /* ---------- Tabelas ---------- */
+
+/* Lista longa: a tabela num cartão, com "Carregar mais" embaixo. */
+.list-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.list-card .table-scroll {
+  margin: 0;
+  border-radius: 0;
+}
+.load-more {
+  text-align: center;
+  margin: var(--space-3) 0 0;
+}
 
 /* Tabela larga rola dentro do bloco, nunca a página inteira. */
 .table-scroll {

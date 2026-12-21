@@ -92,6 +92,21 @@ describe('movimentações', () => {
     assert.equal(r.body.items[0].user, 'operator 2');
   });
 
+  it('auditoria: saldo depois de cada lançamento e filtros por tipo, usuário, produto e dia', async () => {
+    const id = await newProduct();
+    const sku = `P-${sequence}`;
+    const first = await post(operator, { product_id: id, type: 'in', quantity: 10 });
+    await post(admin, { product_id: id, type: 'out', quantity: 3 });
+    const list = async (query) => (await admin.request(`/api/stock/movements?${new URLSearchParams(query)}`)).body;
+    assert.deepEqual((await list({ product_id: id })).items.map((m) => m.balance), [7, 10]);
+    const byType = await list({ q: sku, type: 'out' });
+    assert.deepEqual(byType.items.map((m) => [m.quantity, m.balance]), [[-3, 7]]);
+    assert.equal((await list({ q: sku, user_id: first.body.movement.user_id })).total, 1);
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    assert.equal((await list({ q: sku, from: today, to: today })).total, 2);
+    assert.equal((await list({ q: sku, to: '2000-01-01' })).total, 0);
+  });
+
   it('filtro below na lista de produtos', async () => {
     const id = await newProduct();
     await post(operator, { product_id: id, type: 'in', quantity: 2 });

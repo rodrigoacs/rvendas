@@ -41,6 +41,7 @@ export const router = createRouter({
         { path: 'inventories/:id', name: 'inventory', component: page('Inventory') },
         { path: 'performance', name: 'performance', component: page('Performance'), meta: needs('view_analytics') },
         { path: 'margin', name: 'margin', component: page('Margin'), meta: needs('view_cost') },
+        { path: 'stock-audit', name: 'stock-audit', component: page('StockAudit'), meta: admin },
         { path: 'store', name: 'store', component: page('Store'), meta: admin },
         { path: 'users', name: 'users', component: page('Users'), meta: admin },
         { path: ':path(.*)*', name: 'not-found', component: page('NotFound') },
@@ -58,7 +59,7 @@ router.beforeEach(async (to) => {
   return true;
 });
 
-const titles = { login: 'Entrar', sale: 'Nova venda', count: 'Contagem', receipt: 'Notinha', performance: 'Desempenho', 'cash-closing': 'Fechamento de caixa' };
+const titles = { login: 'Entrar', sale: 'Nova venda', count: 'Contagem', receipt: 'Notinha', performance: 'Desempenho', 'cash-closing': 'Fechamento de caixa', 'stock-audit': 'Auditoria de estoque' };
 router.afterEach((to) => {
   document.title = titles[to.name] ? `${titles[to.name]} | RVendas` : 'RVendas';
 });

@@ -1,6 +1,9 @@
 // Helpers de SQL compartilhados pelos repositórios. Valores sempre vão como parâmetro ($n).
 // Nomes de tabela e de coluna vêm só do código (listas fixas), nunca da requisição.
 
+// Fuso da loja: "vendas do dia 10" são as do dia 10 no horário de Brasília, não em UTC.
+export const LOCAL_DAY = (column) => `(${column} AT TIME ZONE 'America/Sao_Paulo')::date`;
+
 /**
  * Acumula condições de WHERE com parâmetros numerados automaticamente.
  *   const f = createFilters();
