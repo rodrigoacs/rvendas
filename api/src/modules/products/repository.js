@@ -18,6 +18,10 @@ const select = (extras = '') => `
 
 const BELOW_MIN = 's.stock < p.min_stock';
 const MISSING_COST = '(p.cost IS NULL OR p.cost = 0)';
+// Nunca entrou em contagem de inventário aberto ou fechado (o cancelado não vale). NOT IN com
+// subconsulta vira hash: uma passada em inventory_items, não uma por produto.
+const NEVER_COUNTED = `p.id NOT IN (SELECT i.product_id FROM inventory_items i
+                       JOIN inventories v ON v.id = i.inventory_id WHERE v.status <> 'canceled')`;
 // Filtro de saldo: ?stock=positive|zero|negative. Valor fora da lista é ignorado.
 const STOCK = { positive: 's.stock > 0', zero: 's.stock = 0', negative: 's.stock < 0' };
 
@@ -42,7 +46,7 @@ export async function findByCode(db, code) {
  * Filtros: q (nome sem acento, por trecho ou parecido; SKU pelo começo; EAN exato), category_id,
  * sell_online, missing_shipping_data, active (padrão: só ativos), below (estoque menor que),
  * below_min (estoque menor que o mínimo do produto), missing_cost (sem custo),
- * stock (positive, zero ou negative: com estoque, sem estoque, negativo),
+ * stock (positive, zero ou negative: com estoque, sem estoque, negativo), never_counted (nunca contado),
  * name (nome exato, sem diferenciar maiúsculas: as outras marcas do mesmo produto).
  */
 export function list(db, filters, pagination) {
@@ -67,6 +71,7 @@ export function list(db, filters, pagination) {
   if (filters.below !== undefined) f.add('s.stock < ?', filters.below);
   if (filters.below_min === 'true') f.add(BELOW_MIN);
   if (filters.missing_cost === 'true') f.add(MISSING_COST);
+  if (filters.never_counted === 'true') f.add(NEVER_COUNTED);
   if (Object.hasOwn(STOCK, filters.stock)) f.add(STOCK[filters.stock]);
   return queryPage(
     db,
@@ -83,6 +88,7 @@ export async function counts(db) {
             count(*) FILTER (WHERE ${STOCK.positive}) AS stock_positive,
             count(*) FILTER (WHERE ${STOCK.zero}) AS stock_zero,
             count(*) FILTER (WHERE ${STOCK.negative}) AS stock_negative,
+            count(*) FILTER (WHERE ${NEVER_COUNTED}) AS never_counted,
             count(*) AS active
        FROM products p JOIN stock_levels s ON s.product_id = p.id
       WHERE p.active`,

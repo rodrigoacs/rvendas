@@ -32,7 +32,7 @@ function query() {
 const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () => [{ ...filters }, page.value], delay: 250 });
 
 // Cartões do topo, entre os ativos: o total, o saldo (com, sem, negativo) e o que pede ação
-// (repor, completar o custo). Tocar filtra a lista; tocar de novo, ou em Ativos, limpa.
+// (contar, repor, completar o custo). Tocar filtra a lista; tocar de novo, ou em Ativos, limpa.
 const STOCK = [
   { value: 'positive', label: 'Com estoque', option: 'Com estoque' },
   { value: 'zero', label: 'Sem estoque', option: 'Sem estoque' },
@@ -41,6 +41,7 @@ const STOCK = [
 const CARDS = [
   { label: 'Ativos', count: 'active' },
   ...STOCK.map((s) => ({ ...s, field: 'stock', count: `stock_${s.value}` })),
+  { label: 'Nunca contado', field: 'shortcut', value: 'never_counted', count: 'never_counted' },
   { label: 'Repor', field: 'shortcut', value: 'below_min', count: 'below_min', tone: 'warn' },
   { label: 'Sem custo', field: 'shortcut', value: 'missing_cost', count: 'missing_cost', tone: 'bad', cost: true },
 ];
@@ -134,7 +135,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 /* Cartões lado a lado: rótulo pequeno e o número em destaque, na cor do que pede ação. */
 .shortcuts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
@@ -177,10 +178,10 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 .bad {
   color: var(--error);
 }
-/* Celular: três cartões por linha, menores; o resumo não empurra a lista para longe. */
+/* Celular: quatro cartões por linha, menores; o resumo não empurra a lista para longe. */
 @media (max-width: 600px) {
   .shortcuts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-2);
   }
   .shortcut {

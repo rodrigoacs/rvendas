@@ -208,4 +208,19 @@ describe('atalhos da lista de produtos', () => {
     const counts = (await admin.request('/api/products')).body.counts;
     assert.deepEqual([counts.stock_positive, counts.stock_zero, counts.stock_negative], [positive.length, zeroed.length, negative.length]);
   });
+
+  it('nunca contado: sai ao entrar numa contagem e volta se o inventário for cancelado', async () => {
+    const counted = (await createProduct({ sku: 'CONT-1', name: 'Contado', price: 10 })).body.id;
+    const never = (await createProduct({ sku: 'CONT-2', name: 'Nunca contado', price: 10 })).body.id;
+    const inv = (await admin.request('/api/inventories', { method: 'POST', body: { description: '(TESTE) Contagem' } })).body.id;
+    await admin.request(`/api/inventories/${inv}/items/${counted}`, { method: 'PUT', body: { quantity: 0 } });
+
+    const ids = async () => (await admin.request('/api/products?never_counted=true&per_page=200')).body.items.map((p) => p.id);
+    const list = await ids();
+    assert.ok(list.includes(never) && !list.includes(counted));
+    assert.equal((await admin.request('/api/products')).body.counts.never_counted, list.length);
+
+    await admin.request(`/api/inventories/${inv}/cancel`, { method: 'POST' });
+    assert.ok((await ids()).includes(counted));
+  });
 });
