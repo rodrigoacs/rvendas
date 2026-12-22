@@ -189,6 +189,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   flex: 0 0 auto;
 }
 .filters .pick select {
+  min-width: 11rem; /* marca curta não encolhe o campo ao escolher */
   max-width: 14rem; /* nome de marca comprido não empurra a busca */
 }
 .shortcut:hover {
@@ -231,6 +232,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
     flex: 1 1 10rem;
   }
   .filters .pick select {
+    min-width: 0;
     max-width: none;
   }
 }

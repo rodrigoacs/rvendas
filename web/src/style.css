@@ -345,7 +345,7 @@ textarea {
 }
 input:disabled,
 select:disabled {
-  background: var(--bg);
+  background-color: var(--bg);
   cursor: not-allowed;
 }
 input[type='checkbox'],
@@ -368,8 +368,118 @@ textarea {
   min-height: 4.5rem;
   padding: var(--space-2);
 }
-select {
+
+/* Campos de escolha: uma cara só. Todo select e todo campo com sugestões (SuggestInput) têm a mesma
+   seta, e as listas (a do select, a do SuggestInput e a do Autocomplete) as mesmas linhas de 44px.
+   Setas percorrem, Enter escolhe, Esc fecha só a lista. */
+select,
+.choice {
+  --choice-end: 2.25rem; /* lugar da seta */
+  appearance: none;
   cursor: pointer;
+  padding-right: var(--choice-end);
+  /* A cor é a --tint-hover: variável não entra em data:. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355585c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 1.2rem;
+}
+.choice {
+  cursor: text;
+}
+.suggestions {
+  position: absolute;
+  z-index: 6; /* acima da .action-bar */
+  left: 0;
+  right: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow); /* elevação: a lista flutua sobre o formulário */
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.suggestions li {
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--target);
+  cursor: pointer;
+  border-bottom: 1px solid var(--border-light);
+}
+.suggestions li:last-child {
+  border-bottom: none;
+}
+.suggestions li.active,
+.suggestions li:hover {
+  background: var(--tint-light);
+}
+/* A opção das setas leva contorno: só o fundo claro não se distingue do branco (1,1:1). */
+.suggestions li.active {
+  outline: 2px solid var(--tint);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+.suggestions li.empty {
+  cursor: default;
+}
+/* A lista do select, onde o navegador deixa (Chrome e Edge do balcão). No toque fica a do sistema,
+   feita para o dedo; nos outros navegadores, a nativa. */
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      display: block;
+      align-content: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    ::picker(select) {
+      margin: 2px 0;
+      padding: 0;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      max-height: 20rem;
+      font-weight: 400;
+    }
+    option {
+      min-height: var(--target);
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--border-light);
+      cursor: pointer;
+    }
+    option:last-child {
+      border-bottom: none;
+    }
+    option:hover,
+    option:focus {
+      background: var(--tint-light);
+    }
+    option:focus {
+      outline: 2px solid var(--tint);
+      outline-offset: -2px;
+      border-radius: var(--radius);
+    }
+    option:disabled {
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+    option::checkmark {
+      order: 1; /* o visto à direita: os textos ficam alinhados */
+      margin-left: auto;
+    }
+  }
 }
 
 .field {

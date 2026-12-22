@@ -4,7 +4,7 @@ import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
-import SuggestedValues from '../components/SuggestedValues.vue';
+import SuggestInput from '../components/SuggestInput.vue';
 import { decimal, fieldError as e, withBrand } from '../composables/format.js';
 import { showFormError } from '../composables/formError.js';
 import { useBusy } from '../composables/useBusy.js';
@@ -88,8 +88,7 @@ const createCategory = guard(async () => {
               <input :id="f.id" v-model="form.ean" inputmode="numeric" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
             <FormField v-slot="f" label="Unidade" :error="e(error, 'unit')" hint="UN, KG, M, M2, SC...">
-              <input :id="f.id" v-model="form.unit" autocapitalize="characters" autocomplete="off" :list="`${f.id}-options`" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
-              <SuggestedValues :id="`${f.id}-options`" field="unit" />
+              <SuggestInput :id="f.id" v-model="form.unit" field="unit" autocapitalize="characters" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
           </div>
           <div class="grid">
@@ -103,8 +102,7 @@ const createCategory = guard(async () => {
               </div>
             </FormField>
             <FormField v-slot="f" label="Marca" :error="e(error, 'brand')">
-              <input :id="f.id" v-model="form.brand" autocomplete="off" :list="`${f.id}-options`" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
-              <SuggestedValues :id="`${f.id}-options`" field="brand" />
+              <SuggestInput :id="f.id" v-model="form.brand" field="brand" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
             <FormField v-slot="f" label="NCM" :error="e(error, 'ncm')"><input :id="f.id" v-model="form.ncm" inputmode="numeric" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
           </div>

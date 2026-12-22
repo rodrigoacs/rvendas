@@ -4,6 +4,7 @@
 // do leitor de código de barras, que digita e dá Enter antes de a busca responder.
 import { onMounted, ref, useId, watch } from 'vue';
 import { api } from '../api/client.js';
+import { useListbox } from '../composables/useListbox.js';
 
 const props = defineProps({
   label: { type: String, required: true },
@@ -19,8 +20,7 @@ const id = useId();
 const input = ref(null);
 const term = ref('');
 const suggestions = ref([]);
-const active = ref(-1);
-const open = ref(false);
+const { open, active, onKeydown: listKeydown } = useListbox(id, suggestions, choose);
 const error = ref('');
 let timer;
 let search = 0; // resposta de busca antiga não reabre a lista depois de um Enter ou de uma escolha
@@ -81,13 +81,7 @@ function onKeydown(e) {
     emit('confirm', text);
     return;
   }
-  if (!open.value) return;
-  if (e.key === 'ArrowDown') active.value = Math.min(active.value + 1, suggestions.value.length - 1);
-  else if (e.key === 'ArrowUp') active.value = Math.max(active.value - 1, 0);
-  else if (e.key === 'Enter' && suggestions.value[active.value]) choose(suggestions.value[active.value]);
-  else if (e.key === 'Escape') open.value = false;
-  else return;
-  e.preventDefault();
+  listKeydown(e);
 }
 </script>
 
@@ -148,39 +142,11 @@ function onKeydown(e) {
   pointer-events: none;
   color: var(--text-muted);
 }
-.suggestions {
-  position: absolute;
-  z-index: 5;
-  left: 0;
-  right: 0;
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow); /* elevação: a lista flutua sobre o formulário */
-  max-height: 20rem;
-  overflow-y: auto;
-}
 .suggestions.inline {
   position: static;
   margin-top: var(--space-2);
   box-shadow: none;
   max-height: max(12rem, calc(100dvh - 20rem));
-}
-.suggestions li {
-  padding: var(--space-2) var(--space-3);
-  min-height: 44px;
-  cursor: pointer;
-  border-bottom: 1px solid var(--border-light);
-}
-.suggestions li.active,
-.suggestions li:hover {
-  background: var(--tint-light);
-}
-.suggestions li.empty {
-  cursor: default;
 }
 .error {
   color: var(--error);

@@ -828,9 +828,9 @@ const cancel = guard(async () => {
   width: 100%;
   min-width: 0;
   border: none;
-  background: transparent;
+  background-color: transparent;
   font-weight: 600;
-  padding: 0 var(--space-3) 0 var(--space-2);
+  padding: 0 var(--choice-end) 0 var(--space-2);
 }
 .picker input {
   flex: 1;
