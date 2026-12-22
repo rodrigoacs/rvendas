@@ -100,6 +100,8 @@ export async function update(id, body) {
   });
 }
 
+export const listBrands = () => repo.listBrands(pool);
+
 /**
  * Une `product_id` a este produto como a condição `price_term`: o preço à vista dele vira o preço
  * da condição aqui, e ele sai de linha (como a importação faz com o AC50 do SIC).

@@ -258,7 +258,8 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | PATCH | /api/users/:id | admin | Editar, ativar/desativar, trocar senha |
 | GET/POST | /api/categories | logado / admin | Listar / criar |
 | PATCH/DELETE | /api/categories/:id | admin | Editar / remover (se vazia) |
-| GET | /api/products | logado | Busca `?q=` (nome trigram, sku, ean), filtros `category_id`, `sell_online`, `missing_shipping_data=true`, `below=` (saldo menor que), `below_min=true` (saldo menor que `min_stock`), `missing_cost=true` (sem custo; 403 sem a permissão de ver custo), `name=` (nome exato: as marcas do mesmo produto). Cada item traz `stock` e `available_online`; a resposta traz `counts` dos ativos (`below_min`, `active` e, para quem vê custo, `missing_cost`) |
+| GET | /api/products | logado | Busca `?q=` (nome trigram, sku, ean), filtros `category_id`, `sell_online`, `missing_shipping_data=true`, `below=` (saldo menor que), `below_min=true` (saldo menor que `min_stock`), `missing_cost=true` (sem custo; 403 sem a permissão de ver custo), `name=` (nome exato: as marcas do mesmo produto), `brand=` (marca exata), `missing_brand=true`, `missing_category=true`. Cada item traz `stock` e `available_online`; a resposta traz `counts` dos ativos (`below_min`, `active` e, para quem vê custo, `missing_cost`) |
+| GET | /api/products/brands | logado | Marcas dos produtos ativos, com a contagem |
 | GET | /api/products/:id | logado | Detalhe com saldo e `prices` por condição |
 | GET | /api/products/code/:code | logado | Busca exata por EAN ou SKU (para a contagem e a venda) |
 | POST | /api/products | admin | Criar; `prices: { condição: preço }` para as condições além do à vista |

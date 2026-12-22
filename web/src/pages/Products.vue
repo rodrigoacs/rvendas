@@ -13,16 +13,23 @@ import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
 const router = useRouter();
+const { shortcut = '', brand = '' } = useRoute().query;
 const { can } = useSession();
 const categories = useLoader(() => api.get('/categories'));
-// ?shortcut= vem do "O que fazer agora" do Desempenho, já com a lista filtrada.
-const filters = reactive({ q: '', category_id: '', stock: '', shortcut: useRoute().query.shortcut ?? '', missing_shipping_data: false, inactive: false });
+const brands = useLoader(() => api.get('/products/brands'));
+// Opção "sem" dos selects. Só um espaço: nenhuma marca é assim, porque a API apara o texto.
+const NONE = ' ';
+// ?brand= vem da tela de Marcas. ?shortcut= vem do "O que fazer agora" do Desempenho, já com a lista filtrada.
+const filters = reactive({ q: '', category_id: '', brand, stock: '', shortcut, missing_shipping_data: false, inactive: false });
 const page = ref(1);
 
 function query() {
   const p = new URLSearchParams({ page: page.value });
   if (filters.q.trim()) p.set('q', filters.q.trim());
-  if (filters.category_id) p.set('category_id', filters.category_id);
+  if (filters.category_id === NONE) p.set('missing_category', 'true');
+  else if (filters.category_id) p.set('category_id', filters.category_id);
+  if (filters.brand === NONE) p.set('missing_brand', 'true');
+  else if (filters.brand) p.set('brand', filters.brand);
   if (filters.stock) p.set('stock', filters.stock);
   if (filters.shortcut) p.set(filters.shortcut, 'true');
   if (filters.missing_shipping_data) p.set('missing_shipping_data', 'true');
@@ -81,7 +88,16 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
       <label for="p-cat" class="visually-hidden">Categoria</label>
       <select id="p-cat" v-model="filters.category_id">
         <option value="">Todas as categorias</option>
+        <option :value="NONE">Sem categoria</option>
         <option v-for="c in categories.data.value" :key="c.id" :value="c.id">{{ c.name }}</option>
+      </select>
+    </div>
+    <div class="field pick">
+      <label for="p-brand" class="visually-hidden">Marca</label>
+      <select id="p-brand" v-model="filters.brand">
+        <option value="">Todas as marcas</option>
+        <option :value="NONE">Sem marca</option>
+        <option v-for="b in brands.data.value" :key="b.name" :value="b.name">{{ b.name }}</option>
       </select>
     </div>
     <div class="field pick">
@@ -153,9 +169,17 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   text-align: left;
   white-space: normal;
 }
+@media (min-width: 900px) {
+  .filters .search {
+    flex-basis: 22rem; /* o texto de exemplo cabe inteiro; as caixas de marcar descem juntas */
+  }
+}
 /* Selects na largura do texto: a busca fica com o resto da faixa. */
 .filters .pick {
   flex: 0 0 auto;
+}
+.filters .pick select {
+  max-width: 14rem; /* nome de marca comprido não empurra a busca */
 }
 .shortcut:hover {
   background: var(--surface);
@@ -195,6 +219,9 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   }
   .filters .pick {
     flex: 1 1 10rem;
+  }
+  .filters .pick select {
+    max-width: none;
   }
 }
 .name {

@@ -46,6 +46,7 @@ export async function findByCode(db, code) {
  * Filtros: q (nome sem acento, por trecho ou parecido; SKU pelo começo; EAN exato), category_id,
  * sell_online, missing_shipping_data, active (padrão: só ativos), below (estoque menor que),
  * below_min (estoque menor que o mínimo do produto), missing_cost (sem custo),
+ * brand (nome exato), missing_brand (sem marca), missing_category (sem categoria),
  * stock (positive, zero ou negative: com estoque, sem estoque, negativo), never_counted (nunca contado),
  * name (nome exato, sem diferenciar maiúsculas: as outras marcas do mesmo produto).
  */
@@ -63,6 +64,9 @@ export function list(db, filters, pagination) {
   }
   if (filters.name) f.add('lower(p.name) = lower(?)', filters.name);
   if (filters.category_id) f.add('p.category_id = ?', filters.category_id);
+  if (filters.missing_category === 'true') f.add('p.category_id IS NULL');
+  if (filters.brand) f.add('p.brand = ?', filters.brand);
+  if (filters.missing_brand === 'true') f.add('p.brand IS NULL');
   if (filters.sell_online !== undefined) f.add('p.sell_online = ?', filters.sell_online === 'true');
   if (filters.missing_shipping_data === 'true') {
     f.add('(p.weight_kg IS NULL OR p.height_cm IS NULL OR p.width_cm IS NULL OR p.length_cm IS NULL)');
@@ -98,6 +102,15 @@ export async function counts(db) {
 
 export const create = (db, data) => insert(db, 'products', data, COLUMNS);
 export const update = (db, id, data) => updateById(db, 'products', id, data, COLUMNS);
+
+/** Marcas dos produtos ativos; as grafias parecidas saem juntas (sem ligar para acento e maiúscula). */
+export async function listBrands(db) {
+  const { rows } = await db.query(
+    `SELECT brand AS name, count(*) AS products FROM products
+      WHERE active AND brand IS NOT NULL GROUP BY brand ORDER BY normalize_search(brand), brand`,
+  );
+  return rows;
+}
 
 /** Grava os preços por condição: valor null apaga o preço daquela condição. */
 export async function savePrices(db, productId, prices) {

@@ -28,6 +28,7 @@ productRoutes.get('/', async (req, res) => {
   const { missing_cost, ...counts } = page.counts;
   res.json({ ...page, items: page.items.map((p) => forRole(req, p)), counts: seesCost ? page.counts : counts });
 });
+productRoutes.get('/brands', async (_req, res) => res.json(await service.listBrands()));
 productRoutes.get('/code/:code', async (req, res) => res.json(forRole(req, await service.findByCode(req.params.code))));
 productRoutes.get('/:id', async (req, res) => res.json(forRole(req, await service.find(req.params.id))));
 productRoutes.post('/', admin, async (req, res) => res.status(201).json(await service.create(req.body)));

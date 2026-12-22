@@ -153,6 +153,19 @@ describe('unir produtos', () => {
   });
 });
 
+describe('marcas', () => {
+  it('filtra produtos por marca, sem marca e sem categoria', async () => {
+    const category = (await admin.request('/api/categories', { method: 'POST', body: { name: 'Filtro de marca' } })).body.id;
+    await createProduct({ sku: 'FILTRO-1', name: 'Com os dois', brand: 'Filtrada', category_id: category });
+    await createProduct({ sku: 'FILTRO-2', name: 'Sem marca', category_id: category });
+    await createProduct({ sku: 'FILTRO-3', name: 'Sem categoria', brand: 'Filtrada' });
+    const skus = async (q) => (await operator.request(`/api/products?q=FILTRO-&${q}`)).body.items.map((p) => p.sku).sort();
+    assert.deepEqual(await skus('brand=Filtrada'), ['FILTRO-1', 'FILTRO-3']);
+    assert.deepEqual(await skus('missing_brand=true'), ['FILTRO-2']);
+    assert.deepEqual(await skus('missing_category=true'), ['FILTRO-3']);
+  });
+});
+
 describe('sugestões de campo', () => {
   it('lista as marcas já usadas, a mais comum primeiro, e recusa campo desconhecido', async () => {
     await createProduct({ sku: 'SUG-1', name: 'Argamassa AC-I', brand: 'Quartzolit' });
