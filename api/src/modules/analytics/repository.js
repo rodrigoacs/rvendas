@@ -1,4 +1,4 @@
-import { createFilters, queryPage } from '../../db/sql.js';
+import { LOCAL_DAY, createFilters, queryPage } from '../../db/sql.js';
 
 // Vendas do período com os filtros do painel; cada consulta abaixo agrega em cima dela.
 // legacyOnly, saleNumber e customer servem à aba "Sistema antigo" da tela Vendas.
@@ -375,6 +375,27 @@ export async function sellers(db, filters) {
   const { rows } = await db.query(
     `${cte} SELECT seller AS name, sum(revenue) AS revenue, count(DISTINCT sale_key) AS sales FROM f GROUP BY seller`,
     params,
+  );
+  return rows;
+}
+
+/**
+ * Entradas de estoque lançadas por pessoa (só o tipo Entrada: ajuste, contagem e venda cancelada não
+ * contam). A movimentação não guarda a loja, então o filtro de loja usa a de quem lançou.
+ */
+export async function stockEntries(db, { from, to, seller, brand, productId, branchId }) {
+  const f = createFilters();
+  f.add("m.type = 'in'");
+  f.add(`${LOCAL_DAY('m.created_at')} BETWEEN ? AND ?`, from, to);
+  if (seller) f.add('u.name = ?', seller);
+  if (brand) f.add('p.brand = ?', brand);
+  if (productId) f.add('p.id = ?', productId);
+  if (branchId) f.add('u.branch_id = ?', branchId);
+  const { rows } = await db.query(
+    `SELECT u.name, count(*) AS entries, count(DISTINCT p.id) AS products
+       FROM stock_movements m JOIN users u ON u.id = m.user_id JOIN products p ON p.id = m.product_id ${f.where}
+      GROUP BY u.id ORDER BY entries DESC, u.name`,
+    f.params,
   );
   return rows;
 }

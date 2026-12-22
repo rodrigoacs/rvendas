@@ -298,7 +298,7 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | PATCH/DELETE | /api/orders/:id/items/:item_id | operador+ | Alterar quantidade, desconto, preço, condição (`price_term`) ou marca (`product_id`) / remover |
 | POST | /api/orders/:id/complete | operador+ | `{ payments: [...], force?, reason? }`; `force` só admin |
 | POST | /api/orders/:id/cancel | operador+ / admin | `{ reason }`; pedido finalizado só admin |
-| GET | /api/analytics | admin | Painel de desempenho: `?from=&to=&seller=&brand=&product_id=&customer_id=`; totais e período anterior, série, rankings, dia da semana, curva ABC, clientes para reativar, clientes novos, produtos em alta e em queda e formas de pagamento (só vendas do RVendas); `from=all` começa na primeira venda |
+| GET | /api/analytics | admin | Painel de desempenho: `?from=&to=&seller=&brand=&product_id=&customer_id=`; totais e período anterior, série, rankings, dia da semana, curva ABC, clientes para reativar, clientes novos, produtos em alta e em queda, formas de pagamento (só vendas do RVendas) e `stock_entries` (entradas de estoque lançadas por pessoa: `entries` e `products`); `from=all` começa na primeira venda |
 | GET | /api/analytics/sales | admin | Vendas (do SIC e do RVendas) com os mesmos filtros, paginadas, a mais recente primeiro |
 | GET | /api/reports/margin | admin | `?from=&to=&branch_id=`: pedidos do período com margem, e o total |
 | GET | /api/health | — | Health check (consulta o banco) |

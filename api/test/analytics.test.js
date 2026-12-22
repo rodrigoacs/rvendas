@@ -53,6 +53,30 @@ describe('painel de desempenho', () => {
     assert.deepEqual(body.range, { first: '2025-10-01', last: '2026-03-09' });
   });
 
+  it('conta as entradas de estoque por quem lançou, no período e com os filtros', async () => {
+    const op = await ctx.loginAs('operator');
+    const names = Object.fromEntries((await ctx.pool.query('SELECT id, name FROM users')).rows.map((u) => [u.id, u.name]));
+    const product = async (sku, brand) =>
+      (await ctx.pool.query('INSERT INTO products (sku, name, brand) VALUES ($1, $1, $2) RETURNING id', [sku, brand])).rows[0].id;
+    const screw = await product('ENT-1', 'Parafix');
+    const nail = await product('ENT-2', null);
+    const add = (user, product, type, quantity, at) =>
+      ctx.pool.query('INSERT INTO stock_movements (product_id, type, quantity, reason, user_id, created_at) VALUES ($1, $2, $3, $4, $5, $6)', [product, type, quantity, 'teste', user.id, at]);
+    await add(op, screw, 'in', 5, '2026-03-10T12:00:00Z');
+    await add(op, screw, 'in', 2, '2026-04-01T01:00:00Z'); // ainda 31/03 na loja
+    await add(op, nail, 'in', 1, '2026-04-01T12:00:00Z'); // fora do período
+    await add(op, nail, 'adjustment', 9, '2026-03-10T12:00:00Z');
+    await add(admin, nail, 'in', 1, '2026-03-11T12:00:00Z');
+    const entries = async (q) => (await board(q)).body.stock_entries;
+    const ofOp = { name: names[op.id], entries: 2, products: 1 };
+    const ofAdmin = { name: names[admin.id], entries: 1, products: 1 };
+    assert.deepEqual(await entries(), [ofOp, ofAdmin]);
+    assert.deepEqual(await entries('&brand=Parafix'), [ofOp]);
+    assert.deepEqual(await entries(`&product_id=${nail}`), [ofAdmin]);
+    assert.deepEqual(await entries(`&seller=${encodeURIComponent(names[admin.id])}`), [ofAdmin]);
+    assert.deepEqual(await entries('&branch_id=999999'), []);
+  });
+
   it('filtra por marca, vendedor, produto e cliente, com o nome do filtro', async () => {
     assert.equal((await board('&brand=CSN')).body.totals.revenue, 100);
     assert.equal((await board('&seller=Bia')).body.totals.revenue, 60);

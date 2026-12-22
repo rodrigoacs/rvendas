@@ -104,6 +104,7 @@ const GRAIN = { day: 'dia', week: 'semana', month: 'mês', year: 'ano' };
 const dateBr = (date) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR') : '');
 const int = new Intl.NumberFormat('pt-BR');
 const salesCount = (n) => `${int.format(n)} ${Number(n) === 1 ? 'venda' : 'vendas'}`;
+const entriesCount = (n) => `${int.format(n)} ${n === 1 ? 'entrada' : 'entradas'}`;
 const pct = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const points = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
@@ -182,6 +183,7 @@ const lists = computed(() => {
     sellers: d.value.sellers.map((s) => ({
       key: s.name ?? '', label: s.name ?? 'Sem vendedor', detail: salesCount(s.sales), value: s.revenue, pickable: !!s.name,
     })),
+    entries: d.value.stock_entries.map((s) => ({ key: s.name, label: s.name, detail: `${int.format(s.products)} ${s.products === 1 ? 'produto' : 'produtos'}`, value: s.entries })),
     weekdays: d.value.weekdays.map((w) => ({ key: w.day, label: WEEKDAYS[w.day], detail: salesCount(w.sales), value: w.revenue })),
     hours: d.value.hours.map((h) => ({ key: h.hour, label: `${String(h.hour).padStart(2, '0')}h`, detail: salesCount(h.sales), value: h.revenue })),
     payments: d.value.payments.map((m) => ({ key: m.name, label: m.name, detail: salesCount(m.sales), value: m.revenue })),
@@ -498,6 +500,11 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
               </tbody>
             </table>
           </div>
+        </section>
+        <section class="block">
+          <h3>Entradas de estoque</h3>
+          <p class="muted hint">Quantas entradas cada pessoa lançou no período. Ajuste e contagem não contam.</p>
+          <BarList :items="lists.entries" :format="entriesCount" empty="Nenhuma entrada lançada no período." />
         </section>
         <section class="block">
           <h3>Metas de {{ monthName(month) }}</h3>

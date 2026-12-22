@@ -54,7 +54,7 @@ export async function dashboard(query, user) {
   const length = toMs(to) - toMs(from);
   const previous = { ...filters, to: iso(toMs(from) - DAY), from: iso(toMs(from) - DAY - length) };
   const granularity = granularityFor(from, to);
-  const [data, before, dormant, names, movers, sellersBefore, customerStatus] = await Promise.all([
+  const [data, before, dormant, names, movers, sellersBefore, customerStatus, stockEntries] = await Promise.all([
     repo.breakdown(pool, filters, granularity),
     repo.totals(pool, previous),
     repo.dormant(pool, filters),
@@ -62,6 +62,7 @@ export async function dashboard(query, user) {
     repo.movers(pool, filters, previous.from),
     repo.sellers(pool, previous),
     repo.customerStatus(pool, filters),
+    repo.stockEntries(pool, filters),
   ]);
   const { productId, customerId, branchId, source, ...rest } = filters;
   return {
@@ -73,6 +74,7 @@ export async function dashboard(query, user) {
     dormant,
     movers,
     customer_status: customerStatus,
+    stock_entries: stockEntries,
   };
 }
 
