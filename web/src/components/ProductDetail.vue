@@ -11,8 +11,9 @@ import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
-const { can } = useSession();
+const { can, isAdmin } = useSession();
 const { id } = defineProps({ id: { type: String, required: true } });
+const emit = defineEmits(['cancel']); // fecha a ficha (DetailDialog)
 const product = useLoader(() => api.get(`/products/${id}`));
 const page = ref(1);
 const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per_page=20&page=${page.value}`), { watchSource: () => page.value });
@@ -45,6 +46,20 @@ const merge = guard(async () => {
     movements.reload();
   } catch (e) {
     mergeError.value = e;
+  }
+});
+
+// Excluir é lógico (SPEC, seção 4): vendas e movimentações continuam apontando para o produto.
+const deleting = ref(false);
+const deleteError = ref(null);
+const remove = guard(async () => {
+  deleteError.value = null;
+  try {
+    await api.patch(`/products/${id}`, { active: false });
+    deleting.value = false;
+    emit('cancel');
+  } catch (e) {
+    deleteError.value = e.message;
   }
 });
 </script>
@@ -115,8 +130,20 @@ const merge = guard(async () => {
         </div>
         <Pagination :page="movements.data.value?.page" :per-page="movements.data.value?.per_page" :total="movements.data.value?.total" @go="(p) => (page = p)" />
       </LoadState>
+
+      <div v-if="isAdmin && product.data.value.active">
+        <button type="button" class="danger quiet" @click="(deleteError = null), (deleting = true)">Excluir este produto</button>
+      </div>
     </template>
   </LoadState>
+
+  <AppDialog :open="deleting" title="Excluir este produto?" :error="deleteError" @close="deleting = false">
+    <p>{{ withBrand(product.data.value) }} sai da lista, da venda e da contagem. As vendas e movimentações antigas continuam registradas. Para trazer de volta, filtre por Inativos em Produtos e marque Produto ativo.</p>
+    <div class="dialog-footer">
+      <button type="button" @click="deleting = false">Voltar</button>
+      <button type="button" class="danger" :disabled="busy" @click="remove">Excluir o produto</button>
+    </div>
+  </AppDialog>
 
   <AppDialog :open="merging" title="Unir outro produto" :error="mergeError" @close="merging = false">
     <form @submit.prevent="merge">
