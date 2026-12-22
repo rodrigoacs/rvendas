@@ -82,6 +82,26 @@ describe('movimentações', () => {
     assert.equal((await product(id)).stock, 0);
   });
 
+  it('saída que esperou a trava usa o saldo de depois da espera', async () => {
+    const id = await newProduct();
+    await post(operator, { product_id: id, type: 'in', quantity: 1 });
+    const other = await ctx.pool.connect();
+    try {
+      await other.query('BEGIN');
+      await other.query('SELECT 1 FROM products WHERE id = $1 FOR UPDATE', [id]);
+      const waiting = post(operator, { product_id: id, type: 'out', quantity: 1 });
+      const blocked = `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      const limit = Date.now() + 5000;
+      while (!(await ctx.pool.query(blocked)).rowCount) assert.ok(Date.now() < limit, 'a saída não chegou a esperar a trava');
+      await other.query("INSERT INTO stock_movements (product_id, type, quantity, user_id) VALUES ($1, 'out', -1, $2)", [id, admin.id]);
+      await other.query('COMMIT');
+      assert.equal((await waiting).status, 409);
+    } finally {
+      other.release(true);
+    }
+    assert.equal((await product(id)).stock, 0);
+  });
+
   it('histórico por produto, do mais novo para o mais antigo, com quem lançou', async () => {
     const id = await newProduct();
     await post(operator, { product_id: id, type: 'in', quantity: 4 });

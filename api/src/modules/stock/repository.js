@@ -6,12 +6,13 @@ import { LOCAL_DAY, createFilters, queryPage } from '../../db/sql.js';
  * Usar dentro de inTransaction, antes de conferir estoque e lançar movimentação.
  */
 export async function lockWithStock(db, ids) {
+  // Duas consultas de propósito: quem espera a trava só enxerga a movimentação do outro numa consulta
+  // que começa depois da espera. Juntas, o saldo seria o de antes.
+  await db.query('SELECT 1 FROM products WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE', [ids]);
   const { rows } = await db.query(
     `SELECT p.id, p.sku, p.name, s.stock
        FROM products p JOIN stock_levels s ON s.product_id = p.id
-      WHERE p.id = ANY($1::bigint[])
-      ORDER BY p.id
-        FOR UPDATE OF p`,
+      WHERE p.id = ANY($1::bigint[])`,
     [ids],
   );
   return new Map(rows.map((r) => [Number(r.id), r]));
