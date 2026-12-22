@@ -102,6 +102,16 @@ export async function update(id, body) {
 
 export const listBrands = () => repo.listBrands(pool);
 
+/** Une grafias da mesma marca: os produtos de `brands` ficam todos com a marca `keep`, uma delas. */
+export async function mergeBrands(body) {
+  const brands = body?.brands;
+  if (!Array.isArray(brands) || new Set(brands).size < 2 || !brands.every((b) => typeof b === 'string' && b.trim())) {
+    throw invalidData({ brands: 'Escolha pelo menos duas marcas' });
+  }
+  if (!brands.includes(body.keep)) throw invalidData({ keep: 'Escolha qual das marcas fica' });
+  return { products: await repo.mergeBrands(pool, brands, body.keep) };
+}
+
 /**
  * Une `product_id` a este produto como a condição `price_term`: o preço à vista dele vira o preço
  * da condição aqui, e ele sai de linha (como a importação faz com o AC50 do SIC).

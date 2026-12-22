@@ -24,7 +24,7 @@ const administration = computed(() => [
 ].filter(Boolean));
 const groups = computed(() => [
   { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['signed-notes', 'Notas assinadas'], ['customers', 'Clientes']] },
-  { title: 'Estoque', links: [['count', 'Contagem'], ['products', 'Produtos'], ['stock', 'Entrada e saída'], ['inventories', 'Inventários']] },
+  { title: 'Estoque', links: [['count', 'Contagem'], ['products', 'Produtos'], can('manage_products') && ['brands', 'Marcas'], ['stock', 'Entrada e saída'], ['inventories', 'Inventários']].filter(Boolean) },
   ...(administration.value.length ? [{ title: 'Administração', links: administration.value }] : []),
 ]);
 

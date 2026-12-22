@@ -112,6 +112,11 @@ export async function listBrands(db) {
   return rows;
 }
 
+/** Devolve quantos produtos mudaram de marca. Inclui os inativos, para a grafia velha não voltar com eles. */
+export async function mergeBrands(db, brands, keep) {
+  return (await db.query('UPDATE products SET brand = $2 WHERE brand = ANY($1::text[]) AND brand <> $2', [brands, keep])).rowCount;
+}
+
 /** Grava os preços por condição: valor null apaga o preço daquela condição. */
 export async function savePrices(db, productId, prices) {
   for (const [term, price] of Object.entries(prices)) {

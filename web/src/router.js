@@ -36,6 +36,7 @@ export const router = createRouter({
         { path: 'products/new', name: 'product-new', redirect: overList('products', 'edit') },
         { path: 'products/:id', name: 'product', redirect: overList('products') },
         { path: 'products/:id/edit', name: 'product-edit', redirect: overList('products', 'edit') },
+        { path: 'brands', name: 'brands', component: page('Brands'), meta: needs('manage_products') },
         { path: 'stock', name: 'stock', component: page('Stock') },
         { path: 'inventories', name: 'inventories', component: page('Inventories') },
         { path: 'inventories/:id', name: 'inventory', component: page('Inventory') },

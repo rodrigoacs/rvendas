@@ -6,7 +6,7 @@ import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { emptyAddress } from '../composables/address.js';
-import { ORDER_STATUS, dateTime, document, money, phone, postalCode } from '../composables/format.js';
+import { ORDER_STATUS, dateTime, document, money, phone, plain, postalCode } from '../composables/format.js';
 import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
@@ -57,7 +57,6 @@ const anonymizing = ref(false);
 const confirmation = ref('');
 const anonymizeError = ref('');
 // Confere o nome sem exigir maiúsculas, acentos e espaços iguais: o que importa é a pessoa ter lido.
-const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const confirmed = computed(() => plain(confirmation.value) === plain(customer.data.value?.name ?? ''));
 const anonymize = guard(async () => {
   anonymizeError.value = '';

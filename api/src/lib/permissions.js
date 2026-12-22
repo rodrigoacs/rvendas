@@ -10,7 +10,7 @@ export const PERMISSIONS = [
   ['count', 'Contar no inventário'],
   ['manage_inventory', 'Abrir, fechar e cancelar inventário'],
   ['stock_adjust', 'Lançar ajuste de estoque e forçar estoque negativo'],
-  ['manage_products', 'Cadastrar, editar e unir produtos e categorias'],
+  ['manage_products', 'Cadastrar, editar e unir produtos, marcas e categorias'],
   ['view_analytics', 'Ver o painel de desempenho'],
 ].map(([code, name]) => ({ code, name }));
 

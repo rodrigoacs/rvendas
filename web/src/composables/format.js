@@ -29,6 +29,8 @@ export const withBrand = (p) =>
   !p.brand || ` ${p.name} `.toUpperCase().includes(` ${p.brand.toUpperCase()} `) ? p.name : `${p.name} ${p.brand}`;
 /** Código do item da venda com a condição de preço, quando não é à vista: "009994 · Cartão 12x". */
 export const itemCode = (item) => [item.sku, item.price_term !== 'cash' && item.price_term_name].filter(Boolean).join(' · ');
+/** Texto para comparar sem ligar para acento, maiúscula e espaço sobrando. */
+export const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
 export const fieldError = (error, field) => error?.fields?.[field];
 
 /** Hoje no formato AAAA-MM-DD, no fuso do navegador. */

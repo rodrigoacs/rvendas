@@ -154,6 +154,27 @@ describe('unir produtos', () => {
 });
 
 describe('marcas', () => {
+  it('lista com contagem e une as grafias, inclusive nos inativos; só com a permissão', async () => {
+    const make = async (sku, brand) => (await createProduct({ sku, name: sku, brand })).body.id;
+    await make('MARCA-1', 'Zincol');
+    await make('MARCA-2', 'ZINCÓL');
+    const gone = await make('MARCA-3', 'Zincol SA');
+    await make('MARCA-4', 'Zebra');
+    await admin.request(`/api/products/${gone}`, { method: 'PATCH', body: { active: false } });
+    const list = async () => (await operator.request('/api/products/brands')).body.filter((b) => b.name.startsWith('Z'));
+    assert.deepEqual((await list()).map((b) => [b.name, b.products]).sort(), [['ZINCÓL', 1], ['Zebra', 1], ['Zincol', 1]]);
+
+    const merge = (who, body) => who.request('/api/products/brands/merge', { method: 'POST', body });
+    const brands = ['Zincol', 'ZINCÓL', 'Zincol SA'];
+    assert.equal((await merge(operator, { brands, keep: 'Zincol' })).status, 403);
+    for (const bad of [{}, { brands: ['Zincol'], keep: 'Zincol' }, { brands: ['Zincol', 'Zincol'], keep: 'Zincol' }, { brands: ['Zincol', null], keep: 'Zincol' }, { brands, keep: 'Outra' }]) {
+      assert.equal((await merge(admin, bad)).status, 422);
+    }
+    assert.deepEqual((await merge(admin, { brands, keep: 'Zincol' })).body, { products: 2 });
+    assert.deepEqual((await list()).map((b) => [b.name, b.products]), [['Zebra', 1], ['Zincol', 2]]);
+    assert.equal((await admin.request(`/api/products/${gone}`)).body.brand, 'Zincol');
+  });
+
   it('filtra produtos por marca, sem marca e sem categoria', async () => {
     const category = (await admin.request('/api/categories', { method: 'POST', body: { name: 'Filtro de marca' } })).body.id;
     await createProduct({ sku: 'FILTRO-1', name: 'Com os dois', brand: 'Filtrada', category_id: category });
