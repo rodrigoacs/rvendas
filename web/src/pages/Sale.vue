@@ -2,7 +2,7 @@
 // Venda no balcão. Toda mudança vai para a API, que recalcula e devolve o pedido inteiro:
 // a tela nunca calcula total por conta própria, só o troco e o quanto falta pagar. Enquanto a API
 // responde, nada trava: a linha mostra "salvando" e o total troca quando a resposta chega (D3).
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import AddressFields from '../components/AddressFields.vue';
@@ -334,6 +334,14 @@ const itemsTitle = computed(() => {
 });
 const paid = computed(() => payments.value.reduce((t, p) => t + Math.round((parseNumber(p.amount) || 0) * 100), 0) / 100);
 const remaining = computed(() => Math.round((total.value - paid.value) * 100) / 100);
+// O total mudou (entrega, desconto, item) com o pagamento já fechado: o valor acompanha, senão a venda
+// trava pedindo a diferença. Pagamento dividido: quem absorve é o dinheiro; o resto pode já ter passado
+// na maquininha. Valor parcial digitado pela pessoa não muda.
+watch(total, (now, before) => {
+  const p = payments.value.length === 1 ? payments.value[0] : payments.value.find((x) => x.method === 'cash');
+  const amount = p && parseNumber(p.amount) + remaining.value;
+  if (paid.value === before && amount > 0) p.amount = amount.toFixed(2).replace('.', ',');
+});
 const change = (p) => {
   const r = parseNumber(p.amount_received) - parseNumber(p.amount);
   return Number.isFinite(r) && r > 0 ? r : 0;
