@@ -8,8 +8,9 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 
 // wide: ficha de um item, que traz o próprio título; o title fica só como nome acessível.
 // error: erro geral (texto, ou o erro da API sem campos marcados), sempre logo abaixo do título.
-const props = defineProps({ open: Boolean, title: { type: String, required: true }, wide: Boolean, error: [String, Object] });
-const emit = defineEmits(['close']);
+// locked: há algo por salvar; o Esc só avisa quem abriu (close), sem fechar.
+const props = defineProps({ open: Boolean, title: { type: String, required: true }, wide: Boolean, locked: Boolean, error: [String, Object] });
+const emit = defineEmits(['close', 'reopened']);
 const dialog = ref(null);
 const errorBox = ref(null);
 const message = computed(() => (typeof props.error === 'string' ? props.error : props.error && !props.error.fields ? props.error.message : ''));
@@ -24,6 +25,18 @@ function show() {
   if (!props.wide) dialog.value.querySelector(FIELD)?.focus();
 }
 
+function cancel(event) {
+  if (!props.locked) return;
+  event.preventDefault();
+  emit('close');
+}
+// No segundo Esc seguido o navegador fecha tudo sem perguntar: reabre com o que foi digitado.
+function closed() {
+  if (!props.locked || !props.open) return emit('close');
+  show();
+  emit('reopened'); // está por cima de tudo: quem abriu fecha o que ficou por baixo
+}
+
 watch(
   () => props.open,
   (open) => (open ? show() : dialog.value?.close()),
@@ -34,7 +47,7 @@ onMounted(() => props.open && show());
 </script>
 
 <template>
-  <dialog ref="dialog" class="dialog" :class="{ wide }" :aria-label="title" @close="emit('close')">
+  <dialog ref="dialog" class="dialog" :class="{ wide }" :aria-label="title" @cancel.self="cancel" @close="closed">
     <div class="header">
       <h2 v-if="!wide">{{ title }}</h2>
       <button type="button" class="link close" @click="emit('close')">Fechar</button>
