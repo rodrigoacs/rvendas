@@ -78,7 +78,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   <div class="shortcuts" role="group" aria-label="Resumo dos produtos">
     <button v-for="c in cards" :key="c.label" type="button" class="shortcut" :aria-pressed="pressed(c)" @click="pick(c)">
       <span class="label">{{ c.label }}</span>
-      <strong class="num" :class="c.tone">{{ products(list.data.value?.counts[c.count]) }}</strong>
+      <strong class="num" :class="list.data.value?.counts[c.count] ? c.tone : ''">{{ products(list.data.value?.counts[c.count]) }}</strong>
     </button>
   </div>
   <FilterBar role="search" @input="page = 1" @change="page = 1">

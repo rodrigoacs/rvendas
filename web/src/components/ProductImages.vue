@@ -73,12 +73,12 @@ function moveTo(position) {
         <button type="button" :disabled="busy" @click="input.click()">Adicionar fotos</button>
         <input ref="input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="pick" />
       </template>
+      <span v-if="images.data.value?.length === 0 && !progress" class="muted">Nenhuma foto ainda.</span>
       <span v-if="progress" class="muted" role="status">{{ progress }}</span>
     </div>
     <div v-if="failures.length" class="notice error" role="alert"><p v-for="f in failures" :key="f">{{ f }}</p></div>
     <LoadState :loading="images.loading.value && !images.data.value" :error="images.error.value" @retry="images.reload">
-      <p v-if="!images.data.value?.length" class="muted">Nenhuma foto ainda.</p>
-      <ul v-else class="photos">
+      <ul v-if="images.data.value?.length" class="photos">
         <li v-for="(image, i) in images.data.value" :key="image.id">
           <button type="button" :aria-label="`Abrir foto ${i + 1} de ${images.data.value.length}${i ? '' : ', capa'}`" @click="open(image.id)">
             <img :src="imageUrl(image.file, { thumb: true })" alt="" width="104" height="104" loading="lazy" />
@@ -152,6 +152,17 @@ function moveTo(position) {
 .photos img {
   display: block;
   border-radius: 8px;
+}
+/* Celular: quatro por linha, para o preço e o estoque aparecerem sem rolar. */
+@media (max-width: 600px) {
+  .photos {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .photos img {
+    width: 100%;
+    height: auto;
+  }
 }
 .small-photo {
   color: var(--yellow-text);

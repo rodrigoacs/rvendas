@@ -318,12 +318,14 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
 - **Login**
 - **Produtos:** busca, filtros, edição. Um selo "falta dado de envio" aparece quando falta peso ou
   medida. O campo de custo só aparece para o admin.
-- **Produto:** dados, saldo, reserva e histórico de movimentações
+- **Produto:** fotos, dados em três grupos (preço e estoque, identificação, venda online, com o nome do
+  dado de envio que falta) e histórico de movimentações. Editar e lançar estoque ficam no topo; unir e
+  excluir, que são raros, no pé
 - **Fichas e formulários em modal:** produto, cliente e venda abrem num modal por cima da lista, não
   numa tela nova; cadastrar e editar produto e cliente também. O endereço fica em `?open=<id>` (ficha)
   ou `?edit=<id|new>` (formulário), e o voltar do navegador fecha. Os endereços antigos
   (`/products/:id`, `/products/new`, `/customers/:id/edit`...) redirecionam para a lista com o
-  modal aberto. Salvar mostra a ficha do item salvo. No inventário, o nome do produto abre a ficha ali mesmo.
+  modal aberto. Salvar mostra a ficha do item salvo; sair com alterações pede confirmação. No inventário, o nome do produto abre a ficha ali mesmo.
 - **Estoque:** lançar entrada ou saída
 - **Contagem:** tela única para o celular. Tem um campo grande de código (EAN ou SKU) com foco
   automático, mostra o produto encontrado e um campo de quantidade. Enter confirma e volta para o

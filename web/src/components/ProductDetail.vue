@@ -22,8 +22,13 @@ const terms = useLoader(() => api.get('/price-terms'));
 const otherTerms = computed(() => (terms.data.value ?? []).filter((t) => t.code !== 'cash'));
 const prices = computed(() => otherTerms.value.filter((t) => product.data.value?.prices?.[t.code] != null));
 
+const SHIPPING = { weight_kg: 'peso', height_cm: 'altura', width_cm: 'largura', length_cm: 'comprimento' };
+const missingShipping = computed(() =>
+  new Intl.ListFormat('pt-BR').format(Object.keys(SHIPPING).filter((k) => product.data.value?.[k] == null).map((k) => SHIPPING[k])));
+
 // Unir: outro produto (a variação que o SIC tinha como produto à parte) vira uma condição deste.
 const merging = ref(false);
+const merges = ref(0); // a união traz as fotos do outro: recarrega a galeria
 const source = ref(null);
 const mergeTerm = ref('');
 const mergeError = ref(null);
@@ -44,6 +49,7 @@ const merge = guard(async () => {
   try {
     product.data.value = await api.post(`/products/${id}/merge`, { product_id: source.value?.id, price_term: mergeTerm.value });
     merging.value = false;
+    merges.value++;
     movements.reload();
   } catch (e) {
     mergeError.value = e;
@@ -71,38 +77,44 @@ const remove = guard(async () => {
       <div class="page-header">
         <h2>{{ withBrand(product.data.value) }} <span v-if="!product.data.value.active" class="badge canceled">inativo</span></h2>
         <div class="actions">
-          <button v-if="can('manage_products') && product.data.value.active" type="button" @click="startMerge">Unir outro produto</button>
-          <RouterLink :to="{ name: 'stock', query: { product: id } }" class="button">Lançar entrada ou saída</RouterLink>
           <RouterLink v-if="can('manage_products')" :to="{ name: 'product-edit', params: { id } }" class="button primary">Editar produto</RouterLink>
+          <RouterLink :to="{ name: 'stock', query: { product: id } }" class="button">Lançar entrada ou saída</RouterLink>
         </div>
       </div>
 
-      <section class="block">
+      <ProductImages :key="merges" :product-id="id" :name="withBrand(product.data.value)" />
+
+      <section>
+        <h3>Preço e estoque</h3>
         <dl class="facts">
           <div><dt>Estoque</dt><dd class="highlight num" :class="{ 'negative-value': product.data.value.stock < 0 }">{{ qty(product.data.value.stock, product.data.value.unit) }}</dd></div>
           <div><dt>Preço</dt><dd class="highlight num">{{ product.data.value.price === null ? 'sem\u00a0preço' : money(product.data.value.price) }}</dd></div>
           <div v-for="t in prices" :key="t.code"><dt>{{ t.name }}</dt><dd class="num">{{ money(product.data.value.prices[t.code]) }}</dd></div>
           <div v-if="can('view_cost')"><dt>Custo</dt><dd class="num">{{ money(product.data.value.cost) || 'sem custo' }}</dd></div>
-          <div><dt>SKU</dt><dd>{{ product.data.value.sku }}</dd></div>
-          <div><dt>Código de barras</dt><dd>{{ product.data.value.ean || 'não tem' }}</dd></div>
-          <div v-if="product.data.value.legacy_code"><dt>Código no ERP antigo</dt><dd>{{ product.data.value.legacy_code }}</dd></div>
-          <div><dt>Categoria</dt><dd>{{ product.data.value.category || 'sem categoria' }}</dd></div>
-          <div v-if="product.data.value.brand"><dt>Marca</dt><dd>{{ product.data.value.brand }}</dd></div>
-          <div v-if="product.data.value.ncm"><dt>NCM</dt><dd>{{ product.data.value.ncm }}</dd></div>
-          <div><dt>Estoque mínimo</dt><dd>{{ product.data.value.min_stock == null ? 'Não definido' : qty(product.data.value.min_stock, product.data.value.unit) }}</dd></div>
-          <div><dt>Reserva do balcão</dt><dd>{{ qty(product.data.value.counter_reserve, product.data.value.unit) }}</dd></div>
-          <div>
-            <dt>Venda online</dt>
-            <dd>
-              <template v-if="product.data.value.sell_online">Sim, disponível {{ qty(product.data.value.available_online, product.data.value.unit) }}</template>
-              <template v-else>Não</template>
-              <span v-if="product.data.value.missing_shipping_data" class="badge missing">falta dado de envio</span>
-            </dd>
-          </div>
+          <div><dt>Estoque mínimo</dt><dd>{{ product.data.value.min_stock == null ? 'não definido' : qty(product.data.value.min_stock, product.data.value.unit) }}</dd></div>
         </dl>
       </section>
 
-      <ProductImages :product-id="id" :name="withBrand(product.data.value)" />
+      <section>
+        <h3>Identificação</h3>
+        <dl class="facts">
+          <div><dt>SKU</dt><dd>{{ product.data.value.sku }}</dd></div>
+          <div><dt>Código de barras</dt><dd>{{ product.data.value.ean || 'não tem' }}</dd></div>
+          <div><dt>Marca</dt><dd>{{ product.data.value.brand || 'sem marca' }}</dd></div>
+          <div><dt>Categoria</dt><dd>{{ product.data.value.category || 'sem categoria' }}</dd></div>
+          <div v-if="product.data.value.ncm"><dt>NCM</dt><dd>{{ product.data.value.ncm }}</dd></div>
+          <div v-if="product.data.value.legacy_code"><dt>Código no ERP antigo</dt><dd>{{ product.data.value.legacy_code }}</dd></div>
+        </dl>
+      </section>
+
+      <section>
+        <h3>Venda online</h3>
+        <dl class="facts">
+          <div><dt>À venda</dt><dd>{{ product.data.value.sell_online ? `Sim, disponível ${qty(product.data.value.available_online, product.data.value.unit)}` : 'Não' }}</dd></div>
+          <div><dt>Reserva do balcão</dt><dd>{{ qty(product.data.value.counter_reserve, product.data.value.unit) }}</dd></div>
+          <div v-if="missingShipping" class="wide"><dt>Falta para o envio</dt><dd class="missing-data">{{ missingShipping }}</dd></div>
+        </dl>
+      </section>
 
       <p v-if="can('view_analytics')"><RouterLink :to="{ name: 'performance', query: { product_id: id, from: 'all' } }">Ver vendas deste produto no Desempenho</RouterLink></p>
       <h3>Movimentações de estoque</h3>
@@ -134,8 +146,10 @@ const remove = guard(async () => {
         <Pagination :page="movements.data.value?.page" :per-page="movements.data.value?.per_page" :total="movements.data.value?.total" @go="(p) => (page = p)" />
       </LoadState>
 
-      <div v-if="isAdmin && product.data.value.active">
-        <button type="button" class="danger quiet" @click="(deleteError = null), (deleting = true)">Excluir este produto</button>
+      <!-- O que é raro fica no pé, longe do dia a dia. -->
+      <div v-if="product.data.value.active" class="actions rare">
+        <button v-if="can('manage_products')" type="button" @click="startMerge">Unir outro produto</button>
+        <button v-if="isAdmin" type="button" class="danger quiet" @click="(deleteError = null), (deleting = true)">Excluir este produto</button>
       </div>
     </template>
   </LoadState>
@@ -176,5 +190,24 @@ const remove = guard(async () => {
 .highlight {
   font-size: 1.3rem;
   font-weight: 700;
+}
+.missing-data {
+  color: var(--yellow-text);
+}
+section {
+  margin-bottom: var(--space-4);
+}
+.rare {
+  justify-content: space-between;
+  margin-top: var(--space-4);
+}
+@media (max-width: 700px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Sem recuo: alinha com o título e a data cabe numa linha. */
+  table[data-stack] tr {
+    padding-inline: 0;
+  }
 }
 </style>
