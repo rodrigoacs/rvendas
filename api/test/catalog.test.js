@@ -184,6 +184,10 @@ describe('marcas', () => {
     assert.deepEqual(await skus('brand=Filtrada'), ['FILTRO-1', 'FILTRO-3']);
     assert.deepEqual(await skus('missing_brand=true'), ['FILTRO-2']);
     assert.deepEqual(await skus('missing_category=true'), ['FILTRO-3']);
+    for (const filter of ['missing_brand', 'missing_category']) {
+      const { counts, total } = (await operator.request(`/api/products?${filter}=true`)).body;
+      assert.equal(counts[filter], total);
+    }
   });
 });
 

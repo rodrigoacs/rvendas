@@ -39,7 +39,7 @@ function query() {
 const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () => [{ ...filters }, page.value], delay: 250 });
 
 // Cartões do topo, entre os ativos: o total, o saldo (com, sem, negativo) e o que pede ação
-// (contar, repor, completar o custo). Tocar filtra a lista; tocar de novo, ou em Ativos, limpa.
+// (contar, repor, completar custo, marca e categoria). Tocar filtra a lista; tocar de novo, ou em Ativos, limpa.
 const STOCK = [
   { value: 'positive', label: 'Com estoque', option: 'Com estoque' },
   { value: 'zero', label: 'Sem estoque', option: 'Sem estoque' },
@@ -51,12 +51,16 @@ const CARDS = [
   { label: 'Nunca contado', field: 'shortcut', value: 'never_counted', count: 'never_counted' },
   { label: 'Repor', field: 'shortcut', value: 'below_min', count: 'below_min', tone: 'warn' },
   { label: 'Sem custo', field: 'shortcut', value: 'missing_cost', count: 'missing_cost', tone: 'bad', cost: true },
+  { label: 'Sem marca', field: 'brand', value: NONE, count: 'missing_brand' },
+  { label: 'Sem categoria', field: 'category_id', value: NONE, count: 'missing_category' },
 ];
 const cards = computed(() => CARDS.filter((c) => !c.cost || can('view_cost')));
 const products = (n) => (n == null ? '–' : n.toLocaleString('pt-BR')); // o rótulo do cartão já diz o que conta
-const pressed = (c) => !filters.inactive && (c.field ? filters[c.field] === c.value : !filters.shortcut && !filters.stock);
+const pressed = (c) => !filters.inactive && (c.field ? filters[c.field] === c.value : !CARDS.some((x) => x.field && filters[x.field] === x.value));
 function pick(c) {
   const on = c.field && filters[c.field] !== c.value;
+  // Um cartão por vez; a marca ou a categoria escolhida no filtro continua valendo.
+  for (const k of ['brand', 'category_id']) if (filters[k] === NONE) filters[k] = '';
   Object.assign(filters, { shortcut: '', stock: '', inactive: false }, on ? { [c.field]: c.value } : {});
   page.value = 1;
 }
@@ -151,8 +155,8 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 /* Cartões lado a lado: rótulo pequeno e o número em destaque, na cor do que pede ação. */
 .shortcuts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); /* os nove numa linha só no computador do balcão */
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 .shortcut {
@@ -160,7 +164,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-2);
   border: 2px solid transparent;
   border-radius: var(--radius);
   background: var(--surface);
@@ -202,10 +206,10 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 .bad {
   color: var(--error);
 }
-/* Celular: quatro cartões por linha, menores; o resumo não empurra a lista para longe. */
+/* Celular: três cartões por linha, menores; o resumo não empurra a lista para longe. */
 @media (max-width: 600px) {
   .shortcuts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-2);
   }
   .shortcut {

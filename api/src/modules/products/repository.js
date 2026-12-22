@@ -93,6 +93,8 @@ export async function counts(db) {
             count(*) FILTER (WHERE ${STOCK.zero}) AS stock_zero,
             count(*) FILTER (WHERE ${STOCK.negative}) AS stock_negative,
             count(*) FILTER (WHERE ${NEVER_COUNTED}) AS never_counted,
+            count(*) FILTER (WHERE p.brand IS NULL) AS missing_brand,
+            count(*) FILTER (WHERE p.category_id IS NULL) AS missing_category,
             count(*) AS active
        FROM products p JOIN stock_levels s ON s.product_id = p.id
       WHERE p.active`,
