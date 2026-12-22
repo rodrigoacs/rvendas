@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '../api/client.js';
+import { api, imageUrl } from '../api/client.js';
 import DetailDialog from '../components/DetailDialog.vue';
 import FilterBar from '../components/FilterBar.vue';
 import ProductDetail from '../components/ProductDetail.vue';
@@ -129,8 +129,14 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
         <tbody>
           <tr v-for="p in list.data.value?.items" :key="p.id" class="clickable" @click="router.push({ name: 'product', params: { id: p.id } })">
             <td>
-              <RouterLink :to="{ name: 'product', params: { id: p.id } }" class="name" @click.stop>{{ withBrand(p) }}</RouterLink><br />
-              <small class="muted">{{ p.sku }}<template v-if="p.ean"> · {{ p.ean }}</template></small>
+              <div class="with-photo">
+                <img v-if="p.image" :src="imageUrl(p.image, { thumb: true })" alt="" width="44" height="44" loading="lazy" />
+                <span v-else class="no-photo" aria-hidden="true"></span>
+                <div>
+                  <RouterLink :to="{ name: 'product', params: { id: p.id } }" class="name" @click.stop>{{ withBrand(p) }}</RouterLink><br />
+                  <small class="muted">{{ p.sku }}<template v-if="p.ean"> · {{ p.ean }}</template></small>
+                </div>
+              </div>
             </td>
             <td class="wide-only">{{ p.category ?? '—' }}</td>
             <!-- Selos só nas exceções, junto do número que explicam. -->
@@ -227,6 +233,21 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   .filters .pick select {
     max-width: none;
   }
+}
+.with-photo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.with-photo img,
+.no-photo {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.no-photo {
+  background: var(--table-header); /* guarda o lugar: os nomes ficam alinhados com ou sem foto */
 }
 .name {
   color: var(--text);

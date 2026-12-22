@@ -6,6 +6,9 @@ RUN npm ci --omit=dev
 COPY migrations ./migrations
 COPY scripts ./scripts
 COPY src ./src
+# Fotos dos produtos: o volume do compose herda este dono.
+ENV IMAGES_DIR=/data/images
+RUN mkdir -p /data/images && chown node /data/images
 USER node
 EXPOSE 3000
 # Aplica as migrations pendentes antes de subir.

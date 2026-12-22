@@ -7,6 +7,9 @@
 
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import pg from 'pg';
 
 async function withMaintenanceDb(url, fn) {
@@ -32,6 +35,8 @@ export async function startApp() {
   const url = new URL(maintenanceUrl);
   url.pathname = `/${name}`;
   process.env.DATABASE_URL = url.toString();
+  const imagesDir = await mkdtemp(join(tmpdir(), 'rvendas-images-'));
+  process.env.IMAGES_DIR = imagesDir;
 
   const { pool } = await import('../src/db/pool.js');
   const { applyMigrations } = await import('../src/db/migrations.js');
@@ -83,6 +88,7 @@ export async function startApp() {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     await pool.end();
+    await rm(imagesDir, { recursive: true, force: true });
     await withMaintenanceDb(maintenanceUrl, (c) =>
       c.query(`DROP DATABASE IF EXISTS ${pg.escapeIdentifier(name)} WITH (FORCE)`),
     );

@@ -23,15 +23,19 @@ export function onUnauthenticated(fn) {
 /** Endereço de um recurso da API com parâmetros, para link direto (ex.: baixar um CSV). */
 export const apiUrl = (path, params = {}) => `/api${path}?${new URLSearchParams(params)}`;
 
+/** Endereço da foto de um produto, inteira ou em miniatura. */
+export const imageUrl = (file, { thumb = false } = {}) => `/api/images/${file}${thumb ? '-thumb' : ''}.jpg`;
+
 async function request(method, path, body) {
+  const isFile = body instanceof Blob; // foto: o corpo é o próprio arquivo
   let response;
   const started = performance.now();
   try {
     response = await fetch(`/api${path}`, {
       method,
       credentials: 'include',
-      headers: body === undefined ? {} : { 'content-type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? {} : { 'content-type': isFile ? body.type : 'application/json' },
+      body: body === undefined || isFile ? body : JSON.stringify(body),
     });
     handleTiming(performance.now() - started);
   } catch {

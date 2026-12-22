@@ -10,6 +10,7 @@ export const COLUMNS = [
 // basta para o catálogo de uma loja (milhares de itens). Se ficar lento, troque por uma tabela de saldos.
 const select = (extras = '') => `
   SELECT p.*, c.name AS category, s.stock, s.available_online${extras},
+         (SELECT i.file FROM product_images i WHERE i.product_id = p.id ORDER BY i.position, i.id LIMIT 1) AS image,
          (p.weight_kg IS NULL OR p.height_cm IS NULL OR p.width_cm IS NULL OR p.length_cm IS NULL)
            AS missing_shipping_data
     FROM products p
@@ -134,7 +135,8 @@ export async function savePrices(db, productId, prices) {
 
 /**
  * Tira `sourceId` de linha porque ele passou a ser uma condição de `targetId`: a contagem do
- * inventário aberto e o saldo de estoque vão para o produto que fica (o saldo por dois ajustes).
+ * inventário aberto, as fotos (depois das que ele já tem) e o saldo de estoque vão para o produto que
+ * fica (o saldo por dois ajustes).
  * Vendas e movimentações antigas continuam no produto que saiu. Devolve false se a contagem não
  * pôde ir (o outro produto já tinha sido contado).
  */
@@ -159,6 +161,13 @@ export async function retireInto(db, sourceId, targetId, userId) {
       [sourceId, targetId, -stock, reason, userId, stock],
     );
   }
+  await db.query(
+    `UPDATE product_images i SET product_id = $2,
+            position = i.position + (SELECT coalesce(max(position), 0) FROM product_images WHERE product_id = $2)
+      WHERE i.product_id = $1
+        AND NOT EXISTS (SELECT 1 FROM product_images x WHERE x.product_id = $2 AND x.source_hash = i.source_hash)`,
+    [sourceId, targetId],
+  );
   await db.query('UPDATE products SET legacy_code = NULL, active = false WHERE id = $1', [sourceId]);
   return !left.length;
 }

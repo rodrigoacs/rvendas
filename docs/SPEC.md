@@ -106,6 +106,10 @@ O schema completo está em `api/migrations/001_init.sql`. Pontos principais:
 - Para marcar `sell_online = true`, o produto precisa ter preço, peso, altura, largura e
   comprimento. Sem isso a API retorna 422, listando os campos que faltam.
 - Excluir produto é sempre lógico (`active = false`). Produto com movimentação nunca é apagado.
+- **Fotos** (`product_images`): quantas quiser, a primeira é a capa. JPG, PNG ou WebP até 20 MB; a API
+  guarda em JPG com até 1600 px no lado maior, mais uma miniatura de 320 px. O arquivo fica no disco
+  (`IMAGES_DIR`, um volume do Docker), fora do banco e do backup dele. O endereço é público e sorteado,
+  para os marketplaces buscarem a foto. A mesma foto não entra duas vezes no mesmo produto.
 
 **Estoque**
 - Saída que deixaria o saldo negativo é recusada (409), a não ser que o admin envie `force: true`.
@@ -262,6 +266,10 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 | GET | /api/products/brands | logado | Marcas dos produtos ativos, com a contagem |
 | POST | /api/products/brands/merge | admin | Unir marcas `{ brands: [...], keep }`: todos os produtos delas ficam com `keep` (uma da lista); devolve quantos mudaram |
 | GET | /api/products/:id | logado | Detalhe com saldo e `prices` por condição |
+| GET/POST | /api/products/:id/images | logado / admin | Listar / enviar foto (o corpo é o arquivo) |
+| PUT | /api/products/:id/images/order | admin | Mudar a ordem: `{ ids: [...] }` com todas; a primeira é a capa |
+| DELETE | /api/products/:id/images/:image_id | admin | Excluir foto |
+| GET | /api/images/:file.jpg | público | A foto; `:file-thumb.jpg` é a miniatura |
 | GET | /api/products/code/:code | logado | Busca exata por EAN ou SKU (para a contagem e a venda) |
 | POST | /api/products | admin | Criar; `prices: { condição: preço }` para as condições além do à vista |
 | PATCH | /api/products/:id | admin | Editar; em `prices`, valor null apaga o preço da condição |

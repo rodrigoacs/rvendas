@@ -19,6 +19,9 @@ services:
     env_file: ./api/.env
     environment:
       COOKIE_SECURE: "true"
+    # Fotos dos produtos: ficam fora do banco e do container, um volume por ambiente.
+    volumes:
+      - images:/data/images
     # host.docker.internal = o servidor, onde roda o PostgreSQL.
     extra_hosts:
       - host.docker.internal:host-gateway
@@ -35,6 +38,9 @@ services:
       interna:
       proxy:
         aliases: ["${WEB_ALIAS:-rvendas-web}"]
+
+volumes:
+  images:
 
 networks:
   interna:

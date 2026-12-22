@@ -5,6 +5,7 @@ import AppDialog from '../components/AppDialog.vue';
 import Autocomplete from '../components/Autocomplete.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
+import ProductImages from '../components/ProductImages.vue';
 import Pagination from '../components/Pagination.vue';
 import { MOVEMENT_TYPES, dateTime, fieldError, money, quantity as qty, withBrand } from '../composables/format.js';
 import { useBusy } from '../composables/useBusy.js';
@@ -100,6 +101,8 @@ const remove = guard(async () => {
           </div>
         </dl>
       </section>
+
+      <ProductImages :product-id="id" :name="withBrand(product.data.value)" />
 
       <p v-if="can('view_analytics')"><RouterLink :to="{ name: 'performance', query: { product_id: id, from: 'all' } }">Ver vendas deste produto no Desempenho</RouterLink></p>
       <h3>Movimentações de estoque</h3>

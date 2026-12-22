@@ -144,3 +144,6 @@ CLAUDE.md
 
 # Arquivos do ERP antigo (dados pessoais de clientes, não versionar)
 old/
+
+# Fotos dos produtos no ambiente local
+api/images/
