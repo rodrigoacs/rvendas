@@ -7,6 +7,7 @@ import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 import AppDialog from './AppDialog.vue';
+import AppNotice from './AppNotice.vue';
 import LoadState from './LoadState.vue';
 
 const { productId, name } = defineProps({ productId: { type: String, required: true }, name: { type: String, required: true } });
@@ -70,19 +71,19 @@ function moveTo(position) {
     <div class="title">
       <h3 id="images-title">Fotos</h3>
       <template v-if="can('manage_products')">
-        <button type="button" :disabled="busy" @click="input.click()">Adicionar fotos</button>
+        <UButton :disabled="busy" @click="input.click()">Adicionar fotos</UButton>
         <input ref="input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="pick" />
       </template>
       <span v-if="images.data.value?.length === 0 && !progress" class="muted">Nenhuma foto ainda.</span>
       <span v-if="progress" class="muted" role="status">{{ progress }}</span>
     </div>
-    <div v-if="failures.length" class="notice error" role="alert"><p v-for="f in failures" :key="f">{{ f }}</p></div>
+    <AppNotice v-if="failures.length" type="error" role="alert"><p v-for="f in failures" :key="f">{{ f }}</p></AppNotice>
     <LoadState :loading="images.loading.value && !images.data.value" :error="images.error.value" @retry="images.reload">
       <ul v-if="images.data.value?.length" class="photos">
         <li v-for="(image, i) in images.data.value" :key="image.id">
-          <button type="button" :aria-label="`Abrir foto ${i + 1} de ${images.data.value.length}${i ? '' : ', capa'}`" @click="open(image.id)">
+          <UButton :aria-label="`Abrir foto ${i + 1} de ${images.data.value.length}${i ? '' : ', capa'}`" @click="open(image.id)">
             <img :src="imageUrl(image.file, { thumb: true })" alt="" width="104" height="104" loading="lazy" />
-          </button>
+          </UButton>
           <small v-if="!i" class="muted">Capa</small>
           <small v-if="small(image)" class="small-photo">Pequena</small>
         </li>
@@ -95,20 +96,20 @@ function moveTo(position) {
         <p class="muted num">{{ current.width }} × {{ current.height }} px<template v-if="small(current)">. Pequena: o Mercado Livre pede pelo menos 500 × 500.</template></p>
         <template v-if="can('manage_products') && !confirming">
           <div v-if="images.data.value.length > 1" class="actions">
-            <button type="button" :disabled="busy || !index" @click="moveTo(0)">Usar como capa</button>
-            <button type="button" :disabled="busy || !index" @click="moveTo(index - 1)">Mover para antes</button>
-            <button type="button" :disabled="busy || index === images.data.value.length - 1" @click="moveTo(index + 1)">Mover para depois</button>
+            <UButton :disabled="busy || !index" @click="moveTo(0)">Usar como capa</UButton>
+            <UButton :disabled="busy || !index" @click="moveTo(index - 1)">Mover para antes</UButton>
+            <UButton :disabled="busy || index === images.data.value.length - 1" @click="moveTo(index + 1)">Mover para depois</UButton>
           </div>
         </template>
         <p v-if="confirming">Excluir esta foto? Não dá para desfazer.</p>
         <div class="dialog-footer">
           <template v-if="confirming">
-            <button type="button" @click="confirming = false">Voltar</button>
-            <button type="button" class="danger" :disabled="busy" @click="(confirming = false), change(() => api.delete(`${path}/${current.id}`))">Excluir a foto</button>
+            <UButton @click="confirming = false">Voltar</UButton>
+            <UButton color="error" :disabled="busy" @click="(confirming = false), change(() => api.delete(`${path}/${current.id}`))">Excluir a foto</UButton>
           </template>
           <template v-else>
-            <button v-if="can('manage_products')" type="button" class="danger quiet" @click="confirming = true">Excluir foto</button>
-            <button type="button" @click="openId = null">Fechar</button>
+            <UButton v-if="can('manage_products')" color="error" variant="ghost" @click="confirming = true">Excluir foto</UButton>
+            <UButton @click="openId = null">Fechar</UButton>
           </template>
         </div>
       </template>

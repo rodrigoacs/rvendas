@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
+import AppBadge from './AppBadge.vue';
 import AppDialog from '../components/AppDialog.vue';
+import AppSelect from './AppSelect.vue';
 import Autocomplete from '../components/Autocomplete.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
@@ -20,6 +22,10 @@ const page = ref(1);
 const movements = useLoader(() => api.get(`/stock/movements?product_id=${id}&per_page=20&page=${page.value}`), { watchSource: () => page.value });
 const terms = useLoader(() => api.get('/price-terms'));
 const otherTerms = computed(() => (terms.data.value ?? []).filter((t) => t.code !== 'cash'));
+const termOptions = computed(() => otherTerms.value.map((t) => {
+  const taken = product.data.value?.prices?.[t.code] != null;
+  return { value: t.code, label: taken ? `${t.name} (já tem preço)` : t.name, disabled: taken };
+}));
 const prices = computed(() => otherTerms.value.filter((t) => product.data.value?.prices?.[t.code] != null));
 
 const SHIPPING = { weight_kg: 'peso', height_cm: 'altura', width_cm: 'largura', length_cm: 'comprimento' };
@@ -75,10 +81,10 @@ const remove = guard(async () => {
   <LoadState :loading="product.loading.value && !product.data.value" :error="product.error.value" @retry="product.reload">
     <template v-if="product.data.value">
       <div class="page-header">
-        <h2>{{ withBrand(product.data.value) }} <span v-if="!product.data.value.active" class="badge canceled">inativo</span></h2>
+        <h2>{{ withBrand(product.data.value) }} <AppBadge v-if="!product.data.value.active" status="canceled">inativo</AppBadge></h2>
         <div class="actions">
-          <RouterLink v-if="can('manage_products')" :to="{ name: 'product-edit', params: { id } }" class="button primary">Editar produto</RouterLink>
-          <RouterLink :to="{ name: 'stock', query: { product: id } }" class="button">Lançar entrada ou saída</RouterLink>
+          <UButton v-if="can('manage_products')" :to="{ name: 'product-edit', params: { id } }" color="primary" variant="solid">Editar produto</UButton>
+          <UButton :to="{ name: 'stock', query: { product: id } }">Lançar entrada ou saída</UButton>
         </div>
       </div>
 
@@ -131,7 +137,7 @@ const remove = guard(async () => {
             <tbody>
               <tr v-for="m in movements.data.value?.items" :key="m.id">
                 <td>{{ dateTime(m.created_at) }}</td>
-                <td>{{ MOVEMENT_TYPES[m.type] }}<span v-if="m.forced" class="badge negative">sem estoque</span></td>
+                <td>{{ MOVEMENT_TYPES[m.type] }}<AppBadge v-if="m.forced" status="negative">sem estoque</AppBadge></td>
                 <td class="right" :class="{ 'negative-value': m.quantity < 0 }">{{ m.quantity > 0 ? '+' : '' }}{{ qty(m.quantity) }}</td>
                 <td class="wide-only">{{ m.user }}</td>
                 <td>
@@ -148,8 +154,8 @@ const remove = guard(async () => {
 
       <!-- O que é raro fica no pé, longe do dia a dia. -->
       <div v-if="product.data.value.active" class="actions rare">
-        <button v-if="can('manage_products')" type="button" @click="startMerge">Unir outro produto</button>
-        <button v-if="isAdmin" type="button" class="danger quiet" @click="(deleteError = null), (deleting = true)">Excluir este produto</button>
+        <UButton v-if="can('manage_products')" @click="startMerge">Unir outro produto</UButton>
+        <UButton v-if="isAdmin" color="error" variant="ghost" @click="(deleteError = null), (deleting = true)">Excluir este produto</UButton>
       </div>
     </template>
   </LoadState>
@@ -157,8 +163,8 @@ const remove = guard(async () => {
   <AppDialog :open="deleting" title="Excluir este produto?" :error="deleteError" @close="deleting = false">
     <p>{{ withBrand(product.data.value) }} sai da lista, da venda e da contagem. As vendas e movimentações antigas continuam registradas. Para trazer de volta, filtre por Inativos em Produtos e marque Produto ativo.</p>
     <div class="dialog-footer">
-      <button type="button" @click="deleting = false">Voltar</button>
-      <button type="button" class="danger" :disabled="busy" @click="remove">Excluir o produto</button>
+      <UButton @click="deleting = false">Voltar</UButton>
+      <UButton color="error" :disabled="busy" @click="remove">Excluir o produto</UButton>
     </div>
   </AppDialog>
 
@@ -171,16 +177,11 @@ const remove = guard(async () => {
       <p v-if="source" class="muted">Escolhido: {{ withBrand(source) }} ({{ source.sku }}), {{ money(source.price) || 'sem preço' }}</p>
       <p v-if="fieldError(mergeError, 'product_id')" class="error" role="alert">{{ fieldError(mergeError, 'product_id') }}</p>
       <FormField v-slot="f" label="Vira a condição" :error="fieldError(mergeError, 'price_term')">
-        <select :id="f.id" v-model="mergeTerm" :aria-invalid="f.invalid" :aria-describedby="f.describedby">
-          <option value="" disabled>Escolha</option>
-          <option v-for="t in otherTerms" :key="t.code" :value="t.code" :disabled="product.data.value?.prices?.[t.code] != null">
-            {{ t.name }}{{ product.data.value?.prices?.[t.code] != null ? ' (já tem preço)' : '' }}
-          </option>
-        </select>
+        <AppSelect :id="f.id" v-model="mergeTerm" :items="termOptions" placeholder="Escolha" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
       <div class="dialog-footer">
-        <button type="button" @click="merging = false">Cancelar</button>
-        <button type="submit" class="primary" :disabled="busy || !source || !mergeTerm">Unir produto</button>
+        <UButton @click="merging = false">Cancelar</UButton>
+        <UButton type="submit" color="primary" variant="solid" :disabled="busy || !source || !mergeTerm">Unir produto</UButton>
       </div>
     </form>
   </AppDialog>

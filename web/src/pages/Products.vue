@@ -2,6 +2,9 @@
 import { computed, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, imageUrl } from '../api/client.js';
+import AppBadge from '../components/AppBadge.vue';
+import AppCheckbox from '../components/AppCheckbox.vue';
+import AppSelect from '../components/AppSelect.vue';
 import DetailDialog from '../components/DetailDialog.vue';
 import FilterBar from '../components/FilterBar.vue';
 import ProductDetail from '../components/ProductDetail.vue';
@@ -19,6 +22,14 @@ const categories = useLoader(() => api.get('/categories'));
 const brands = useLoader(() => api.get('/products/brands'));
 // Opção "sem" dos selects. Só um espaço: nenhuma marca é assim, porque a API apara o texto.
 const NONE = ' ';
+const categoryOptions = computed(() => [
+  { value: '', label: 'Todas as categorias' }, { value: NONE, label: 'Sem categoria' },
+  ...(categories.data.value ?? []).map((c) => ({ value: c.id, label: c.name })),
+]);
+const brandOptions = computed(() => [
+  { value: '', label: 'Todas as marcas' }, { value: NONE, label: 'Sem marca' },
+  ...(brands.data.value ?? []).map((b) => ({ value: b.name, label: b.name })),
+]);
 // ?brand= vem da tela de Marcas. ?shortcut= vem do "O que fazer agora" do Desempenho, já com a lista filtrada.
 const filters = reactive({ q: '', category_id: '', brand, stock: '', shortcut, missing_shipping_data: false, inactive: false });
 const page = ref(1);
@@ -45,6 +56,7 @@ const STOCK = [
   { value: 'zero', label: 'Sem estoque', option: 'Sem estoque' },
   { value: 'negative', label: 'Negativo', option: 'Estoque negativo', tone: 'bad' },
 ];
+const STOCK_OPTIONS = [{ value: '', label: 'Qualquer estoque' }, ...STOCK.map((s) => ({ value: s.value, label: s.option }))];
 const CARDS = [
   { label: 'Ativos', count: 'active' },
   ...STOCK.map((s) => ({ ...s, field: 'stock', count: `stock_${s.value}` })),
@@ -72,47 +84,36 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 <template>
   <div class="page-header">
     <h1>Produtos</h1>
-    <RouterLink v-if="can('manage_products')" :to="{ name: 'product-new' }" class="button primary">Cadastrar produto</RouterLink>
+    <UButton v-if="can('manage_products')" :to="{ name: 'product-new' }" color="primary" variant="solid">Cadastrar produto</UButton>
   </div>
   <!-- Resumo no topo: total, saldo e o que pede ação. Tocar filtra a lista. -->
   <div class="shortcuts" role="group" aria-label="Resumo dos produtos">
-    <button v-for="c in cards" :key="c.label" type="button" class="shortcut" :aria-pressed="pressed(c)" @click="pick(c)">
+    <UButton v-for="c in cards" :key="c.label" class="shortcut" :aria-pressed="pressed(c)" @click="pick(c)">
       <span class="label">{{ c.label }}</span>
       <strong class="num" :class="list.data.value?.counts[c.count] ? c.tone : ''">{{ products(list.data.value?.counts[c.count]) }}</strong>
-    </button>
+    </UButton>
   </div>
   <FilterBar role="search" @input="page = 1" @change="page = 1">
     <template #main>
-      <div class="field search search-icon">
+      <div class="field search">
         <label for="p-q" class="visually-hidden">Buscar produto</label>
-        <input id="p-q" v-model="filters.q" type="search" placeholder="Nome, SKU ou código de barras" />
+        <UInput id="p-q" icon="i-lucide-search" v-model="filters.q" type="search" placeholder="Nome, SKU ou código de barras" />
       </div>
     </template>
     <div class="field pick">
       <label for="p-cat" class="visually-hidden">Categoria</label>
-      <select id="p-cat" v-model="filters.category_id">
-        <option value="">Todas as categorias</option>
-        <option :value="NONE">Sem categoria</option>
-        <option v-for="c in categories.data.value" :key="c.id" :value="c.id">{{ c.name }}</option>
-      </select>
+      <AppSelect id="p-cat" v-model="filters.category_id" :items="categoryOptions" />
     </div>
     <div class="field pick">
       <label for="p-brand" class="visually-hidden">Marca</label>
-      <select id="p-brand" v-model="filters.brand">
-        <option value="">Todas as marcas</option>
-        <option :value="NONE">Sem marca</option>
-        <option v-for="b in brands.data.value" :key="b.name" :value="b.name">{{ b.name }}</option>
-      </select>
+      <AppSelect id="p-brand" v-model="filters.brand" :items="brandOptions" />
     </div>
     <div class="field pick">
       <label for="p-stock" class="visually-hidden">Estoque</label>
-      <select id="p-stock" v-model="filters.stock">
-        <option value="">Qualquer estoque</option>
-        <option v-for="s in STOCK" :key="s.value" :value="s.value">{{ s.option }}</option>
-      </select>
+      <AppSelect id="p-stock" v-model="filters.stock" :items="STOCK_OPTIONS" />
     </div>
-    <label class="check"><input v-model="filters.inactive" type="checkbox" @change="filters.shortcut = ''" /> Inativos</label>
-    <label class="check"><input v-model="filters.missing_shipping_data" type="checkbox" /> Falta dado de envio</label>
+    <AppCheckbox v-model="filters.inactive" @change="filters.shortcut = ''">Inativos</AppCheckbox>
+    <AppCheckbox v-model="filters.missing_shipping_data">Falta dado de envio</AppCheckbox>
   </FilterBar>
   <LoadState
     :loading="list.loading.value && !list.data.value"
@@ -141,9 +142,9 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
             <td class="wide-only">{{ p.category ?? '—' }}</td>
             <!-- Selos só nas exceções, junto do número que explicam. -->
             <td class="right stock">
-              <span v-if="!p.active" class="badge">inativo</span>
-              <span v-if="missingCost(p)" class="badge canceled">sem custo</span>
-              <span v-if="belowMin(p)" class="badge open">abaixo do mínimo</span>
+              <AppBadge v-if="!p.active">inativo</AppBadge>
+              <AppBadge v-if="missingCost(p)" status="canceled">sem custo</AppBadge>
+              <AppBadge v-if="belowMin(p)" status="open">abaixo do mínimo</AppBadge>
               <span :class="{ 'negative-value': p.stock < 0 }">{{ qty(p.stock, p.unit) }}</span>
             </td>
             <td class="right">{{ p.price === null ? 'sem\u00a0preço' : money(p.price) }}</td>
@@ -184,13 +185,12 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
     flex-basis: 22rem; /* o texto de exemplo cabe inteiro; as caixas de marcar descem juntas */
   }
 }
-/* Selects na largura do texto: a busca fica com o resto da faixa. */
+/* Listas com largura fixa: a busca fica com o resto da faixa e nada anda ao escolher. */
 .filters .pick {
-  flex: 0 0 auto;
+  flex: 0 0 11.7rem;
 }
-.filters .pick select {
-  min-width: 11rem; /* marca curta não encolhe o campo ao escolher */
-  max-width: 14rem; /* nome de marca comprido não empurra a busca */
+.filters .pick:first-child {
+  flex-basis: 12.5rem; /* "Todas as categorias" inteiro */
 }
 .shortcut:hover {
   background: var(--surface);
@@ -228,12 +228,9 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   .shortcut strong {
     font-size: 1rem;
   }
-  .filters .pick {
+  .filters .pick,
+  .filters .pick:first-child {
     flex: 1 1 10rem;
-  }
-  .filters .pick select {
-    min-width: 0;
-    max-width: none;
   }
 }
 .with-photo {

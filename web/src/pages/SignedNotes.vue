@@ -2,6 +2,7 @@
 import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import AppSelect from '../components/AppSelect.vue';
 import BranchFilter from '../components/BranchFilter.vue';
 import DetailDialog from '../components/DetailDialog.vue';
 import FilterBar from '../components/FilterBar.vue';
@@ -17,6 +18,7 @@ const route = useRoute();
 const { isAdmin } = useSession();
 // ?q= vem da ficha do cliente ("N notas em aberto").
 const filters = reactive({ q: route.query.q ?? '', status: 'open', branch_id: '' });
+const STATUSES = [{ value: 'open', label: 'Em aberto' }, { value: 'paid', label: 'Quitadas' }, { value: 'all', label: 'Todas' }];
 const page = ref(1);
 const list = useLoader(
   () => api.get(`/signed-notes?${new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), page: page.value })}`),
@@ -31,13 +33,11 @@ const open = (n) => router.replace({ query: { open: n.id } });
   </div>
   <FilterBar role="search">
     <template #main>
-      <div class="field"><label for="f-q">Cliente ou nº da venda</label><input id="f-q" v-model="filters.q" type="search" @input="page = 1" /></div>
+      <div class="field"><label for="f-q">Cliente ou nº da venda</label><UInput id="f-q" v-model="filters.q" type="search" @input="page = 1" /></div>
     </template>
     <div class="field">
       <label for="f-status">Situação</label>
-      <select id="f-status" v-model="filters.status" @change="page = 1">
-        <option value="open">Em aberto</option><option value="paid">Quitadas</option><option value="all">Todas</option>
-      </select>
+      <AppSelect id="f-status" v-model="filters.status" :items="STATUSES" @change="page = 1" />
     </div>
     <BranchFilter v-if="isAdmin" v-model="filters.branch_id" @change="page = 1" />
   </FilterBar>

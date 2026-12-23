@@ -2,7 +2,7 @@
 // As cores são os tokens de src/style.css, ligados ao Nuxt UI em src/nuxt-bridge.css.
 // Altura mínima de 44px (--target) em botão, campo e opção de lista.
 
-const FOCUS = 'outline-primary outline-offset-2 focus-visible:outline-3';
+const FOCUS = 'outline-primary outline-offset-2 focus-visible:outline-solid focus-visible:outline-3';
 const FIELD = [
   'min-h-(--target) px-2 py-1 text-base/[1.35] text-default outline-primary focus-visible:ring-accented',
   'aria-invalid:ring-2 aria-invalid:ring-error disabled:bg-(--bg) disabled:opacity-100',
@@ -57,7 +57,7 @@ export default {
     itemLabel: 'whitespace-normal',
   }),
   checkbox: always({ root: CHOICE_ROOT, base: CHOICE_BASE, label: CHOICE_LABEL, icon: 'size-4.5' }),
-  radioGroup: always({ legend: 'text-base/[1.35] font-semibold', item: CHOICE_ROOT, base: `${CHOICE_BASE} rounded-full`, label: CHOICE_LABEL }),
+  radioGroup: always({ fieldset: 'gap-x-6 gap-y-0', legend: 'text-base/[1.35] font-semibold', item: CHOICE_ROOT, base: `${CHOICE_BASE} rounded-full`, label: CHOICE_LABEL }),
   badge: {
     compoundVariants: [
       { class: 'rounded-full px-2 py-0 text-[0.8rem]/normal font-semibold whitespace-nowrap' },

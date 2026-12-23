@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
+import AppCheckbox from '../components/AppCheckbox.vue';
+import AppNotice from '../components/AppNotice.vue';
 import Autocomplete from '../components/Autocomplete.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
@@ -15,6 +17,11 @@ const { can } = useSession();
 const product = ref(null);
 if (route.query.product) api.get(`/products/${route.query.product}`).then((p) => (product.value = p)).catch(() => {});
 
+const types = computed(() => [
+  { value: 'in', label: 'Entrada (chegou mercadoria)' },
+  { value: 'out', label: 'Saída (perda, quebra, uso)' },
+  ...(can('stock_adjust') ? [{ value: 'adjustment', label: 'Ajuste (corrige um lançamento errado)' }] : []),
+]);
 const form = ref({ type: 'in', quantity: '', reason: '', force: false });
 const error = ref(null);
 const ok = ref('');
@@ -42,36 +49,31 @@ const post = guard(async () => {
 
   <form class="block-box form" novalidate @submit.prevent="post">
     <p class="muted">Chegada de mercadoria, perda, quebra ou uso interno. Venda baixa o estoque sozinha; não lance aqui.</p>
-    <p v-if="ok" class="notice ok" role="status">{{ ok }}</p>
-    <p v-if="error && !error.fields" class="notice error" role="alert">{{ error.message }}</p>
+    <AppNotice v-if="ok" type="ok" role="status">{{ ok }}</AppNotice>
+    <AppNotice v-if="error && !error.fields" type="error" role="alert">{{ error.message }}</AppNotice>
 
     <div v-if="product" class="chosen">
       <p><strong>{{ product.name }}</strong><br /><span class="muted">{{ product.sku }} · estoque atual {{ qty(product.stock, product.unit) }}</span></p>
-      <button type="button" class="link" @click="product = null">Trocar produto</button>
+      <UButton variant="link" @click="product = null">Trocar produto</UButton>
     </div>
     <Autocomplete v-else label="Produto" path="/products" placeholder="Nome, SKU ou código de barras" @select="(p) => ((product = p), (ok = ''))">
       <template #default="{ item }">{{ item.name }} <span class="muted">{{ item.sku }} · estoque {{ qty(item.stock, item.unit) }}</span></template>
     </Autocomplete>
 
-    <fieldset class="types">
-      <legend>Tipo</legend>
-      <label class="check"><input v-model="form.type" type="radio" value="in" /> Entrada (chegou mercadoria)</label>
-      <label class="check"><input v-model="form.type" type="radio" value="out" /> Saída (perda, quebra, uso)</label>
-      <label v-if="can('stock_adjust')" class="check"><input v-model="form.type" type="radio" value="adjustment" /> Ajuste (corrige um lançamento errado)</label>
-    </fieldset>
+    <URadioGroup v-model="form.type" legend="Tipo" :items="types" orientation="horizontal" class="types" />
 
     <div class="grid">
       <FormField v-slot="f" :label="form.type === 'adjustment' ? 'Quantidade (negativa para diminuir)' : 'Quantidade'" :error="e(error, 'quantity')">
-        <input :id="f.id" v-model="form.quantity" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+        <UInput :id="f.id" v-model="form.quantity" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
       <FormField v-slot="f" :label="needsReason ? 'Motivo' : 'Motivo (opcional)'" :error="e(error, 'reason')">
-        <input :id="f.id" v-model="form.reason" :placeholder="form.type === 'in' ? 'Ex.: nota 1234 do fornecedor' : ''" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+        <UInput :id="f.id" v-model="form.reason" :placeholder="form.type === 'in' ? 'Ex.: nota 1234 do fornecedor' : ''" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
       </FormField>
     </div>
-    <label v-if="can('stock_adjust') && form.type === 'out'" class="check"><input v-model="form.force" type="checkbox" /> Permitir estoque negativo (exige motivo)</label>
-    <p v-if="e(error, 'product_id')" class="notice error">Escolha o produto.</p>
+    <AppCheckbox v-if="can('stock_adjust') && form.type === 'out'" v-model="form.force">Permitir estoque negativo (exige motivo)</AppCheckbox>
+    <AppNotice v-if="e(error, 'product_id')" type="error">Escolha o produto.</AppNotice>
     <div class="action-bar">
-      <button type="submit" class="primary" :disabled="busy || !product || form.quantity === ''">{{ busy ? 'Lançando...' : `Lançar ${MOVEMENT_TYPES[form.type].toLowerCase()}` }}</button>
+      <UButton type="submit" color="primary" variant="solid" :disabled="busy || !product || form.quantity === ''">{{ busy ? 'Lançando...' : `Lançar ${MOVEMENT_TYPES[form.type].toLowerCase()}` }}</UButton>
     </div>
   </form>
 
@@ -120,15 +122,6 @@ const post = guard(async () => {
   margin: 0;
 }
 .types {
-  border: none;
-  padding: 0;
-  margin: 0 0 var(--space-3);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-}
-.types legend {
-  font-weight: 600;
-  margin-bottom: var(--space-1);
+  margin-bottom: var(--space-3);
 }
 </style>

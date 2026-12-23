@@ -22,11 +22,11 @@ const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR');
   <p class="muted note">Vendas importadas do sistema antigo, só para consulta: sem forma de pagamento e fora do fechamento de caixa.</p>
   <FilterBar role="search">
     <template #main>
-      <div class="field search"><label for="l-customer">Cliente</label><input id="l-customer" v-model="filters.customer" type="search" @input="page = 1" /></div>
+      <div class="field search"><label for="l-customer">Cliente</label><UInput id="l-customer" v-model="filters.customer" type="search" @input="page = 1" /></div>
     </template>
-    <div class="field"><label for="l-number">Nº no sistema antigo</label><input id="l-number" v-model="filters.number" inputmode="numeric" @input="page = 1" /></div>
-    <div class="field"><label for="l-from">De</label><input id="l-from" v-model="filters.from" type="date" @change="page = 1" /></div>
-    <div class="field"><label for="l-to">Até</label><input id="l-to" v-model="filters.to" type="date" @change="page = 1" /></div>
+    <div class="field"><label for="l-number">Nº no sistema antigo</label><UInput id="l-number" v-model="filters.number" inputmode="numeric" @input="page = 1" /></div>
+    <div class="field"><label for="l-from">De</label><UInput id="l-from" v-model="filters.from" type="date" @change="page = 1" /></div>
+    <div class="field"><label for="l-to">Até</label><UInput id="l-to" v-model="filters.to" type="date" @change="page = 1" /></div>
   </FilterBar>
   <LoadState
     :loading="list.loading.value && !list.data.value"

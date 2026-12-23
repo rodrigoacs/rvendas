@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
+import AppBadge from './AppBadge.vue';
 import AppDialog from '../components/AppDialog.vue';
+import AppNotice from './AppNotice.vue';
 import CustomerDialog from '../components/CustomerDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
@@ -71,16 +73,15 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
   <LoadState :loading="order.loading.value && !order.data.value" :error="order.error.value" @retry="order.reload">
     <template v-if="order.data.value">
       <div class="page-header">
-        <h2>Venda nº {{ order.data.value.number }} <span class="badge" :class="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</span></h2>
+        <h2>Venda nº {{ order.data.value.number }} <AppBadge :status="order.data.value.status">{{ ORDER_STATUS[order.data.value.status] }}</AppBadge></h2>
         <div class="actions">
-          <RouterLink :to="{ name: 'receipt', params: { id }, query: { format: 'a4' } }" class="button" target="_blank">Notinha A4</RouterLink>
-          <RouterLink
+          <UButton :to="{ name: 'receipt', params: { id }, query: { format: 'a4' } }" target="_blank">Notinha A4</UButton>
+          <UButton
             :to="{ name: 'receipt', params: { id }, query: { format: '80mm' } }"
-            class="button"
-            :class="{ primary: order.data.value.status !== 'open', finish: order.data.value.status !== 'open' }"
+            v-bind="order.data.value.status === 'open' ? {} : { color: 'finish', variant: 'solid' }"
             target="_blank"
-          >Notinha 80mm</RouterLink>
-          <RouterLink v-if="order.data.value.status === 'open'" :to="{ name: 'sale-order', params: { id } }" class="button primary">Continuar a venda</RouterLink>
+          >Notinha 80mm</UButton>
+          <UButton v-if="order.data.value.status === 'open'" :to="{ name: 'sale-order', params: { id } }" color="primary" variant="solid">Continuar a venda</UButton>
         </div>
       </div>
 
@@ -94,7 +95,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
               <template v-if="order.data.value.customer?.address"><br /><small>{{ addressLine(order.data.value.customer.address) }}</small></template>
               <template v-if="order.data.value.customer?.document"><br /><small class="muted num">{{ document(order.data.value.customer.document) }}</small></template>
               <template v-if="order.data.value.customer_changed_at"><br /><small class="muted">Trocado em {{ dateTime(order.data.value.customer_changed_at) }} por {{ order.data.value.customer_changed_by_name }}</small></template>
-              <template v-if="canChangeCustomer"><br /><button type="button" class="link" @click="(customerError = null), (customerOpen = true)">Trocar cliente</button></template>
+              <template v-if="canChangeCustomer"><br /><UButton variant="link" @click="(customerError = null), (customerOpen = true)">Trocar cliente</UButton></template>
             </dd>
           </div>
           <div><dt>Vendedor</dt><dd>{{ order.data.value.seller }}</dd></div>
@@ -168,14 +169,14 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
               <template v-if="order.data.value.margin.margin_percent !== null"> ({{ order.data.value.margin.margin_percent.toLocaleString('pt-BR') }}%)</template>
             </dd>
           </dl>
-          <p v-if="order.data.value.margin.missing_cost" class="notice warning">Há item sem custo cadastrado: a margem real é menor do que a mostrada.</p>
+          <AppNotice v-if="order.data.value.margin.missing_cost" type="warning">Há item sem custo cadastrado: a margem real é menor do que a mostrada.</AppNotice>
         </section>
       </div>
 
       <!-- Ação rara e destrutiva: no pé da ficha, longe da impressão da notinha. -->
       <div class="destructive-actions">
-        <button v-if="canCancel" type="button" class="danger quiet" @click="canceling = true">Cancelar esta venda</button>
-        <button v-if="isAdmin" type="button" class="danger quiet" @click="deleting = true">Excluir esta venda</button>
+        <UButton v-if="canCancel" color="error" variant="ghost" @click="canceling = true">Cancelar esta venda</UButton>
+        <UButton v-if="isAdmin" color="error" variant="ghost" @click="deleting = true">Excluir esta venda</UButton>
       </div>
 
       <CustomerDialog
@@ -191,11 +192,11 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
         <form @submit.prevent="remove">
           <p>A venda some das listas, do fechamento de caixa e do painel.<template v-if="order.data.value.status === 'completed'"> Os produtos voltam para o estoque.</template> A exclusão fica registrada com o seu nome.</p>
           <FormField v-slot="f" label="Motivo" :error="deleteError">
-            <input :id="f.id" v-model="deleteReason" required :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            <UInput :id="f.id" v-model="deleteReason" required :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
           </FormField>
           <div class="dialog-footer">
-            <button type="button" @click="deleting = false">Voltar</button>
-            <button type="submit" class="danger" :disabled="busy">Excluir a venda</button>
+            <UButton @click="deleting = false">Voltar</UButton>
+            <UButton type="submit" color="error" :disabled="busy">Excluir a venda</UButton>
           </div>
         </form>
       </AppDialog>
@@ -205,11 +206,11 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
           <p v-if="order.data.value.status === 'completed'">Os produtos voltam para o estoque. O cancelamento fica registrado com o seu nome.</p>
           <p v-else>A venda ainda não foi finalizada, então o estoque não muda.</p>
           <FormField v-slot="f" :label="order.data.value.status === 'completed' ? 'Motivo' : 'Motivo (opcional)'" :error="error">
-            <input :id="f.id" v-model="reason" :required="order.data.value.status === 'completed'" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            <UInput :id="f.id" v-model="reason" :required="order.data.value.status === 'completed'" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
           </FormField>
           <div class="dialog-footer">
-            <button type="button" @click="canceling = false">Voltar</button>
-            <button type="submit" class="danger" :disabled="busy">Cancelar a venda</button>
+            <UButton @click="canceling = false">Voltar</UButton>
+            <UButton type="submit" color="error" :disabled="busy">Cancelar a venda</UButton>
           </div>
         </form>
       </AppDialog>

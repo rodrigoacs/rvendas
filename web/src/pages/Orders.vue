@@ -2,6 +2,8 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import AppBadge from '../components/AppBadge.vue';
+import AppSelect from '../components/AppSelect.vue';
 import BranchFilter from '../components/BranchFilter.vue';
 import DetailDialog from '../components/DetailDialog.vue';
 import FilterBar from '../components/FilterBar.vue';
@@ -21,6 +23,11 @@ const tabs = [['RVendas', undefined], ['Sistema antigo', 'legacy']];
 const { isAdmin } = useSession();
 const filters = reactive({ q: '', status: '', from: '', to: '', branch_id: '', payment: '' });
 const methods = useLoader(() => api.get('/payment-methods'));
+const STATUSES = [
+  { value: '', label: 'Todas' }, { value: 'open', label: 'Em aberto' },
+  { value: 'completed', label: 'Finalizadas' }, { value: 'canceled', label: 'Canceladas' },
+];
+const methodOptions = computed(() => [{ value: '', label: 'Todos' }, ...(methods.data.value ?? []).map((m) => ({ value: m.code, label: m.name }))]);
 
 const { period, pick: pickPeriod, name: periodName } = usePeriods(filters);
 Object.assign(filters, { from: PERIODS[0].from(), to: PERIODS[0].to() });
@@ -59,38 +66,33 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
     <h1>Vendas</h1>
     <div class="actions">
       <RouterLink :to="closing" class="head-link" target="_blank">Fechamento de caixa</RouterLink>
-      <RouterLink :to="{ name: 'sale' }" class="button primary">Nova venda</RouterLink>
+      <UButton :to="{ name: 'sale' }" color="primary" variant="solid">Nova venda</UButton>
     </div>
   </div>
   <div class="tab-strip" role="group" aria-label="Origem das vendas">
-    <button v-for="[label, tab] in tabs" :key="label" type="button" :aria-pressed="route.query.tab === tab" @click="router.replace({ query: { tab } })">{{ label }}</button>
+    <UButton v-for="[label, tab] in tabs" :key="label" variant="tab" :aria-pressed="route.query.tab === tab" @click="router.replace({ query: { tab } })">{{ label }}</UButton>
   </div>
   <LegacySales v-if="legacy" />
   <template v-else>
   <FilterBar role="search" collapsed>
     <template #main>
-      <div class="field search search-icon">
+      <div class="field search">
         <label for="f-q" class="visually-hidden">Buscar venda</label>
-        <input id="f-q" v-model="filters.q" type="search" placeholder="Nº, cliente, CPF/CNPJ ou valor" />
+        <UInput id="f-q" icon="i-lucide-search" v-model="filters.q" type="search" placeholder="Nº, cliente, CPF/CNPJ ou valor" />
       </div>
       <div class="segmented periods" role="group" aria-label="Período">
-        <button v-for="p in PERIODS" :key="p.label" type="button" :aria-pressed="period === p" @click="pickPeriod(p)">{{ p.label }}</button>
+        <UButton v-for="p in PERIODS" :key="p.label" variant="segment" :aria-pressed="period === p" @click="pickPeriod(p)">{{ p.label }}</UButton>
       </div>
     </template>
     <div class="field">
       <label for="f-status">Situação</label>
-      <select id="f-status" v-model="filters.status">
-        <option value="">Todas</option><option value="open">Em aberto</option><option value="completed">Finalizadas</option><option value="canceled">Canceladas</option>
-      </select>
+      <AppSelect id="f-status" v-model="filters.status" :items="STATUSES" />
     </div>
-    <div class="field"><label for="f-from">De</label><input id="f-from" v-model="filters.from" type="date" :data-uncounted="period ? '' : undefined" /></div>
-    <div class="field"><label for="f-to">Até</label><input id="f-to" v-model="filters.to" type="date" :data-uncounted="period ? '' : undefined" /></div>
+    <div class="field"><label for="f-from">De</label><UInput id="f-from" v-model="filters.from" type="date" :data-uncounted="period ? '' : undefined" /></div>
+    <div class="field"><label for="f-to">Até</label><UInput id="f-to" v-model="filters.to" type="date" :data-uncounted="period ? '' : undefined" /></div>
     <div class="field">
       <label for="f-payment">Pagamento</label>
-      <select id="f-payment" v-model="filters.payment">
-        <option value="">Todos</option>
-        <option v-for="m in methods.data.value" :key="m.code" :value="m.code">{{ m.name }}</option>
-      </select>
+      <AppSelect id="f-payment" v-model="filters.payment" :items="methodOptions" />
     </div>
     <BranchFilter v-if="isAdmin" v-model="filters.branch_id" />
   </FilterBar>
@@ -119,7 +121,7 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
               <td v-if="several('seller')" class="wide-only">{{ o.seller }}</td>
               <td v-if="isAdmin && several('branch')" class="wide-only">{{ o.branch }}</td>
               <td class="wide-only">{{ o.payments }}</td>
-              <td><span v-if="STATUS_TAG[o.status]" class="badge" :class="o.status">{{ STATUS_TAG[o.status] }}</span></td>
+              <td><AppBadge v-if="STATUS_TAG[o.status]" :status="o.status">{{ STATUS_TAG[o.status] }}</AppBadge></td>
               <td class="right num total">{{ money(o.total) }}</td>
             </tr>
           </tbody>
@@ -132,9 +134,9 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
       </p>
     </div>
     <p v-if="items.length < (list.data.value?.total ?? 0)" class="load-more">
-      <button type="button" :disabled="list.loading.value" @click="page++">
+      <UButton :disabled="list.loading.value" @click="page++">
         {{ list.loading.value ? 'Carregando...' : `Carregar mais (${list.data.value.total - items.length})` }}
-      </button>
+      </UButton>
     </p>
   </LoadState>
   </template>

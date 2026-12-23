@@ -10,5 +10,5 @@ defineProps({ status: String });
 </script>
 
 <template>
-  <UBadge :color="COLORS[status] ?? 'neutral'"><slot /></UBadge>
+  <UBadge class="badge" :color="COLORS[status] ?? 'neutral'"><slot /></UBadge>
 </template>

@@ -5,6 +5,7 @@
 import { computed } from 'vue';
 import { apiUrl } from '../api/client.js';
 import { money, quantity as qty, withBrand } from '../composables/format.js';
+import AppSelect from './AppSelect.vue';
 import LoadState from './LoadState.vue';
 
 const props = defineProps({
@@ -14,6 +15,7 @@ const props = defineProps({
 const list = defineModel('list', { type: String, default: 'below_min' });
 const idleDays = defineModel('idleDays', { type: Number, default: 90 });
 
+const IDLE_DAYS = [30, 60, 90, 180, 365].map((n) => ({ value: n, label: `${n} dias` }));
 const d = computed(() => props.state.data.value);
 const s = computed(() => d.value?.summary);
 const int = new Intl.NumberFormat('pt-BR');
@@ -65,22 +67,20 @@ const perDay = (p) => qty(Math.round((Number(p.sold_30) / 30) * 10) / 10, p.unit
       </dl>
 
       <div class="tabs segmented" role="group" aria-label="Lista">
-        <button v-for="t in TABS" :key="t.key" type="button" :aria-pressed="list === t.key" @click="list = t.key">
+        <UButton v-for="t in TABS" :key="t.key" variant="segment" :aria-pressed="list === t.key" @click="list = t.key">
           {{ t.label }} <span class="count num">{{ int.format(t.count) }}</span>
-        </button>
+        </UButton>
       </div>
 
       <div class="table-head">
         <div v-if="list === 'idle'" class="field inline-box">
           <label for="idle-days">Sem venda há</label>
-          <select id="idle-days" :value="idleDays" @change="idleDays = Number($event.target.value)">
-            <option v-for="n in [30, 60, 90, 180, 365]" :key="n" :value="n">{{ n }} dias</option>
-          </select>
+          <AppSelect id="idle-days" v-model="idleDays" class="days" :items="IDLE_DAYS" />
         </div>
         <p v-else class="muted">
           {{ list === 'below_min' ? 'Estoque no mínimo ou abaixo dele, o que mais falta primeiro.' : 'Pelo ritmo dos últimos 30 dias, o que acaba primeiro vem antes.' }}
         </p>
-        <a v-if="rows.length" :href="csv" class="button" download>Exportar lista completa</a>
+        <UButton v-if="rows.length" :href="csv" external download>Exportar lista completa</UButton>
       </div>
 
       <p v-if="!rows.length" class="block-box empty muted">{{ empty }}</p>
@@ -166,6 +166,9 @@ const perDay = (p) => qty(Math.round((Number(p.sold_30) / 30) * 10) / 10, p.unit
   align-items: center;
   gap: var(--space-2);
   margin: 0;
+}
+.inline-box :deep(.days) {
+  width: 8rem;
 }
 .inline-box label {
   margin: 0;

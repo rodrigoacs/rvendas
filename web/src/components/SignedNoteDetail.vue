@@ -2,7 +2,9 @@
 // Ficha de uma nota assinada: quanto falta, receber uma parte (ou tudo) e o histórico de recebimentos.
 import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
+import AppBadge from './AppBadge.vue';
 import AppDialog from './AppDialog.vue';
+import AppSelect from './AppSelect.vue';
 import FormField from './FormField.vue';
 import LoadState from './LoadState.vue';
 import { dateTime, decimal, fieldError, money } from '../composables/format.js';
@@ -17,6 +19,7 @@ const note = useLoader(() => api.get(`/signed-notes/${id}`));
 // Recebe no caixa da loja de quem está no balcão; forma que gera outra dívida não serve.
 const methods = useLoader(async () =>
   (await api.get(`/payment-methods?branch_id=${user.value.branch_id}`)).filter((m) => m.active && !m.requires_customer));
+const methodOptions = computed(() => (methods.data.value ?? []).map((m) => ({ value: m.code, label: m.name })));
 
 const form = ref({ amount: '', method: 'cash' });
 const error = ref(null);
@@ -56,9 +59,9 @@ const paidOff = computed(() => note.data.value?.balance === 0);
   <LoadState :loading="note.loading.value && !note.data.value" :error="note.error.value" @retry="note.reload">
     <template v-if="note.data.value">
       <div class="page-header">
-        <h2>Nota da venda nº {{ note.data.value.number }} <span class="badge" :class="paidOff ? 'completed' : 'open'">{{ paidOff ? 'quitada' : 'em aberto' }}</span></h2>
+        <h2>Nota da venda nº {{ note.data.value.number }} <AppBadge :status="paidOff ? 'completed' : 'open'">{{ paidOff ? 'quitada' : 'em aberto' }}</AppBadge></h2>
         <div class="actions">
-          <RouterLink :to="{ name: 'order', params: { id: note.data.value.order_id } }" class="button">Ver a venda</RouterLink>
+          <UButton :to="{ name: 'order', params: { id: note.data.value.order_id } }">Ver a venda</UButton>
         </div>
       </div>
 
@@ -76,17 +79,15 @@ const paidOff = computed(() => note.data.value?.balance === 0);
         <h3>Receber</h3>
         <div class="grid">
           <FormField v-slot="f" label="Valor" :error="fieldError(error, 'amount')" :hint="`Em branco, recebe tudo (${money(note.data.value.balance)})`">
-            <input :id="f.id" v-model="form.amount" inputmode="decimal" :placeholder="decimal(note.data.value.balance)" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            <UInput :id="f.id" v-model="form.amount" inputmode="decimal" :placeholder="decimal(note.data.value.balance)" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
           </FormField>
           <FormField v-slot="f" label="Forma de pagamento" :error="fieldError(error, 'method')">
-            <select :id="f.id" v-model="form.method" required :aria-invalid="f.invalid" :aria-describedby="f.describedby">
-              <option v-for="m in methods.data.value" :key="m.code" :value="m.code">{{ m.name }}</option>
-            </select>
+            <AppSelect :id="f.id" v-model="form.method" :items="methodOptions" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
           </FormField>
         </div>
         <p v-if="error && !error.fields" class="error" role="alert">{{ error.message }}</p>
         <div class="dialog-footer">
-          <button type="submit" class="primary" :disabled="saving">Receber</button>
+          <UButton type="submit" color="primary" variant="solid" :disabled="saving">Receber</UButton>
         </div>
       </form>
 
@@ -106,7 +107,7 @@ const paidOff = computed(() => note.data.value?.balance === 0);
                   <template v-else>{{ money(p.amount) }}</template>
                 </td>
                 <td v-if="can('cancel_sale')" class="right">
-                  <button v-if="!p.canceled_at" type="button" class="link" @click="undoing = p">Estornar</button>
+                  <UButton v-if="!p.canceled_at" variant="link" @click="undoing = p">Estornar</UButton>
                 </td>
               </tr>
             </tbody>
@@ -118,8 +119,8 @@ const paidOff = computed(() => note.data.value?.balance === 0);
         <div v-if="undoing">
           <p>{{ money(undoing.amount) }} em {{ undoing.method_name }}, de {{ dateTime(undoing.received_at) }}, volta a faltar na nota. O estorno fica registrado com o seu nome.</p>
           <div class="dialog-footer">
-            <button type="button" @click="undoing = null">Voltar</button>
-            <button type="button" class="danger" :disabled="undoBusy" @click="undo">Estornar recebimento</button>
+            <UButton @click="undoing = null">Voltar</UButton>
+            <UButton color="error" :disabled="undoBusy" @click="undo">Estornar recebimento</UButton>
           </div>
         </div>
       </AppDialog>
