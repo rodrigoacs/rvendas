@@ -23,42 +23,12 @@ onBeforeUnmount(() => {
 });
 
 const state = computed(() => {
-  if (!online.value || failed.value) return { key: 'off', text: 'Sem conexão' };
+  if (!online.value || failed.value) return { color: 'error', text: 'Sem conexão' };
   const avg = times.value.reduce((a, b) => a + b, 0) / (times.value.length || 1);
-  return times.value.length && avg > 1000 ? { key: 'slow', text: 'Lento' } : { key: 'on', text: 'Online' };
+  return times.value.length && avg > 1000 ? { color: 'warning', text: 'Lento' } : { color: 'success', text: 'Online' };
 });
 </script>
 
 <template>
-  <span class="connection" :class="state.key" role="status">
-    <span class="dot" aria-hidden="true" />{{ state.text }}
-  </span>
+  <UBadge :color="state.color" role="status">{{ state.text }}</UBadge>
 </template>
-
-<style scoped>
-.connection {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  font-size: 0.88rem;
-  color: var(--text-muted);
-}
-.dot {
-  width: 0.5em;
-  height: 0.5em;
-  border-radius: 50%;
-  background: var(--ok);
-}
-/* O texto diz o estado; a cor do ponto só reforça. Sem conexão e lento ficam com o texto escuro. */
-.slow,
-.off {
-  color: var(--text);
-  font-weight: 600;
-}
-.slow .dot {
-  background: var(--yellow-border);
-}
-.off .dot {
-  background: var(--error);
-}
-</style>

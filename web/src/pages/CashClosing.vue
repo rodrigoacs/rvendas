@@ -210,6 +210,7 @@ td {
 }
 /* Nome de cliente ou forma de pagamento comprida quebra em vez de empurrar a folha. */
 .orders td {
+  font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
 .signatures {

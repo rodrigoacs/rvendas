@@ -191,7 +191,7 @@ async function send() {
 /* Nome escolhido: preenchido em preto, como o item atual do menu, e não só pela cor (aria-pressed). */
 .person {
   background: var(--surface);
-  color: var(--text);
+  color: var(--text-soft);
   flex-direction: column;
   gap: 0;
   min-height: 3.5rem;
@@ -210,8 +210,8 @@ async function send() {
   font-size: 0.765rem;
 }
 .person[aria-pressed='true'] {
-  background: var(--menu-current-bg);
-  color: var(--menu-current-text);
+  background: var(--plate);
+  color: var(--on-plate);
 }
 .credentials {
   margin: 0;

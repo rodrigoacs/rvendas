@@ -788,9 +788,7 @@ const cancel = guard(async () => {
   margin: 0;
 }
 .entry :deep(input[type='search']) {
-  font-size: 1.2rem;
-  min-height: 52px;
-  border: 2px solid var(--text);
+  min-height: max(40px, var(--target));
 }
 @media (hover: hover) {
   .entry :deep(input[type='search']) {
@@ -808,14 +806,14 @@ const cancel = guard(async () => {
 .span-all {
   grid-column: 1 / -1;
 }
-/* Mesmo bloco do QuantityStepper: fundo cinza, sem borda, cantos de controle. */
+/* Rótulo e campo num bloco só, com o contorno dos campos. */
 .picker {
   display: flex;
   align-items: center;
   min-width: 0;
   padding-left: var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--tint-light);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 .picker:focus-within {
   outline: 2px solid var(--tint);
@@ -825,7 +823,7 @@ const cancel = guard(async () => {
   margin: 0;
   font-size: 0.8rem;
   font-weight: 400;
-  color: var(--on-tint-light); /* 6,3:1; o --text-muted dava 4,48:1 no cinza */
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .picker :deep([role='combobox']) {
@@ -863,13 +861,6 @@ const cancel = guard(async () => {
   font-size: 0.82rem;
   text-align: right;
 }
-/* No computador com mouse, a mesma altura de 40px do stepper. */
-@media (min-width: 900px) and (hover: hover) {
-  .picker :deep([role='combobox']),
-  .picker :deep(input) {
-    min-height: 40px;
-  }
-}
 /* Celular: marca e condição, de texto longo, uma por linha; preço e desconto continuam lado a lado. */
 @media (max-width: 700px) {
   .options .picker:has([role='combobox']) {
@@ -883,6 +874,7 @@ const cancel = guard(async () => {
 /* Itens: um grupo branco com "3 itens · 6 unidades" no topo e uma linha por item. */
 .items-card {
   background: var(--surface);
+  box-shadow: var(--card-line);
   border-radius: var(--radius);
   margin-bottom: var(--space-3);
 }
@@ -915,7 +907,7 @@ const cancel = guard(async () => {
   align-items: center;
   gap: var(--space-1) var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  border-top: 0.5px solid var(--border-light);
+  border-top: 1px solid var(--border-light);
 }
 .item-main {
   display: flex;
@@ -925,6 +917,7 @@ const cancel = guard(async () => {
   min-width: 0;
   min-height: var(--target);
   padding: var(--space-1) 0;
+  border: none;
   background: none;
   color: var(--text);
   font-weight: 400;
@@ -972,6 +965,7 @@ const cancel = guard(async () => {
   font-size: 0.82rem;
 }
 .item-total {
+  color: var(--text);
   text-align: right;
 }
 .item-qty {
@@ -1004,6 +998,7 @@ const cancel = guard(async () => {
 }
 .notes[open] {
   background: var(--surface);
+  box-shadow: var(--card-line);
   border-radius: var(--radius);
   padding: 0 var(--space-3) var(--space-3);
 }
@@ -1017,7 +1012,7 @@ const cancel = guard(async () => {
   color: var(--text-muted);
 }
 .total-big {
-  font-size: 2.6rem;
+  font-size: 2.25rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -1067,9 +1062,8 @@ const cancel = guard(async () => {
 }
 .method-big {
   grid-column: span 3;
-  min-height: 60px;
-  font-size: 1.1rem;
-  border-color: transparent;
+  min-height: 56px;
+  font-size: 1rem;
   background: var(--primary-light);
   color: var(--primary);
 }
@@ -1090,12 +1084,7 @@ const cancel = guard(async () => {
 }
 .method-small {
   grid-column: span 2;
-  font-size: 0.88rem;
-}
-@media (min-width: 1100px) and (hover: hover) {
-  .method-small {
-    min-height: 40px;
-  }
+  min-height: max(44px, var(--target));
 }
 
 /* Pagamentos lançados: forma e valor numa linha, como na notinha. */
@@ -1176,8 +1165,8 @@ const cancel = guard(async () => {
   color: var(--yellow-text);
 }
 .complete {
-  min-height: 56px;
-  font-size: 1.15rem;
+  min-height: 44px;
+  font-size: 1rem;
   gap: var(--space-2);
 }
 .force {
@@ -1212,7 +1201,7 @@ const cancel = guard(async () => {
     margin: var(--space-3) calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
     padding: var(--space-2) var(--space-3);
     background: var(--surface);
-    border-top: 0.5px solid var(--bar-border);
+    border-top: 1px solid var(--bar-border);
   }
   .mobile-total p {
     margin: 0;
@@ -1228,8 +1217,7 @@ const cancel = guard(async () => {
   }
   .mobile-total .to-billing {
     min-width: 8rem;
-    min-height: 48px;
-    font-size: 1.1rem;
+    font-size: 1rem;
   }
   @media (max-width: 899px) {
     .mobile-total {
@@ -1257,6 +1245,7 @@ const cancel = guard(async () => {
   .entry {
     order: -1;
     background: none;
+    box-shadow: none;
     padding: 0;
   }
   .sale-head {
@@ -1276,6 +1265,7 @@ const cancel = guard(async () => {
   }
   .items-card {
     background: none;
+    box-shadow: none;
   }
   .items-title {
     padding: var(--space-1) 0 var(--space-2);
@@ -1286,6 +1276,7 @@ const cancel = guard(async () => {
   .item {
     grid-template-columns: auto minmax(0, 1fr) auto;
     background: var(--surface);
+    box-shadow: var(--card-line);
     border: none;
     border-radius: var(--radius);
     padding: var(--space-2) var(--space-1) var(--space-3) var(--space-3);

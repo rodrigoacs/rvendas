@@ -1,44 +1,32 @@
 /*
- * RVendas, back-office de loja de material de construção. Visual de app da Apple (HIG), escolha
- * do dono em 16/12/2026, no lugar da paleta marinho e carmim com a Inter:
- * - Botão, campo, lista de escolha, caixa de marcar, selo e aviso são do Nuxt UI (dez/2026). Os tokens
- *   moram aqui; nuxt-bridge.css os liga ao Nuxt UI e ../nuxt-ui-theme.js dá tamanho, canto e cor de
- *   cada componente. Este arquivo entra na camada base: classe do Tailwind e CSS scoped vencem.
- * - Fonte do sistema: San Francisco no iPhone e no Mac, Segoe no Windows, Roboto no Android.
- *   Nada para baixar e números tabulares em todas. Escala de texto: corpo 17px (HIG), título da
- *   tela 27px (as pranchas de docs/ux-leis.md), título 22px, cabeçalho 17px em semibold, notas 13px.
- * - Fundo agrupado (#f2f2f7) com grupos brancos, como os Ajustes do iPhone. Separadores finos.
- * - Destaque em chumbo #6c6f73, escolha do dono em 16/12/2026 (no lugar do azul): botões comuns,
- *   links e foco. O item atual do menu é preto (--plate), para não se confundir com botão.
- * - Azul-marinho da marca RVendas #1e2a4f (--primary, 14:1 com branco), cor fixa em toda loja
- *   (decisão do dono em 19/12/2026, no lugar do azul royal e das cores por loja): só no botão que
- *   conclui (color="finish": Entrar, Receber, Finalizar, Imprimir notinha). O hover sai do color-mix.
- * - Laranja da marca #f28c1e (--brand-accent, 6,9:1 sobre --plate): só nas teclas da barra de
- *   atalhos, sobre o painel escuro. Não serve para texto no branco (2,5:1).
- * - Chumbo sobre cinza claro não passa (4,3:1), então os botões
- *   tingidos usam um chumbo mais escuro (#55585c) no texto. Como o chumbo é quase o cinza do
- *   texto secundário, o que é tocável se separa pela forma: link sublinhado, botão com fundo.
- * - Botões: o principal preenchido em chumbo; os outros "tingidos" (fundo cinza claro, texto chumbo escuro).
- * - Vermelho só para erro e ação destrutiva (#d70015, o vermelho de alto contraste do iOS);
- *   verde de concluído #1f7a35 (o verde do iOS, #248a3d, dá 4,4:1 no branco e não passa).
- * - Barra do topo e barra de abas translúcidas (material da HIG): as duas únicas com desfoque.
- * - Alvos de 44px. Cantos de 12px nos grupos e 10px nos controles. Sombra só em folha e balão.
- * - Painel de desempenho: o topo é um painel escuro (#1d1d1f) com as variações em verde e
- *   vermelho de modo escuro do iOS, sempre com sinal e seta. A curva ABC usa três tons de chumbo.
- * Contrastes conferidos (WCAG AA): texto/branco 16,8:1, texto/fundo 15,1:1, secundário/branco
- * 5,1:1, secundário/fundo 4,5:1, branco/chumbo 5,1:1, chumbo/branco 5,1:1, chumbo/fundo 4,5:1,
- * chumbo escuro/tingido 6,3:1 (5,9:1 no toque),
- * erro/branco 5,4:1, erro/fundo-erro 4,7:1, ok/branco 5,4:1, ok/fundo-ok 4,8:1, borda de
- * campo/branco 3,3:1, claro no painel 15,5:1, secundário no painel 6,5:1, verde 8,3:1, vermelho 6,0:1.
+ * RVendas, back-office de loja de material de construção. Visual do Nuxt UI, escolha do dono em
+ * 23/12/2026, no lugar do visual de app da Apple. A referência é o artefato "rvendas em Nuxt UI, tela
+ * a tela" (https://claude.ai/artifact/LeucPWEEjDzcrj7hvvQ6oM).
+ * - Os tokens moram aqui; nuxt-bridge.css os liga ao Nuxt UI e ../nuxt-ui-theme.js dá tamanho, canto e
+ *   cor de cada componente. Este arquivo entra na camada base: Tailwind e CSS scoped vencem.
+ * - Fonte do sistema: San Francisco no iPhone e no Mac, Segoe no Windows, Roboto no Android. Corpo de
+ *   16px; botão, campo e rótulo em 14px (campo em 16px no celular: abaixo disso o iPhone dá zoom).
+ * - Fundo branco e cartões brancos separados por contorno (--card-line). Cinzas da escala zinc.
+ * - Chumbo #6c6f73 no botão preenchido e no foco. Botão comum: cinza claro com contorno.
+ * - Azul-marinho da marca #1e2a4f (--primary), fixo em toda loja (decisão do dono em 19/12/2026): só no
+ *   botão que conclui (color="finish": Entrar, Receber, Finalizar, Imprimir notinha).
+ * - Item atual do menu em fundo cinza; escolha atual de um grupo (Hoje, Ontem...) em preto.
+ * - Vermelho #d70015 só para erro e ação destrutiva, verde #1f7a35 só para sucesso.
+ * - Alvos de 44px no toque e de 36px com mouse. Cantos de 12px nos cartões e 9px nos controles.
+ *   Sombra só em folha, balão e barra de atalhos.
+ * - Painel de desempenho: o topo continua escuro (#1d1d1f), com as variações em verde e vermelho claros,
+ *   sempre com sinal e seta. A curva ABC usa três tons de chumbo.
+ * Contrastes de texto conferidos no navegador (WCAG AA, 4,5:1). O contorno de campo (#d4d4d8) fica
+ * abaixo de 3:1, como no artefato aprovado; o foco (chumbo, 5,1:1) e a caixa de marcar passam.
  */
 
 :root {
   color-scheme: light;
   --tint: #6c6f73;
   --tint-hover: #55585c;
-  --tint-light: #f0f1f2;
-  --tint-light-hover: #e8e9eb;
-  --on-tint-light: #55585c;
+  --tint-light: #f4f4f5;
+  --tint-light-hover: #e4e4e7;
+  --on-tint-light: #3f3f47;
   --button-bg: #6c6f73;
   --button-bg-hover: #55585c;
   --on-button: #ffffff;
@@ -48,8 +36,6 @@
   /* Fundo claro da cor principal (formas de pagamento grandes): texto em --primary, 12,4:1. */
   --primary-light: color-mix(in srgb, var(--primary) 12%, white);
   --brand-accent: #f28c1e;
-  --menu-current-bg: var(--plate);
-  --menu-current-text: var(--on-plate);
   --plate: #1d1d1f;
   --on-plate: #f5f5f7;
   --on-plate-muted: #a1a1a6;
@@ -58,19 +44,22 @@
   --rank-1: #55585c;
   --rank-2: #a5a8ac;
   --rank-3: #d3d5d7;
-  --bar-bg: rgb(249 249 249 / 0.92);
-  --bar-border: rgb(0 0 0 / 0.16);
+  --bar-bg: rgb(255 255 255 / 0.9);
+  --bar-border: var(--border-light);
   --yellow-light: #fff4d6;
   --yellow-border: #9a7400;
-  --yellow-text: #7a5a00; /* 5,8:1 no amarelo claro, 6,4:1 no branco */
-  --bg: #f2f2f7;
+  --yellow-text: #7a5a00;
+  --bg: #fafafa;
   --surface: #ffffff;
-  --table-header: #f9f9fb;
-  --hover: #ececf0;
-  --text: #1d1d1f;
-  --text-muted: #6e6e73;
-  --border: #8e8e93;
-  --border-light: #d2d2d7;
+  --table-header: #ffffff;
+  --hover: #f4f4f5;
+  --text: #18181b;
+  --text-soft: #3f3f47;
+  --text-muted: #71717b;
+  --border: #d4d4d8;
+  --border-strong: #8b8e93; /* caixa de marcar: 3,3:1 */
+  --border-light: #e4e4e7;
+  --card-line: 0 0 0 1px var(--border-light); /* contorno dos cartões */
   --error: #d70015;
   --error-bg: #fdecee;
   --ok: #1f7a35;
@@ -79,26 +68,30 @@
   --shadow: 0 10px 30px rgb(0 0 0 / 0.18);
 
   --radius: 12px;
-  --radius-control: 10px;
+  --radius-control: 9px;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2.5rem;
-  /* Altura de botão e campo: 44px em qualquer tela, o balcão pede controles grandes. */
+  /* Altura de botão e campo: 44px no toque; com mouse, 36px (mais abaixo). */
   --target: 44px;
   --toolbar-height: 4rem; /* cabe o logo da loja a 48px */
-  --tabbar-height: 3.1rem;
+  --tabbar-height: 3.5rem;
 
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
-  /* Corpo da HIG: 17px. Os rem do app inteiro partem daqui. */
-  font-size: 17px;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  background: var(--bg);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px; /* os rem do app inteiro partem daqui */
+  line-height: 1.45;
+  color: var(--text-soft);
+  background: var(--surface);
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
+}
+
+@media (min-width: 900px) and (hover: hover) {
+  :root {
+    --target: 36px;
+  }
 }
 
 * {
@@ -112,11 +105,16 @@ body {
 h1,
 h2,
 h3 {
+  color: var(--text);
+}
+h1,
+h2,
+h3 {
   line-height: 1.2;
   margin: 0 0 var(--space-3);
   text-wrap: balance; /* título que quebra fica com as linhas do mesmo tamanho, sem palavra sozinha */
 }
-/* Título da tela em 27px (o canvas de leis de UX), título 2 (22px), cabeçalho (17px semibold). */
+/* Título da tela em 26px, título 2 em 21px, cabeçalho em 16px. */
 h1 {
   font-size: 1.6rem;
   font-weight: 700;
@@ -148,12 +146,12 @@ p {
   text-overflow: ellipsis;
 }
 
-/* Link em chumbo com sublinhado fino: o sublinhado separa o link do texto sem depender da cor. */
+/* Link no preto do texto, com sublinhado fino: o sublinhado separa o link sem depender da cor. */
 a {
-  color: var(--tint);
+  color: var(--text);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.15em;
-  text-decoration-color: rgb(108 111 115 / 0.6);
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
 }
 
 .num {
@@ -174,7 +172,7 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid var(--tint);
+  outline: 2px solid var(--tint);
   outline-offset: 2px;
 }
 
@@ -246,7 +244,8 @@ button:disabled {
 /* ---------- Formulários ---------- */
 
 label {
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
   display: block;
   margin-bottom: var(--space-1);
 }
@@ -255,11 +254,21 @@ input {
   font: inherit;
   width: 100%;
   min-height: var(--target);
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--text);
+}
+@media (min-width: 900px) {
+  input:not([type='search']) {
+    font-size: 0.875rem;
+  }
+}
+/* Campo de busca do balcão (Autocomplete), com a lupa do UInput. */
+input[type='search']:not([data-slot]) {
+  padding-left: 2.6rem;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717b' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m21 21-4.34-4.34'/%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3C/svg%3E") no-repeat 0.75rem center / 1.25rem;
 }
 ::placeholder {
   color: var(--text-muted);
@@ -418,9 +427,10 @@ dialog .dialog-footer {
 
 /* ---------- Blocos ---------- */
 
-/* Grupo branco sobre o fundo cinza, como as seções dos Ajustes: sem borda, o fundo separa. */
+/* Cartão: branco sobre branco, separado pelo contorno. */
 .block-box {
   background: var(--surface);
+  box-shadow: var(--card-line);
   border-radius: var(--radius);
   padding: var(--space-3);
   margin-bottom: var(--space-3);
@@ -540,11 +550,13 @@ dialog .dialog-footer {
 /* Lista longa: a tabela num cartão, com "Carregar mais" embaixo. */
 .list-card {
   background: var(--surface);
+  box-shadow: var(--card-line);
   border-radius: var(--radius);
   overflow: hidden;
 }
 .list-card .table-scroll {
   margin: 0;
+  box-shadow: none;
   border-radius: 0;
 }
 .load-more {
@@ -556,6 +568,7 @@ dialog .dialog-footer {
 .table-scroll {
   overflow: auto;
   background: var(--surface);
+  box-shadow: var(--card-line);
   border-radius: var(--radius);
   margin-bottom: var(--space-2);
 }
@@ -568,19 +581,33 @@ table {
 th,
 td {
   text-align: left;
-  padding: var(--space-1) var(--space-3);
+  padding: 0.6rem var(--space-3);
   height: var(--target);
   border-bottom: 1px solid var(--border-light);
   vertical-align: middle;
+}
+/* A primeira coluna diz de quem é a linha: em preto. O resto vem no cinza do texto secundário. */
+td {
+  font-size: 0.925rem;
+  color: var(--text-muted);
+}
+td:first-child,
+td[data-main],
+td:not(.negative-value) strong {
+  color: var(--text);
+}
+td.negative-value {
+  color: var(--error);
 }
 th {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--table-header);
-  font-size: 0.765rem; /* nota da HIG: 13px */
-  color: var(--text-muted);
-  font-weight: 500;
+  padding-block: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text);
+  font-weight: 600;
   white-space: nowrap;
 }
 tbody tr:last-child td {
@@ -684,15 +711,10 @@ td .badge {
   }
 }
 
-/* Controle segmentado da HIG: trilho cinza, o escolhido em branco, elevado e em negrito
-   (peso e sombra marcam a escolha, não só a cor). */
+/* Botões colados, o escolhido preenchido em preto (variant="segment" no tema). */
 .segmented {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  background: var(--hover);
-  border-radius: var(--radius-control);
   width: fit-content;
   max-width: 100%;
 }
@@ -702,7 +724,7 @@ td .badge {
 .tab-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-3);
+  gap: 0 var(--space-1);
   border-bottom: 1px solid var(--border-light);
   margin-bottom: var(--space-3);
 }

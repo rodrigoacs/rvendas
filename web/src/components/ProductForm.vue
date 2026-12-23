@@ -176,7 +176,8 @@ const createCategory = guard(async () => {
 }
 /* No modal o respiro já é do modal: campos alinhados com o título. */
 dialog .form {
-  padding-inline: 0;
+  padding: 0;
+  box-shadow: none;
 }
 /* Celular: número é curto, dois por linha; metade da rolagem. */
 @media (max-width: 600px) {

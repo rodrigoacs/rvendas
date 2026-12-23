@@ -1,7 +1,7 @@
 <script setup>
-// Barra escura no pé do conteúdo com os atalhos da tela, como nos PDVs. Cada item também é botão,
+// Barra no pé do conteúdo com os atalhos da tela, como nos PDVs. Cada item também é botão,
 // para quem usa o mouse. Só aparece no computador (tela larga com mouse).
-import { SHORTCUTS } from '../composables/useShortcuts.js';
+import Kbd from './Kbd.vue';
 
 // [{ action: 'product', text: 'Produto', run: () => ..., disabled?: boolean }]
 defineProps({ items: { type: Array, required: true } });
@@ -9,8 +9,8 @@ defineProps({ items: { type: Array, required: true } });
 
 <template>
   <nav class="shortcut-bar" aria-label="Atalhos de teclado">
-    <UButton v-for="i in items" :key="i.action" :disabled="i.disabled" @click="i.run()">
-      <kbd>{{ SHORTCUTS[i.action].label }}</kbd> {{ i.text }}
+    <UButton v-for="i in items" :key="i.action" variant="ghost" :disabled="i.disabled" @click="i.run()">
+      <Kbd :action="i.action" /> {{ i.text }}
     </UButton>
   </nav>
 </template>
@@ -24,29 +24,14 @@ defineProps({ items: { type: Array, required: true } });
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-top: var(--space-4);
-  padding: var(--space-1);
+  padding: 6px;
   border-radius: var(--radius);
-  background: var(--plate);
+  background: var(--surface);
+  box-shadow: var(--card-line), 0 6px 18px rgb(0 0 0 / 0.08); /* flutua sobre a lista enquanto ela rola */
 }
 .shortcut-bar button {
-  min-height: 2.25rem;
-  background: none;
-  color: var(--on-plate);
-  font-weight: 500;
-}
-.shortcut-bar button:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.12);
-  color: var(--on-plate);
-}
-.shortcut-bar button:focus-visible {
-  outline: 2px solid var(--on-plate);
-  outline-offset: -2px;
-}
-/* A tecla na cor de destaque da loja (D7); sem ela, o claro do painel. */
-kbd {
-  font: inherit;
-  font-weight: 700;
-  color: var(--brand-accent);
+  min-height: 32px;
+  padding-inline: var(--space-2);
 }
 @media (max-width: 899px), (hover: none) {
   .shortcut-bar {

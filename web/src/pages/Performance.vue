@@ -620,8 +620,6 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   gap: var(--space-1);
   background: var(--surface);
   color: var(--text);
-  border-color: var(--border-light);
-  font-weight: 500;
 }
 .chevron {
   width: 1rem;
@@ -797,14 +795,14 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   gap: 2px;
   height: 100%;
   padding: var(--space-3);
-  border: 2px solid transparent;
+  border: 1px solid var(--border-light);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
 }
 .action-card:hover {
-  border-color: var(--border-light);
+  border-color: var(--border);
 }
 .action-card span {
   color: var(--text-muted);

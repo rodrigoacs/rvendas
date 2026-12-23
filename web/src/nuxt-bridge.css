@@ -15,7 +15,7 @@
   --ui-bg-accented: var(--tint-light-hover);
   --ui-bg-inverted: var(--plate);
 
-  --ui-text: var(--text);
+  --ui-text: var(--text-soft);
   --ui-text-highlighted: var(--text);
   --ui-text-toned: var(--on-tint-light);
   --ui-text-muted: var(--text-muted);
@@ -23,15 +23,15 @@
 
   --ui-border: var(--border-light);
   --ui-border-muted: var(--border-light);
-  --ui-border-accented: var(--border); /* contorno de campo, 3,3:1 */
+  --ui-border-accented: var(--border);
 
-  /* Botão e campo usam rounded-md, que é 1,5 vez este valor: dá os 10px dos controles. */
+  /* Botão e campo usam rounded-md, que é 1,5 vez este valor: dá os 9px dos controles. */
   --ui-radius: calc(var(--radius-control) / 1.5);
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--surface);
+  color: var(--text-soft);
 }
 dialog {
   margin: auto;
@@ -64,9 +64,6 @@ svg:where(:not([data-slot])) {
 img:where(:not([data-slot])) {
   max-width: revert-layer;
   height: revert-layer;
-}
-::file-selector-button {
-  all: revert-layer;
 }
 ul:where(:not([data-slot])),
 ol:where(:not([data-slot])),

@@ -39,7 +39,7 @@ const step = (delta) => emit('change', Math.max(1, Math.round((current() + delta
 
 <template>
   <div class="stepper" role="group" :aria-label="`Quantidade de ${label}`">
-    <UButton class="step" :disabled="current() <= 1" :aria-label="`Menos 1 de ${label}`" @click="step(-1)">−</UButton>
+    <UButton class="step" :disabled="current() <= 1" :aria-label="`Menos 1 de ${label}`" icon="i-lucide-minus" @click="step(-1)" />
     <UInput
       v-if="editing"
       ref="input"
@@ -56,48 +56,45 @@ const step = (delta) => emit('change', Math.max(1, Math.round((current() + delta
     <UButton v-else class="value num" :aria-label="`${qty(value, unit)}. Tocar para digitar a quantidade`" @click="edit">
       {{ qty(value, unit) }}
     </UButton>
-    <UButton class="step" :aria-label="`Mais 1 de ${label}`" @click="step(1)">+</UButton>
+    <UButton class="step" :aria-label="`Mais 1 de ${label}`" icon="i-lucide-plus" @click="step(1)" />
   </div>
 </template>
 
 <style scoped>
-/* Um bloco cinza com os três alvos: no celular 44px cada; no computador, 40px de altura. */
+/* Três alvos colados: menos, o número (que abre para digitar) e mais. */
 .stepper {
   display: inline-flex;
   align-items: center;
-  border-radius: var(--radius-control);
-  background: var(--tint-light);
 }
 .step,
 .value {
-  min-height: var(--target);
-  background: none;
+  background: var(--surface);
+  border-radius: 0;
+}
+.step:hover,
+.value:hover {
+  background: var(--hover);
 }
 .step {
   min-width: var(--target);
   padding: 0;
-  font-size: 1.2rem;
+}
+.step:first-child {
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+.step:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
 }
 .value {
   min-width: 4.5rem;
+  margin-inline: -1px;
   padding: 0 var(--space-1);
-  color: var(--text);
 }
 .value-input {
   width: 4.5rem;
 }
 .value-input :deep(input) {
-  min-height: var(--target);
+  border-radius: 0;
   text-align: center;
-}
-@media (min-width: 900px) and (hover: hover) {
-  .step,
-  .value,
-  .value-input :deep(input) {
-    min-height: 40px;
-  }
-  .step {
-    min-width: 40px;
-  }
 }
 </style>

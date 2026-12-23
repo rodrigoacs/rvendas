@@ -181,6 +181,8 @@ const csv = computed(() => apiUrl('/analytics/abc.csv', params.value));
   margin-bottom: var(--space-3);
 }
 .classes button {
+  border-color: var(--border-light);
+  background: var(--surface);
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
@@ -191,8 +193,8 @@ const csv = computed(() => apiUrl('/analytics/abc.csv', params.value));
   font-weight: 400;
 }
 .classes button[aria-pressed='true'] {
-  border-width: 2px;
-  border-color: var(--tint);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
   background: var(--tint-light);
 }
 .classes small {

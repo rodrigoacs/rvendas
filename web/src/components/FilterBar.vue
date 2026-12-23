@@ -43,8 +43,6 @@ onUpdated(count);
   gap: var(--space-1);
   background: var(--surface);
   color: var(--text);
-  border-color: var(--border-light);
-  font-weight: 500;
 }
 .chevron {
   width: 1rem;

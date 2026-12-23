@@ -172,7 +172,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   align-items: flex-start;
   gap: 2px;
   padding: var(--space-3) var(--space-2);
-  border: 2px solid transparent;
+  border: 1px solid var(--border-light);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
@@ -182,22 +182,23 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 }
 @media (min-width: 900px) {
   .filters .search {
-    flex-basis: 22rem; /* o texto de exemplo cabe inteiro; as caixas de marcar descem juntas */
+    flex-basis: 15rem; /* o texto de exemplo cabe inteiro; as caixas de marcar descem juntas */
   }
 }
 /* Listas com largura fixa: a busca fica com o resto da faixa e nada anda ao escolher. */
 .filters .pick {
-  flex: 0 0 11.7rem;
+  flex: 0 0 9.5rem;
 }
 .filters .pick:first-child {
-  flex-basis: 12.5rem; /* "Todas as categorias" inteiro */
+  flex-basis: 10.5rem; /* "Todas as categorias" inteiro */
 }
 .shortcut:hover {
   background: var(--surface);
-  border-color: var(--border-light);
+  border-color: var(--border);
 }
 .shortcut[aria-pressed='true'] {
-  border-color: var(--plate);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
 }
 .label {
   font-size: 0.85rem;
@@ -246,7 +247,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
   border-radius: 8px;
 }
 .no-photo {
-  background: var(--table-header); /* guarda o lugar: os nomes ficam alinhados com ou sem foto */
+  background: var(--hover); /* guarda o lugar: os nomes ficam alinhados com ou sem foto */
 }
 .name {
   color: var(--text);

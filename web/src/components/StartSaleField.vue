@@ -74,11 +74,10 @@ defineExpose({ focus: () => search.value?.focus(), clear });
   min-width: 0;
   margin: 0;
 }
-/* Na Nova venda o campo é o centro da tela: maior e com borda forte, para achar de longe no balcão. */
+/* Na Nova venda o campo é o centro da tela: maior, para achar de longe no balcão. */
 .big :deep(input) {
-  min-height: 3.5rem;
-  font-size: 1.2rem;
-  border: 2px solid var(--text);
+  min-height: 54px;
+  font-size: 1.1rem;
 }
 @media (hover: hover) {
   :deep(input[type='search']) {

@@ -16,25 +16,43 @@ const menuOpen = ref(false);
 const moreButton = ref(null);
 
 const administration = computed(() => [
-  can('view_analytics') && ['performance', 'Desempenho'],
-  can('view_cost') && ['margin', 'Margem'],
-  isAdmin.value && ['stock-audit', 'Auditoria de estoque'],
-  isAdmin.value && ['store', 'Empresa e lojas'],
-  isAdmin.value && ['users', 'Usuários'],
+  can('view_analytics') && ['performance', 'Desempenho', 'i-lucide-chart-line'],
+  can('view_cost') && ['margin', 'Margem', 'i-lucide-percent'],
+  isAdmin.value && ['stock-audit', 'Auditoria de estoque', 'i-lucide-file-clock'],
+  isAdmin.value && ['store', 'Empresa e lojas', 'i-lucide-store'],
+  isAdmin.value && ['users', 'Usuários', 'i-lucide-user-cog'],
 ].filter(Boolean));
 // O fechamento é uma folha para imprimir, fora do layout: abre em outra aba.
 const groups = computed(() => [
-  { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['signed-notes', 'Notas assinadas'], ['customers', 'Clientes'], ['cash-closing', 'Fechamento de caixa', '_blank']] },
-  { title: 'Estoque', links: [['count', 'Contagem'], ['products', 'Produtos'], can('manage_products') && ['brands', 'Marcas'], ['stock', 'Entrada e saída'], ['inventories', 'Inventários']].filter(Boolean) },
+  {
+    title: 'Balcão',
+    links: [
+      ['sale', 'Nova venda', 'i-lucide-circle-plus'],
+      ['orders', 'Vendas', 'i-lucide-receipt'],
+      ['signed-notes', 'Notas assinadas', 'i-lucide-signature'],
+      ['customers', 'Clientes', 'i-lucide-users'],
+      ['cash-closing', 'Fechamento de caixa', 'i-lucide-calculator', '_blank'],
+    ],
+  },
+  {
+    title: 'Estoque',
+    links: [
+      ['count', 'Contagem', 'i-lucide-list-checks'],
+      ['products', 'Produtos', 'i-lucide-package'],
+      can('manage_products') && ['brands', 'Marcas', 'i-lucide-tag'],
+      ['stock', 'Entrada e saída', 'i-lucide-arrow-left-right'],
+      ['inventories', 'Inventários', 'i-lucide-clipboard-list'],
+    ].filter(Boolean),
+  },
   ...(administration.value.length ? [{ title: 'Administração', links: administration.value }] : []),
 ]);
 
 // Barra de abas do celular (HIG: no máximo 5). As quatro telas do dia a dia, e "Mais" abre o menu inteiro.
 const tabs = [
-  { name: 'sale', text: 'Venda', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v8M8 12h8' },
-  { name: 'orders', text: 'Vendas', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6' },
-  { name: 'products', text: 'Produtos', icon: 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9' },
-  { name: 'count', text: 'Contagem', icon: 'M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17' },
+  { name: 'sale', text: 'Venda', icon: 'i-lucide-circle-plus' },
+  { name: 'orders', text: 'Vendas', icon: 'i-lucide-receipt' },
+  { name: 'products', text: 'Produtos', icon: 'i-lucide-package' },
+  { name: 'count', text: 'Contagem', icon: 'i-lucide-list-checks' },
 ];
 // Menu e abas acendem pela primeira parte do caminho (os nomes das rotas são essa parte):
 // /sale/37 ainda é Venda. Fora das quatro abas, acende "Mais".
@@ -70,8 +88,11 @@ async function signOut() {
       </RouterLink>
       <div class="account">
         <ConnectionStatus />
-        <span class="who">{{ user?.name }} <span class="role">· Loja {{ user?.branch_name }}</span></span>
-        <UButton variant="link" class="top-sign-out" @click="signOut">Sair</UButton>
+        <span class="who">
+          <span class="initial" aria-hidden="true">{{ user?.name?.[0] }}</span>
+          <span>{{ user?.name }}<span class="role">Loja {{ user?.branch_name }}</span></span>
+        </span>
+        <UButton icon="i-lucide-log-out" variant="ghost" class="top-sign-out" @click="signOut">Sair</UButton>
       </div>
     </header>
 
@@ -79,13 +100,13 @@ async function signOut() {
       <div v-for="group in groups" :key="group.title" class="group">
         <p class="group-title">{{ group.title }}</p>
         <div class="group-links">
-          <RouterLink v-for="[name, text, target] in group.links" :key="name" :to="{ name }" :target="target" class="item" :class="{ current: section === name }">
-            {{ text }}
+          <RouterLink v-for="[name, text, icon, target] in group.links" :key="name" :to="{ name }" :target="target" class="item" :class="{ current: section === name }">
+            <UIcon :name="icon" class="item-icon" />{{ text }}
           </RouterLink>
         </div>
       </div>
       <!-- No celular o Sair sai da barra do topo (fica só a loja e o Online) e vem para cá. -->
-      <UButton class="item sign-out" @click="signOut">Sair</UButton>
+      <UButton icon="i-lucide-log-out" class="sign-out" @click="signOut">Sair</UButton>
     </nav>
 
     <main id="content" class="content" tabindex="-1">
@@ -95,7 +116,7 @@ async function signOut() {
 
     <nav class="tabbar" aria-label="Atalhos">
       <RouterLink v-for="t in tabs" :key="t.name" :to="{ name: t.name }" class="tab" :class="{ current: !menuOpen && section === t.name }">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>
+        <UIcon :name="t.icon" />
         <span>{{ t.text }}</span>
       </RouterLink>
       <UButton
@@ -106,7 +127,7 @@ async function signOut() {
         aria-controls="navigation"
         @click="menuOpen = !menuOpen"
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" class="dots" /></svg>
+        <UIcon :name="menuOpen ? 'i-lucide-x' : 'i-lucide-menu'" />
         <span>{{ menuOpen ? 'Fechar' : 'Mais' }}</span>
       </UButton>
     </nav>
@@ -122,13 +143,13 @@ async function signOut() {
   grid-template-rows: auto 1fr;
 }
 
-/* Barra do topo translúcida (material da HIG): o conteúdo passa por baixo, desfocado. */
+/* Barra do topo translúcida: o conteúdo passa por baixo, desfocado. */
 .toolbar {
   grid-column: 1 / -1;
   background: var(--bar-bg);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 0.5px solid var(--bar-border);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--bar-border);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -153,17 +174,17 @@ async function signOut() {
   object-fit: contain;
 }
 .brand-name {
-  font-weight: 650;
-  font-size: 1.2rem;
+  color: var(--text-soft);
+  font-weight: 600;
+  font-size: 1.15rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* O sistema identificado sem disputar com a loja: menor que ela, separado por um fio. */
+/* O sistema identificado sem disputar com a loja: menor que ela. */
 .brand-system {
   box-sizing: content-box;
-  padding-right: var(--space-2);
-  border-right: 1px solid var(--border-light);
+  padding-right: var(--space-1);
 }
 .account {
   margin-left: auto;
@@ -173,41 +194,70 @@ async function signOut() {
   gap: var(--space-3);
 }
 .who {
-  font-size: 0.88rem;
-  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--text-soft);
+}
+.initial {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--hover);
+  font-size: 0.875rem;
 }
 .role {
+  display: block;
   color: var(--text-muted);
 }
 
 .nav {
   display: none;
-  background: var(--bg);
+  background: var(--surface);
   padding: var(--space-2) var(--space-3) var(--space-3);
 }
-/* Cabeçalho de grupo: nota pequena e cinza acima do grupo, como nos Ajustes. */
+/* Grupos separados por um fio, com o nome em cima. */
+.group + .group {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-light);
+}
 .group-title {
-  font-size: 0.765rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--text-muted);
-  margin: var(--space-3) var(--space-2) var(--space-1);
+  color: var(--text);
+  margin: 0;
+  padding: 0.4rem 0.625rem;
 }
 .item {
   display: flex;
   align-items: center;
+  gap: 0.375rem;
   min-height: var(--target);
-  padding: 0 var(--space-3);
-  color: var(--text);
+  padding: 0 0.625rem;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
 }
 .item:hover {
-  background: var(--hover);
+  background: var(--bg);
+  color: var(--text);
 }
-/* Página atual (inclusive a venda aberta ou o inventário aberto): preenchida em chumbo e em negrito. */
+.item-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+/* Página atual (inclusive a venda aberta ou o inventário aberto): fundo cinza e texto escuro. */
 .item.current {
-  font-weight: 600;
-  background: var(--menu-current-bg);
-  color: var(--menu-current-text);
+  background: var(--hover);
+  color: var(--text);
 }
 
 .greeting {
@@ -233,15 +283,6 @@ async function signOut() {
     z-index: 9;
     overflow-y: auto;
   }
-  /* Grupos brancos de cantos redondos, cada destino separado por um fio. */
-  .nav .group-links {
-    background: var(--surface);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-  .nav .item + .item {
-    border-top: 0.5px solid var(--border-light);
-  }
   .tabbar {
     position: fixed;
     left: 0;
@@ -252,9 +293,9 @@ async function signOut() {
     grid-template-columns: repeat(5, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--bar-bg);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
-    border-top: 0.5px solid var(--bar-border);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--bar-border);
   }
   .tab {
     display: flex;
@@ -268,8 +309,8 @@ async function signOut() {
     border-radius: 0;
     background: none;
     color: var(--text-muted);
-    font-size: 0.65rem;
-    font-weight: 500;
+    font-size: 0.75rem;
+    font-weight: 400;
     text-decoration: none;
   }
   .tab:hover,
@@ -278,25 +319,14 @@ async function signOut() {
     filter: none;
     color: var(--text);
   }
-  .tab svg {
-    width: 1.5rem;
-    height: 1.5rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .tab :deep(svg),
+  .tab .iconify {
+    width: 1.25rem;
+    height: 1.25rem;
   }
-  .tab .dots {
-    stroke-width: 3.2;
-  }
-  /* Aba atual: preta e em negrito, com o ícone mais grosso. O chumbo seria igual ao cinza das outras abas. */
   .tab.current {
     color: var(--text);
-    font-weight: 700;
-  }
-  .tab.current svg {
-    stroke-width: 2.4;
+    font-weight: 600;
   }
 }
 
@@ -314,11 +344,6 @@ async function signOut() {
     display: flex;
     width: 100%;
     margin-top: var(--space-4);
-    border: none;
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--text);
-    font-weight: 400;
   }
 }
 /* Celular estreito: a loja fica com o espaço; "RVendas" volta a partir de 480px. */
@@ -331,26 +356,25 @@ async function signOut() {
 /* A partir de tablet deitado, o menu vira barra lateral fixa e a barra de abas some. */
 @media (min-width: 900px) {
   .app {
-    grid-template-columns: 14rem minmax(0, 1fr);
+    grid-template-columns: 15rem minmax(0, 1fr);
   }
   .tabbar {
     display: none;
   }
   .nav {
     display: block;
-    border-right: 0.5px solid var(--bar-border);
+    border-right: 1px solid var(--bar-border);
     position: sticky;
     top: var(--toolbar-height);
     height: calc(100dvh - var(--toolbar-height));
     overflow-y: auto;
-    padding: var(--space-1) var(--space-2) var(--space-3);
+    padding: 0.75rem;
   }
   .item {
-    border-radius: 8px;
-    padding: 0 var(--space-2);
+    min-height: 32px; /* menu inteiro cabe na tela do balcão sem rolar */
   }
   .content {
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-4) 2rem var(--space-5);
     max-width: 90rem;
   }
 }

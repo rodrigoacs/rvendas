@@ -325,6 +325,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 .items td {
   height: auto; /* a altura de toque das tabelas da tela não vai para o papel */
   padding: 2px 0;
+  font-size: 1em;
   border: none;
   color: #000;
   background: none;
@@ -333,6 +334,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 .items th {
   border-bottom: 1px solid #000;
   font-size: 0.9em;
+  font-weight: 500;
 }
 .items .r {
   text-align: right;

@@ -170,9 +170,7 @@ useShortcuts({ print, clear: newSale, product: () => next.value?.focus() });
   gap: var(--space-2);
 }
 .actions button {
-  min-height: 56px;
-  padding: 0 var(--space-4);
-  font-size: 1.05rem;
+  min-height: max(40px, var(--target));
   gap: var(--space-2);
 }
 .links {
@@ -215,7 +213,7 @@ useShortcuts({ print, clear: newSale, product: () => next.value?.focus() });
   max-width: 28rem;
   margin: var(--space-4) auto 0;
   padding-top: var(--space-3);
-  border-top: 0.5px solid var(--border-light);
+  border-top: 1px solid var(--border-light);
   text-align: left;
 }
 @media (max-width: 480px) {

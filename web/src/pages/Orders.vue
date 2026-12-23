@@ -172,7 +172,7 @@ tr.canceled .badge {
   gap: var(--space-2);
   margin: 0;
   padding: var(--space-3);
-  border-top: 0.5px solid var(--border-light);
+  border-top: 1px solid var(--border-light);
   background: var(--table-header);
 }
 </style>

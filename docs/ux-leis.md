@@ -56,13 +56,13 @@ fase, leia `docs/SPEC.md` (seções 4 e 7) e os arquivos citados na fase.
   dependência que repita um recurso nativo do Node ou do navegador. Biblioteca nova só com
   justificativa na resposta, e de preferência nenhuma. Exceção aprovada pelo dono em dezembro de 2026:
   o Nuxt UI 4 (com o Tailwind que ele traz) para botão, campo, lista de escolha, caixa de marcar, selo
-  e aviso. O visual continua o daqui: vem de `web/nuxt-ui-theme.js`, não do padrão da biblioteca.
+  e aviso. As medidas e cores vêm de `web/nuxt-ui-theme.js`.
 - **Clean code.** Um padrão que aparece em mais de uma tela vira componente, composable ou classe em
   `style.css` (seção 2). Não copiar marcação nem CSS entre páginas.
-- **Visual da HIG.** Seguir os tokens e as regras do cabeçalho de `style.css`: fonte do sistema,
-  alvos de 44px, cantos de 12px e 10px, vermelho só para erro e ação destrutiva, contraste AA
-  conferido. Cor nova entra como token, com o contraste anotado no cabeçalho. **Não usar a Inter.**
-  O canvas usa a Inter só porque é um mockup.
+- **Visual do Nuxt UI.** Desde 23/12/2026 vale o cabeçalho de `web/src/style.css`, no lugar do visual
+  da HIG (onde este documento citar cores, cantos ou fundo da HIG, vale aquele cabeçalho): fonte do
+  sistema, alvos de 44px no toque e 36px com mouse, vermelho só para erro e ação destrutiva, contraste
+  de texto AA conferido. Cor nova entra como token. **Não usar a Inter.**
 - **Permissões.** Respeitar `can()` no web e `requirePermission`/`requireRole` na API. O operador
   continua sem ver custo e margem, e nenhuma fase muda quem pode fazer o quê.
 - **API autoritativa.** A tela não calcula total por conta própria (D3): o que se grava e o que se

@@ -13,6 +13,7 @@ defineProps({ label: { type: String, required: true }, icon: { type: String, req
 .icon-button {
   min-width: var(--target);
   padding: 0;
+  border-color: transparent;
   background: none;
 }
 </style>

@@ -1,14 +1,14 @@
 <script setup>
 // <dialog> nativo: fecha com Esc, prende o foco e devolve o foco para quem abriu.
 // Duas famílias, cada uma com uma regra só (Jakob):
-// - ficha (wide): um item aberto por cima da lista, como uma página; sai pelo Fechar do topo.
-// - diálogo: título, texto ou campos, e o rodapé (.dialog-footer) com sair à esquerda e a ação à
-//   direita. Com rodapé, o Fechar do topo some: uma saída só (Hick), embaixo, perto do polegar (Fitts).
+// - ficha (wide): um item aberto por cima da lista, como uma página.
+// - diálogo: texto ou campos, e o rodapé (.dialog-footer) com sair à esquerda e a ação à direita.
+// As duas têm o título e o X presos no topo.
 import { computed, nextTick, onMounted, provide, ref, watch } from 'vue';
 import { portalTargetInjectionKey } from '@nuxt/ui/composables/usePortal';
 import AppNotice from './AppNotice.vue';
 
-// wide: ficha de um item, que traz o próprio título; o title fica só como nome acessível.
+// wide: ficha de um item. O title diz o tipo (Produto, Venda); o nome do item vem no conteúdo.
 // error: erro geral (texto, ou o erro da API sem campos marcados), sempre logo abaixo do título.
 // locked: há algo por salvar; o Esc só avisa quem abriu (close), sem fechar.
 const props = defineProps({ open: Boolean, title: { type: String, required: true }, wide: Boolean, locked: Boolean, error: [String, Object] });
@@ -55,8 +55,8 @@ onMounted(() => props.open && show());
 <template>
   <dialog ref="dialog" class="dialog" :class="{ wide }" :aria-label="title" @cancel.self="cancel" @close="closed">
     <div class="header">
-      <h2 v-if="!wide">{{ title }}</h2>
-      <UButton variant="link" class="close" @click="emit('close')">Fechar</UButton>
+      <h2>{{ title }}</h2>
+      <UButton icon="i-lucide-x" variant="ghost" class="close" aria-label="Fechar" @click="emit('close')" />
     </div>
     <AppNotice v-if="message" ref="errorBox" type="error" role="alert">{{ message }}</AppNotice>
     <slot v-if="open" />
@@ -78,11 +78,6 @@ onMounted(() => props.open && show());
 .dialog.wide {
   width: min(60rem, calc(100vw - 2rem));
 }
-/* Na ficha, o Fechar fica à direita, na linha do título do item. */
-.wide > .header {
-  float: right;
-  margin-left: var(--space-3);
-}
 .dialog::backdrop {
   background: var(--scrim);
 }
@@ -91,26 +86,21 @@ onMounted(() => props.open && show());
   justify-content: space-between;
   align-items: center;
   gap: var(--space-2);
+  position: sticky;
+  top: calc(-1 * var(--space-3));
+  z-index: 6; /* acima do rodapé e das listas de sugestão */
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-light);
 }
 .header h2 {
   margin: 0;
+  font-size: 1.15rem;
 }
-.dialog:not(.wide) > .header {
-  margin-bottom: var(--space-3);
-}
-/* Diálogo com rodapé: sai pelo Voltar/Cancelar do rodapé ou pelo Esc (ver o topo do script). */
-.dialog:not(.wide):has(.dialog-footer) > .header .close {
-  display: none;
-}
-/* Fechar é neutro: botão de texto, como o "Fechar" das folhas do iOS, fora do caminho das ações. */
-.close,
-.close:hover {
-  color: var(--text-muted);
-  min-height: var(--target);
-  padding: 0 var(--space-2);
-}
-.close:hover {
-  color: var(--text);
+.close {
+  min-width: var(--target);
+  padding: 0;
 }
 
 /* Abrir anima como folha: sobe no celular, aproxima no computador. Responde ao toque, nunca em loop. */
@@ -161,18 +151,6 @@ onMounted(() => props.open && show());
     max-height: 100dvh;
     margin: 0;
     border-radius: 0;
-    padding-top: 0;
-  }
-  .wide > .header {
-    float: none;
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    justify-content: flex-end;
-    margin: 0 calc(-1 * var(--space-3)) var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    background: var(--surface);
-    border-bottom: 0.5px solid var(--bar-border);
   }
 }
 </style>

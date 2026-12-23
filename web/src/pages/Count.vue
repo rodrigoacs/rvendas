@@ -305,7 +305,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border-top: 0.5px solid var(--border-light);
+  border-top: 1px solid var(--border-light);
 }
 .big {
   flex: 1;
@@ -317,7 +317,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
   margin-bottom: var(--space-3);
 }
 .code-row button {
-  min-height: 56px;
+  min-height: 52px;
 }
 .product-line {
   display: flex;
@@ -345,7 +345,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
 }
 .thumb button[type='submit'] {
   flex: 1;
-  min-height: 56px; /* a altura do botão da câmera ao lado */
+  min-height: 52px; /* a altura do botão da câmera ao lado */
   font-size: 1.1rem;
   white-space: normal;
 }
@@ -366,6 +366,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
   .count-grid {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     min-height: calc(100dvh - var(--toolbar-height) - var(--tabbar-height) - 6.5rem);
   }
   .find {
