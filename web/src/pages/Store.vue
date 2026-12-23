@@ -130,7 +130,8 @@ async function saveRow(kind, row) {
 
 // Ordem das formas na venda (a mesma em todas as lojas): as duas primeiras ligadas aparecem grandes.
 const orderError = ref('');
-async function move(index, delta) {
+// guard: no clique rápido, a segunda troca partiria da ordem velha e gravaria a errada.
+const move = guard(async (index, delta) => {
   const list = [...methods.data.value];
   [list[index], list[index + delta]] = [list[index + delta], list[index]];
   orderError.value = '';
@@ -140,7 +141,7 @@ async function move(index, delta) {
   } catch (x) {
     orderError.value = x.message;
   }
-}
+});
 
 // Excluir apaga de todas as lojas. A API recusa o que alguma venda usou (a venda antiga perderia o nome).
 const SYSTEM = { method: ['cash', 'signed_note'], term: ['cash'] };
