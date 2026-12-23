@@ -30,9 +30,13 @@ const formEl = ref(null);
 const form = ref({ unit: 'UN', sell_online: false, active: true });
 const categories = useLoader(() => api.get('/categories'));
 const categoryOptions = computed(() => [{ value: '', label: 'Sem categoria' }, ...(categories.data.value ?? []).map((c) => ({ value: c.id, label: c.name }))]);
+// Preços além do à vista, um campo por condição cadastrada em Empresa e lojas.
+const terms = useLoader(async () => (await api.get('/price-terms')).filter((t) => t.code !== 'cash'));
+const prices = ref({});
 const loader = useLoader(async () => {
   const p = await api.get(`/products/${id}`);
   form.value = Object.fromEntries(FIELDS.map((k) => [k, editable(k, p[k])]));
+  prices.value = Object.fromEntries(Object.entries(p.prices ?? {}).map(([k, v]) => [k, decimal(v)]));
   return p;
 }, { immediate: !!id });
 
@@ -44,6 +48,8 @@ async function save() {
   try {
     // Sem a permissão de ver custo, o custo nem vai: a API recusaria.
     const body = Object.fromEntries(Object.entries(form.value).filter(([k]) => k !== 'cost' || can('view_cost')).map(([k, v]) => [k, v === '' ? null : v]));
+    // Só as condições que estão na tela: em branco apaga o preço, e a venda volta ao à vista.
+    body.prices = Object.fromEntries((terms.data.value ?? []).map((t) => [t.code, prices.value[t.code] || null]));
     const p = id ? await api.patch(`/products/${id}`, body) : await api.post('/products', body);
     emit('saved', p);
   } catch (x) {
@@ -115,7 +121,7 @@ const createCategory = guard(async () => {
         <legend>Preço e estoque</legend>
         <div>
           <div class="grid pairs">
-            <FormField v-slot="f" label="Preço (R$)" :error="e(error, 'price')" hint="Sem preço, não entra na venda.">
+            <FormField v-slot="f" label="Preço à vista (R$)" :error="e(error, 'price')" hint="Sem preço, não entra na venda.">
               <UInput :id="f.id" v-model="form.price" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
             <FormField v-if="can('view_cost')" v-slot="f" label="Custo (R$)" :error="e(error, 'cost')" hint="Usado na margem. Só quem pode ver custo vê.">
@@ -128,6 +134,15 @@ const createCategory = guard(async () => {
               <UInput :id="f.id" v-model="form.counter_reserve" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
           </div>
+          <h3>Preço nas outras condições (R$)</h3>
+          <p class="muted">Em branco, a venda usa o preço à vista. Mudar o à vista não muda estes.</p>
+          <LoadState :loading="terms.loading.value" :error="terms.error.value" @retry="terms.reload">
+            <div class="grid pairs">
+              <FormField v-for="t in terms.data.value" :key="t.code" v-slot="f" :label="t.name" :error="e(error, `prices.${t.code}`)">
+                <UInput :id="f.id" v-model="prices[t.code]" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+              </FormField>
+            </div>
+          </LoadState>
           <p class="muted">O estoque não muda aqui: use Entrada e saída ou o inventário.</p>
         </div>
       </fieldset>

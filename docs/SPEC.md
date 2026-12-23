@@ -316,7 +316,7 @@ Listagens paginadas com `?page=1&per_page=50`, que retornam `{ items, total, pag
 Mobile-first, porque a contagem é feita no celular, andando pela loja.
 
 - **Login**
-- **Produtos:** busca, filtros, edição. Um selo "falta dado de envio" aparece quando falta peso ou
+- **Produtos:** busca, filtros, edição (com um campo de preço por condição). Um selo "falta dado de envio" aparece quando falta peso ou
   medida. O campo de custo só aparece para o admin.
 - **Produto:** fotos, dados em três grupos (preço e estoque, identificação, venda online, com o nome do
   dado de envio que falta) e histórico de movimentações. Editar e lançar estoque ficam no topo; unir e
