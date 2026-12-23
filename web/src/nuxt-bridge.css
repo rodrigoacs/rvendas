@@ -1,6 +1,6 @@
 /*
  * Ponte entre o Nuxt UI e o visual do RVendas: os tokens dele apontam para as variáveis de
- * style.css, e o que o reset do Tailwind tira das telas atuais volta ao que era.
+ * style.css, e o que o reset do Tailwind tira do que não é Nuxt UI volta ao que era.
  */
 :root {
   --ui-primary: var(--button-bg); /* o "primary" do Nuxt UI é o botão comum, em chumbo */
@@ -47,7 +47,6 @@ a:focus-visible {
    data-slot marca os elementos do próprio Nuxt UI, que contam com o reset. */
 button,
 input,
-select,
 textarea {
   letter-spacing: revert-layer;
 }
@@ -73,8 +72,7 @@ ul:where(:not([data-slot])),
 ol:where(:not([data-slot])),
 dl:where(:not([data-slot])),
 dd:where(:not([data-slot])),
-legend:where(:not([data-slot])),
-option {
+legend:where(:not([data-slot])) {
   margin: revert-layer;
   padding: revert-layer;
   list-style: revert-layer;

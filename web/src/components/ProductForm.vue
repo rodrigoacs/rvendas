@@ -135,7 +135,7 @@ const createCategory = guard(async () => {
       <fieldset class="section">
         <legend>Envio (venda online)</legend>
         <div>
-          <AppCheckbox v-model="form.sell_online">Vender online (exige preço, peso e as três medidas)</AppCheckbox>
+          <AppCheckbox v-model="form.sell_online" class="sell-online">Vender online (exige preço, peso e as três medidas)</AppCheckbox>
           <div class="grid pairs">
             <FormField v-slot="f" label="Peso (kg)" :error="e(error, 'weight_kg')"><UInput :id="f.id" v-model="form.weight_kg" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
             <FormField v-slot="f" label="Altura (cm)" :error="e(error, 'height_cm')"><UInput :id="f.id" v-model="form.height_cm" inputmode="decimal" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
@@ -186,7 +186,7 @@ dialog .form {
   .pairs :deep(label) {
     font-size: 0.9rem; /* rótulo numa linha: os dois campos ficam na mesma altura */
   }
-  .check + .pairs {
+  .sell-online + .pairs {
     margin-top: var(--space-2);
   }
 }

@@ -15,7 +15,7 @@ const average = computed(() => (totals.value?.orders ? totals.value.total / tota
   <section class="day" aria-label="Vendas de hoje" :aria-busy="day.loading.value">
     <p v-if="day.error.value" class="block-box muted wide">
       Não deu para carregar o resumo do dia.
-      <button type="button" class="link" @click="day.reload">Tentar de novo</button>
+      <UButton variant="link" @click="day.reload">Tentar de novo</UButton>
     </p>
     <template v-else>
       <div class="block-box lead">

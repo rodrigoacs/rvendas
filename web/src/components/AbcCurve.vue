@@ -89,7 +89,7 @@ const csv = computed(() => apiUrl('/analytics/abc.csv', params.value));
 
       <div class="table-head">
         <p class="muted">{{ int.format(abc.data.value.total) }} produtos{{ abcClass ? ` na classe ${abcClass}` : '' }}, do que mais faturou para o que menos faturou.</p>
-        <a :href="csv" class="button" download>Exportar CSV</a>
+        <UButton :href="csv" external download>Exportar CSV</UButton>
       </div>
       <div class="table-scroll" :class="{ stale: abc.loading.value }">
         <table v-stack="'Produto'">

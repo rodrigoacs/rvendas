@@ -54,7 +54,9 @@ fase, leia `docs/SPEC.md` (seções 4 e 7) e os arquivos citados na fase.
   e uma sugestão de mensagem de commit.
 - Node com ES Modules, `--env-file` e `--watch` nativos. Não adicionar `dotenv`, `nodemon` nem outra
   dependência que repita um recurso nativo do Node ou do navegador. Biblioteca nova só com
-  justificativa na resposta, e de preferência nenhuma.
+  justificativa na resposta, e de preferência nenhuma. Exceção aprovada pelo dono em dezembro de 2026:
+  o Nuxt UI 4 (com o Tailwind que ele traz) para botão, campo, lista de escolha, caixa de marcar, selo
+  e aviso. O visual continua o daqui: vem de `web/nuxt-ui-theme.js`, não do padrão da biblioteca.
 - **Clean code.** Um padrão que aparece em mais de uma tela vira componente, composable ou classe em
   `style.css` (seção 2). Não copiar marcação nem CSS entre páginas.
 - **Visual da HIG.** Seguir os tokens e as regras do cabeçalho de `style.css`: fonte do sistema,

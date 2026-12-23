@@ -71,7 +71,7 @@ export default {
     defaultVariants: { color: 'neutral', variant: 'soft' },
   },
   alert: {
-    slots: { root: 'rounded-(--radius) px-4 py-2 mb-4', description: 'text-base/[1.35] opacity-100' },
+    slots: { root: 'rounded-(--radius) border border-transparent px-4 py-2 mb-4', description: 'text-base/[1.35] opacity-100' },
     compoundVariants: [
       { color: 'warning', variant: 'subtle', class: { root: 'bg-(--yellow-light) text-default ring-(--yellow-border)' } },
       { color: 'success', variant: 'subtle', class: { root: 'bg-(--ok-bg) ring-success' } },

@@ -811,11 +811,6 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   font-size: 0.9rem;
 }
 
-.section-title {
-  margin: var(--space-5) 0 var(--space-3);
-  font-size: 1.5rem;
-  scroll-margin-top: calc(var(--toolbar-height) + var(--space-3));
-}
 .insight {
   margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }

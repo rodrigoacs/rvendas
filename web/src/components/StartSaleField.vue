@@ -95,8 +95,4 @@ defineExpose({ focus: () => search.value?.focus(), clear });
   font-size: 0.85rem;
   color: var(--text-muted);
 }
-.hint-row .link {
-  min-height: var(--target);
-  font-size: inherit;
-}
 </style>
