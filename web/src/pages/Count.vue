@@ -148,7 +148,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
           <input id="section" v-model="section" placeholder="Ex.: Corredor 3, Pátio" autocomplete="off" />
         </div>
 
-        <div v-if="message" class="notice" :class="message.type" role="status" aria-live="polite">{{ message.text }}</div>
+        <div v-if="message" class="notice" :class="message.type" :role="message.type === 'error' ? 'alert' : 'status'">{{ message.text }}</div>
 
         <section v-if="inventory.data.value" class="block recent-card" aria-labelledby="recent-title">
           <h2 id="recent-title">Últimas contagens</h2>
