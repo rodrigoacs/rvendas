@@ -6,6 +6,7 @@ import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { addressFilled, emptyAddress } from '../composables/address.js';
 import { fieldError as e } from '../composables/format.js';
+import { showFormError } from '../composables/formError.js';
 import { useLoader } from '../composables/useLoader.js';
 
 // id null: cadastro. Salvar devolve o item salvo; quem abriu o formulário decide o que mostrar.
@@ -21,6 +22,7 @@ const loader = useLoader(async () => {
   return c;
 }, { immediate: !!id });
 const error = ref(null);
+const formEl = ref(null);
 const saving = ref(false);
 
 async function save() {
@@ -33,6 +35,7 @@ async function save() {
     emit('saved', c);
   } catch (x) {
     error.value = x;
+    showFormError(formEl.value);
   } finally {
     saving.value = false;
   }
@@ -42,7 +45,7 @@ async function save() {
 <template>
   <h2>{{ id ? `Editar ${loader.data.value?.name ?? 'cliente'}` : 'Cadastrar cliente' }}</h2>
   <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
-    <form class="block form" novalidate @submit.prevent="save">
+    <form ref="formEl" class="block form" novalidate @submit.prevent="save">
       <p v-if="error" class="notice error" role="alert">{{ error.fields ? 'Confira os campos marcados.' : error.message }}</p>
 
       <fieldset class="section">

@@ -17,6 +17,7 @@ import LoadState from '../components/LoadState.vue';
 import QuantityStepper from '../components/QuantityStepper.vue';
 import { addressFilled, emptyAddress } from '../composables/address.js';
 import { decimal, fieldError, money, parseMoneyInput, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
+import { showFormError } from '../composables/formError.js';
 import { parseCodeEntry } from '../composables/productEntry.js';
 import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
@@ -295,6 +296,7 @@ const blankCustomer = () => ({ type: 'PF', name: '', document: '', mobile: '' })
 const newCustomer = ref(blankCustomer());
 const newAddress = ref(emptyAddress());
 const customerError = ref(null);
+const registerForm = ref(null);
 const { busy, guard } = useBusy();
 
 // O nome buscado e não achado já vem no cadastro. Só texto com letra: número pode ser CPF ou celular.
@@ -316,6 +318,7 @@ const registerCustomer = guard(async () => {
     newAddress.value = emptyAddress();
   } catch (e) {
     customerError.value = e;
+    showFormError(registerForm.value);
   }
 });
 
@@ -671,7 +674,7 @@ const cancel = guard(async () => {
       </CustomerDialog>
 
       <AppDialog :open="registerOpen" title="Cadastrar cliente" :error="customerError" @close="registerOpen = false">
-        <form @submit.prevent="registerCustomer">
+        <form ref="registerForm" novalidate @submit.prevent="registerCustomer">
           <FormField v-slot="f" label="Tipo">
             <select :id="f.id" v-model="newCustomer.type">
               <option value="PF">Pessoa física</option>
