@@ -57,6 +57,7 @@ const average = computed(() => (totals.value?.orders ? totals.value.total / tota
   margin: 0;
   font-size: 1.5rem;
   font-weight: 700;
+  color: var(--text);
 }
 .lead .value {
   font-size: 2rem;

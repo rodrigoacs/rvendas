@@ -18,7 +18,7 @@ import Kbd from '../components/Kbd.vue';
 import LoadState from '../components/LoadState.vue';
 import QuantityStepper from '../components/QuantityStepper.vue';
 import { addressFilled, emptyAddress } from '../composables/address.js';
-import { decimal, fieldError, money, parseMoneyInput, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
+import { ORDER_STATUS, decimal, fieldError, money, parseMoneyInput, parseNumber, quantity as qty, itemCode, withBrand } from '../composables/format.js';
 import { showFormError } from '../composables/formError.js';
 import { parseCodeEntry } from '../composables/productEntry.js';
 import { useBusy } from '../composables/useBusy.js';
@@ -42,7 +42,6 @@ const terms = useLoader(
   { watchSource: () => order.data.value?.branch_id },
 );
 
-const STATUS_LABELS = { completed: 'finalizada', canceled: 'cancelada' };
 const notice = ref(null);
 // Pedidos à API em andamento. Vão em fila: cada resposta traz o pedido inteiro, e uma resposta
 // velha chegando depois de uma nova desfaria a mudança. Finalizar entra na mesma fila, então
@@ -249,6 +248,7 @@ async function removeItem(item) {
 async function undoRemove() {
   const item = removed.value;
   removed.value = null;
+  productSearch.value?.focus();
   const body = { product_id: item.product_id, price_term: item.price_term, quantity: item.quantity };
   if (!(await run(() => api.post(`/orders/${id}/items`, body)))) return;
   const back = order.data.value.items.find((i) => i.product_id === item.product_id && i.price_term === item.price_term);
@@ -348,7 +348,7 @@ const itemsTitle = computed(() => {
   const text = `${n} ${n === 1 ? 'item' : 'itens'}`;
   const qs = items.map((i) => Number(i.quantity));
   const units = qs.every(Number.isInteger) ? qs.reduce((a, b) => a + b, 0) : 0;
-  return units > n ? `${text} · ${units} unidades` : text;
+  return units > n ? `${text} · ${units.toLocaleString('pt-BR')} unidades` : text;
 });
 const paid = computed(() => payments.value.reduce((t, p) => t + Math.round((parseNumber(p.amount) || 0) * 100), 0) / 100);
 const remaining = computed(() => Math.round((total.value - paid.value) * 100) / 100);
@@ -369,6 +369,15 @@ const chosenMethods = computed(() => new Set(payments.value.map((p) => p.method)
 const methodName = (code) => methods.data.value?.find((m) => m.code === code)?.name ?? code;
 
 const receivedInput = ref(null);
+// Celular: com o painel de pagamento à vista a barra do total sai, para não sobrarem dois botões que concluem.
+const billing = ref(null);
+const billingSeen = ref(false);
+watch(billing, (el, _, onCleanup) => {
+  if (!el) return;
+  const observer = new IntersectionObserver(([entry]) => (billingSeen.value = entry.isIntersecting), { rootMargin: '0px 0px -300px' });
+  observer.observe(el);
+  onCleanup(() => observer.disconnect());
+});
 const completeButton = ref(null);
 
 // Um toque por forma: lança o que falta pagar nela. Dinheiro já leva o foco para o valor recebido.
@@ -411,7 +420,7 @@ const cancel = guard(async () => {
       <div v-if="order.data.value.status !== 'open'">
         <h1>Venda nº {{ order.data.value.number }}</h1>
         <AppNotice type="warning">
-          Esta venda está {{ STATUS_LABELS[order.data.value.status] }} e não pode mais mudar.
+          Esta venda está {{ ORDER_STATUS[order.data.value.status].toLowerCase() }} e não pode mais mudar.
           <RouterLink :to="{ name: 'order', params: { id } }">Ver a venda</RouterLink>
         </AppNotice>
       </div>
@@ -563,7 +572,7 @@ const cancel = guard(async () => {
           </div>
 
           <!-- Total e pagamento: o foco da tela. -->
-          <section id="billing" class="block-box billing" aria-label="Total e pagamento">
+          <section id="billing" ref="billing" class="block-box billing" aria-label="Total e pagamento">
             <p class="total-label">Total <span v-if="pending" class="saving" role="status">● salvando</span></p>
             <p class="total-big num" aria-live="polite" :aria-busy="pending > 0">{{ money(total) }}</p>
 
@@ -661,7 +670,7 @@ const cancel = guard(async () => {
         </div>
 
         <!-- Celular: o total fica sempre à vista e leva ao pagamento, que fica no fim da tela. -->
-        <div v-if="hasItems" class="mobile-total">
+        <div v-if="hasItems && !billingSeen" class="mobile-total">
           <p class="num"><span class="muted">Total</span><strong>{{ money(total) }}</strong></p>
           <UButton href="#billing" external color="finish" variant="solid" class="to-billing">Receber</UButton>
         </div>
@@ -981,7 +990,7 @@ const cancel = guard(async () => {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) 0 var(--space-1);
+  padding: var(--space-2) var(--space-1) var(--space-1) 0; /* fecha 1rem à direita, como à esquerda */
 }
 .item-panel p {
   margin: 0;
@@ -1016,6 +1025,7 @@ const cancel = guard(async () => {
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.05;
+  color: var(--text);
   margin: 0 0 var(--space-3);
 }
 /* Desconto e taxa: rótulo à esquerda, o valor entendido e o campo à direita. */
@@ -1213,6 +1223,7 @@ const cancel = guard(async () => {
     font-size: 0.8rem;
   }
   .mobile-total strong {
+    color: var(--text);
     font-size: 1.4rem;
   }
   .mobile-total .to-billing {
@@ -1251,8 +1262,10 @@ const cancel = guard(async () => {
   .sale-head {
     margin: 0;
   }
+  /* O número aparece no título da lista; o h1 fica para o leitor de tela. */
   .sale-head h1 {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
   }
   .sale-customer {
     font-size: 0.85rem;
@@ -1296,6 +1309,9 @@ const cancel = guard(async () => {
   }
   .item-qty {
     grid-column: 1 / -1;
+  }
+  .item-panel {
+    padding-right: var(--space-2);
   }
 }
 

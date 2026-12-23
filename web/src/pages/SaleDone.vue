@@ -148,6 +148,7 @@ useShortcuts({ print, clear: newSale, product: () => next.value?.focus() });
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.05;
+  color: var(--text);
 }
 .change.none {
   font-size: 2rem;
