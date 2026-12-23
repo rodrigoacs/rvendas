@@ -38,9 +38,9 @@ describe('valor em reais digitado', () => {
 describe('data curta', () => {
   it('hoje, ontem e dia/mês no horário da loja', () => {
     const now = new Date('2026-12-18T15:00:00Z'); // 12:00 em Brasília
-    assert.equal(shortDateTime('2026-12-18T15:25:00Z', now), 'Hoje 12:25');
-    assert.equal(shortDateTime('2026-12-17T13:58:00Z', now), 'Ontem 10:58');
-    assert.equal(shortDateTime('2026-12-16T16:27:00Z', now), '16/12 13:27');
-    assert.equal(shortDateTime('2026-12-18T02:00:00Z', now), 'Ontem 23:00', 'madrugada em UTC ainda é ontem na loja');
+    assert.equal(shortDateTime('2026-12-18T15:25:00Z', now), 'Hoje\u00a012:25');
+    assert.equal(shortDateTime('2026-12-17T13:58:00Z', now), 'Ontem\u00a010:58');
+    assert.equal(shortDateTime('2026-12-16T16:27:00Z', now), '16/12\u00a013:27');
+    assert.equal(shortDateTime('2026-12-18T02:00:00Z', now), 'Ontem\u00a023:00', 'madrugada em UTC ainda é ontem na loja');
   });
 });

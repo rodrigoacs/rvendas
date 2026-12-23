@@ -17,7 +17,7 @@ INSERT INTO branches (name, address, phone) VALUES
   ('Taquaral', 'Av. Heitor Penteado, 820 - Taquaral - Campinas/SP', '1932346789'),
   ('Barão Geraldo', 'Av. Santa Isabel, 300 - Barão Geraldo - Campinas/SP', '1932347890');
 
-UPDATE payment_methods SET fee_percent = CASE code WHEN 'debit' THEN 1.49 WHEN 'credit' THEN 3.19 ELSE 0 END;
+UPDATE branch_payment_methods SET fee_percent = CASE method WHEN 'debit' THEN 1.49 WHEN 'credit' THEN 3.19 ELSE 0 END;
 
 INSERT INTO categories (name) VALUES
   ('Cimento e argamassa'), ('Hidráulica'), ('Elétrica'), ('Tintas'),
@@ -117,7 +117,8 @@ BEGIN
       SELECT sum(total) INTO v_total FROM order_items WHERE order_id = v_order;
       v_method := (ARRAY['cash', 'pix', 'pix', 'debit', 'credit'])[1 + floor(random() * 5)::int];
       INSERT INTO order_payments (order_id, method, amount, fee_percent)
-      SELECT v_order, v_method, v_total, fee_percent FROM payment_methods WHERE code = v_method;
+      SELECT v_order, v_method, v_total, fee_percent FROM branch_payment_methods
+       WHERE method = v_method AND branch_id = first_branch();
 
       UPDATE orders SET subtotal = v_total, total = v_total, status = 'completed', completed_at = v_when
        WHERE id = v_order;
