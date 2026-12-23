@@ -67,7 +67,7 @@ async function newQuote() {
 
   <div class="open-head">
     <h2>Em aberto e orçamentos</h2>
-    <RouterLink :to="{ name: 'cash-closing' }" target="_blank">Fechamento do dia</RouterLink>
+    <RouterLink :to="{ name: 'cash-closing' }" target="_blank">Fechamento de caixa</RouterLink>
   </div>
   <LoadState
     :loading="open.loading.value"

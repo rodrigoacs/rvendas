@@ -357,8 +357,8 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
   detalhe, reimpressão da notinha e cancelamento (admin para finalizados). O histórico do SIC fica
   na aba **Sistema antigo**, só para consulta (nº, data, cliente, itens, vendedor e valor, com busca
   por nº, cliente e período): não tem pagamento nem baixa de estoque e não entra no fechamento.
-- **Fechamento de caixa:** botão em Vendas que abre, em outra aba, o relatório do dia filtrado (ou de
-  hoje) para conferir a gaveta e imprimir em A4 (`/cash-closing?date=&branch_id=`).
+- **Fechamento de caixa:** item do menu (grupo Balcão) e link em Nova venda e em Vendas, que
+  abre, em outra aba, o relatório do dia filtrado (ou de hoje) para conferir a gaveta e imprimir em A4 (`/cash-closing?date=&branch_id=`).
 - **Loja** (admin): dados da loja, rodapé e formato padrão da notinha
 - **Desempenho** (admin): faturamento do período com a variação sobre o período anterior de mesmo
   tamanho, gráfico no tempo (com tabela), produtos, marcas, vendedores, dia da semana, clientes que

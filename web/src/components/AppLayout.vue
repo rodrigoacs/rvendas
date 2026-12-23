@@ -22,8 +22,9 @@ const administration = computed(() => [
   isAdmin.value && ['store', 'Empresa e lojas'],
   isAdmin.value && ['users', 'Usuários'],
 ].filter(Boolean));
+// O fechamento é uma folha para imprimir, fora do layout: abre em outra aba.
 const groups = computed(() => [
-  { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['signed-notes', 'Notas assinadas'], ['customers', 'Clientes']] },
+  { title: 'Balcão', links: [['sale', 'Nova venda'], ['orders', 'Vendas'], ['signed-notes', 'Notas assinadas'], ['customers', 'Clientes'], ['cash-closing', 'Fechamento de caixa', '_blank']] },
   { title: 'Estoque', links: [['count', 'Contagem'], ['products', 'Produtos'], can('manage_products') && ['brands', 'Marcas'], ['stock', 'Entrada e saída'], ['inventories', 'Inventários']].filter(Boolean) },
   ...(administration.value.length ? [{ title: 'Administração', links: administration.value }] : []),
 ]);
@@ -78,7 +79,7 @@ async function signOut() {
       <div v-for="group in groups" :key="group.title" class="group">
         <p class="group-title">{{ group.title }}</p>
         <div class="group-links">
-          <RouterLink v-for="[name, text] in group.links" :key="name" :to="{ name }" class="item" :class="{ current: section === name }">
+          <RouterLink v-for="[name, text, target] in group.links" :key="name" :to="{ name }" :target="target" class="item" :class="{ current: section === name }">
             {{ text }}
           </RouterLink>
         </div>
