@@ -6,6 +6,7 @@ import Autocomplete from '../components/Autocomplete.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { MOVEMENT_TYPES, shortDateTime, fieldError as e, quantity as qty } from '../composables/format.js';
+import { useBusy } from '../composables/useBusy.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -20,7 +21,8 @@ const ok = ref('');
 const recent = useLoader(() => api.get('/stock/movements?per_page=15'));
 const needsReason = computed(() => form.value.type === 'adjustment' || form.value.force);
 
-async function post() {
+const { busy, guard } = useBusy();
+const post = guard(async () => {
   error.value = null;
   ok.value = '';
   try {
@@ -32,7 +34,7 @@ async function post() {
   } catch (x) {
     error.value = x;
   }
-}
+});
 </script>
 
 <template>
@@ -69,7 +71,7 @@ async function post() {
     <label v-if="can('stock_adjust') && form.type === 'out'" class="check"><input v-model="form.force" type="checkbox" /> Permitir estoque negativo (exige motivo)</label>
     <p v-if="e(error, 'product_id')" class="notice error">Escolha o produto.</p>
     <div class="action-bar">
-      <button type="submit" class="primary" :disabled="!product || form.quantity === ''">Lançar {{ MOVEMENT_TYPES[form.type].toLowerCase() }}</button>
+      <button type="submit" class="primary" :disabled="busy || !product || form.quantity === ''">{{ busy ? 'Lançando...' : `Lançar ${MOVEMENT_TYPES[form.type].toLowerCase()}` }}</button>
     </div>
   </form>
 

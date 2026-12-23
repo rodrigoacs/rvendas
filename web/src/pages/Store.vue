@@ -20,7 +20,8 @@ const store = useLoader(async () => {
 });
 const error = ref(null);
 const ok = ref(false);
-async function save() {
+const { busy: saving, guard: guardSave } = useBusy();
+const save = guardSave(async () => {
   error.value = null;
   ok.value = false;
   try {
@@ -29,7 +30,7 @@ async function save() {
   } catch (x) {
     error.value = x;
   }
-}
+});
 
 // Lojas (frentes de venda): cada uma com o endereço e o telefone que saem na notinha dela.
 // Logo: reduzido aqui para no máximo 600 × 200 px (sobra para a notinha) e guardado como imagem.
@@ -96,6 +97,7 @@ const branchName = computed(() => branches.data.value?.find((b) => b.id === sett
 
 const rowError = ref({});
 const savedRow = ref('');
+const savingRow = ref(''); // uma linha por vez: as outras esperam
 const KINDS = {
   method: { path: '/payment-methods', global: (m) => ({ name: m.name, requires_customer: m.requires_customer }), local: (m) => ({ active: m.active, fee_percent: m.fee_percent }) },
   term: { path: '/price-terms', global: (t) => ({ name: t.name, admin_only: t.admin_only }), local: (t) => ({ active: t.active }) },
@@ -103,6 +105,8 @@ const KINDS = {
 async function saveRow(kind, row) {
   const { path, global, local } = KINDS[kind];
   const key = `${kind}-${row.code}`;
+  if (savingRow.value) return;
+  savingRow.value = key;
   rowError.value = {};
   savedRow.value = '';
   try {
@@ -111,6 +115,8 @@ async function saveRow(kind, row) {
     savedRow.value = key;
   } catch (x) {
     rowError.value = { [key]: x.fields ? Object.values(x.fields).join(' ') : x.message };
+  } finally {
+    savingRow.value = '';
   }
 }
 
@@ -200,7 +206,7 @@ const saveNew = guard(async () => {
         <textarea :id="f.id" v-model="form.receipt_footer" :aria-describedby="f.describedby" />
       </FormField>
       <div class="action-bar">
-        <button type="submit" class="primary">Salvar dados da empresa</button>
+        <button type="submit" class="primary" :disabled="saving">{{ saving ? 'Salvando...' : 'Salvar dados da empresa' }}</button>
       </div>
     </form>
   </LoadState>
@@ -291,7 +297,7 @@ const saveNew = guard(async () => {
             <td><input v-model="m.fee_percent" class="short" inputmode="decimal" :aria-label="`Taxa de ${m.name} na loja ${branchName}`" /></td>
             <td><input v-model="m.active" type="checkbox" :aria-label="`${m.name} ligada na loja ${branchName}`" /></td>
             <td>
-              <button type="button" @click="saveRow('method', m)">Salvar</button>
+              <button type="button" :disabled="!!savingRow" @click="saveRow('method', m)">{{ savingRow === `method-${m.code}` ? 'Salvando...' : 'Salvar' }}</button>
               <span v-if="savedRow === `method-${m.code}`" class="saved" role="status"> Salvo.</span>
               <button v-if="!SYSTEM.method.includes(m.code)" type="button" class="link destructive" @click="startRemove('method', m)">Excluir</button>
               <span v-if="rowError[`method-${m.code}`]" class="negative-value" role="alert"> {{ rowError[`method-${m.code}`] }}</span>
@@ -317,7 +323,7 @@ const saveNew = guard(async () => {
             <td><input v-model="t.admin_only" type="checkbox" :aria-label="`${t.name} restrita`" /></td>
             <td><input v-model="t.active" type="checkbox" :disabled="t.code === 'cash'" :aria-label="`${t.name} ligada na loja ${branchName}`" /></td>
             <td>
-              <button type="button" @click="saveRow('term', t)">Salvar</button>
+              <button type="button" :disabled="!!savingRow" @click="saveRow('term', t)">{{ savingRow === `term-${t.code}` ? 'Salvando...' : 'Salvar' }}</button>
               <span v-if="savedRow === `term-${t.code}`" class="saved" role="status"> Salvo.</span>
               <button v-if="!SYSTEM.term.includes(t.code)" type="button" class="link destructive" @click="startRemove('term', t)">Excluir</button>
               <span v-if="rowError[`term-${t.code}`]" class="negative-value" role="alert"> {{ rowError[`term-${t.code}`] }}</span>
