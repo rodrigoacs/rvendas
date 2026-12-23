@@ -2,7 +2,10 @@
 import { computed, ref } from 'vue';
 import { api } from '../api/client.js';
 import AddressFields from '../components/AddressFields.vue';
+import AppBadge from './AppBadge.vue';
+import AppCheckbox from './AppCheckbox.vue';
 import AppDialog from '../components/AppDialog.vue';
+import AppNotice from './AppNotice.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { emptyAddress } from '../composables/address.js';
@@ -74,13 +77,13 @@ const anonymize = guard(async () => {
   <LoadState :loading="customer.loading.value && !customer.data.value" :error="customer.error.value" @retry="customer.reload">
     <template v-if="customer.data.value">
       <div class="page-header">
-        <h2>{{ customer.data.value.name }} <span v-if="!customer.data.value.active" class="badge canceled">inativo</span></h2>
-        <RouterLink v-if="!customer.data.value.anonymized_at" :to="{ name: 'customer-edit', params: { id } }" class="button primary">Editar dados</RouterLink>
+        <h2>{{ customer.data.value.name }} <AppBadge v-if="!customer.data.value.active" status="canceled">inativo</AppBadge></h2>
+        <UButton v-if="!customer.data.value.anonymized_at" :to="{ name: 'customer-edit', params: { id } }" color="primary" variant="solid">Editar dados</UButton>
       </div>
-      <p v-if="notice" class="notice error" role="alert">{{ notice }}</p>
-      <p v-if="customer.data.value.anonymized_at" class="notice warning">
+      <AppNotice v-if="notice" type="error" role="alert">{{ notice }}</AppNotice>
+      <AppNotice v-if="customer.data.value.anonymized_at" type="warning">
         Cliente anonimizado em {{ dateTime(customer.data.value.anonymized_at) }}. Os dados pessoais foram apagados; as vendas continuam no histórico.
-      </p>
+      </AppNotice>
 
       <section class="block-box">
         <dl class="facts">
@@ -102,11 +105,11 @@ const anonymize = guard(async () => {
       <section>
         <div class="page-header">
           <h3>Endereços</h3>
-          <button v-if="!customer.data.value.anonymized_at" type="button" @click="editAddress()">Adicionar endereço</button>
+          <UButton v-if="!customer.data.value.anonymized_at" @click="editAddress()">Adicionar endereço</UButton>
         </div>
-        <div v-if="!customer.data.value.addresses.length" class="notice warning">
+        <AppNotice v-if="!customer.data.value.addresses.length" type="warning">
           <p>Nenhum endereço cadastrado. O endereço sai na notinha e é o que a loja usa para entregar material.</p>
-        </div>
+        </AppNotice>
         <div v-else class="table-scroll">
           <table v-stack="'Endereço'">
             <thead><tr><th>Endereço</th><th class="wide-only">Bairro e cidade</th><th class="wide-only">CEP</th><th><span class="visually-hidden">Ações</span></th></tr></thead>
@@ -114,14 +117,14 @@ const anonymize = guard(async () => {
               <tr v-for="a in customer.data.value.addresses" :key="a.id">
                 <td>
                   {{ a.street }}<template v-if="a.number">, {{ a.number }}</template><template v-if="a.complement"> ({{ a.complement }})</template>
-                  <span v-if="a.is_primary" class="badge open">principal</span>
+                  <AppBadge v-if="a.is_primary" status="open">principal</AppBadge>
                   <template v-if="a.reference"><br /><small class="muted">Referência: {{ a.reference }}</small></template>
                 </td>
                 <td class="wide-only">{{ [a.district, `${a.city}/${a.state}`].filter(Boolean).join(' · ') }}</td>
                 <td class="wide-only num">{{ postalCode(a.postal_code) }}</td>
                 <td class="right">
-                  <button type="button" class="link" :aria-label="`Editar ${a.street}`" @click="editAddress(a)">Editar</button>
-                  <button type="button" class="link" :aria-label="`Remover ${a.street}`" @click="removeAddress(a)">Remover</button>
+                  <UButton variant="link" :aria-label="`Editar ${a.street}`" @click="editAddress(a)">Editar</UButton>
+                  <UButton variant="link" :aria-label="`Remover ${a.street}`" @click="removeAddress(a)">Remover</UButton>
                 </td>
               </tr>
             </tbody>
@@ -142,7 +145,7 @@ const anonymize = guard(async () => {
               <tr v-for="o in customer.data.value.recent_orders" :key="o.id">
                 <td><RouterLink :to="{ name: 'order', params: { id: o.id } }">{{ o.number }}</RouterLink></td>
                 <td>{{ dateTime(o.completed_at ?? o.created_at) }}</td>
-                <td><span class="badge" :class="o.status">{{ ORDER_STATUS[o.status] }}</span></td>
+                <td><AppBadge :status="o.status">{{ ORDER_STATUS[o.status] }}</AppBadge></td>
                 <td class="right">{{ money(o.total) }}</td>
               </tr>
             </tbody>
@@ -155,18 +158,18 @@ const anonymize = guard(async () => {
         <h3>Dados pessoais (LGPD)</h3>
         <p class="muted">Quando o cliente pede uma cópia dos dados dele, exporte. Quando pede a exclusão, anonimize: apaga os dados pessoais e mantém as vendas.</p>
         <div class="actions">
-          <a :href="`/api/customers/${id}/export`" class="button" download>Exportar dados</a>
-          <button type="button" class="danger" @click="(confirmation = ''), (anonymizeError = ''), (anonymizing = true)">Anonimizar cliente</button>
+          <UButton :href="`/api/customers/${id}/export`" external download>Exportar dados</UButton>
+          <UButton color="error" @click="(confirmation = ''), (anonymizeError = ''), (anonymizing = true)">Anonimizar cliente</UButton>
         </div>
       </section>
 
       <AppDialog :open="!!address" :title="address?.id ? 'Editar endereço' : 'Adicionar endereço'" :error="addressError" @close="address = null">
         <form v-if="address" novalidate @submit.prevent="saveAddress">
           <AddressFields :address="address" :error="addressError" />
-          <label class="check"><input v-model="address.is_primary" type="checkbox" /> Endereço principal (sai na notinha)</label>
+          <AppCheckbox v-model="address.is_primary">Endereço principal (sai na notinha)</AppCheckbox>
           <div class="dialog-footer">
-            <button type="button" @click="address = null">Cancelar</button>
-            <button type="submit" class="primary" :disabled="busy">Salvar endereço</button>
+            <UButton @click="address = null">Cancelar</UButton>
+            <UButton type="submit" color="primary" variant="solid" :disabled="busy">Salvar endereço</UButton>
           </div>
         </form>
       </AppDialog>
@@ -175,11 +178,11 @@ const anonymize = guard(async () => {
         <form @submit.prevent="anonymize">
           <p>Apaga nome, documento, contatos e endereços de forma definitiva. As vendas continuam no histórico, sem os dados pessoais.</p>
           <FormField v-slot="f" :label="`Para confirmar, digite o nome: ${customer.data.value.name}`">
-            <input :id="f.id" v-model="confirmation" autocomplete="off" />
+            <UInput :id="f.id" v-model="confirmation" autocomplete="off" />
           </FormField>
           <div class="dialog-footer">
-            <button type="button" @click="anonymizing = false">Voltar</button>
-            <button type="submit" class="danger" :disabled="busy || !confirmed">Anonimizar cliente</button>
+            <UButton @click="anonymizing = false">Voltar</UButton>
+            <UButton type="submit" color="error" :disabled="busy || !confirmed">Anonimizar cliente</UButton>
           </div>
         </form>
       </AppDialog>

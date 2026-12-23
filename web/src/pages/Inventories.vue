@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import AppBadge from '../components/AppBadge.vue';
 import AppDialog from '../components/AppDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
@@ -35,7 +36,7 @@ const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
 <template>
   <div class="page-header">
     <h1>Inventários</h1>
-    <button v-if="can('manage_inventory') && list.data.value && !hasOpen()" type="button" class="primary" @click="(error = ''), (opening = true)">Abrir inventário</button>
+    <UButton v-if="can('manage_inventory') && list.data.value && !hasOpen()" color="primary" variant="solid" @click="(error = ''), (opening = true)">Abrir inventário</UButton>
   </div>
   <LoadState
     :loading="list.loading.value && !list.data.value"
@@ -51,7 +52,7 @@ const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
           <tr v-for="i in list.data.value?.items" :key="i.id" class="clickable" @click="router.push({ name: 'inventory', params: { id: i.id } })">
             <td><RouterLink :to="{ name: 'inventory', params: { id: i.id } }" @click.stop>{{ i.id }}</RouterLink></td>
             <td>{{ i.description }}</td>
-            <td><span class="badge" :class="i.status">{{ INVENTORY_STATUS[i.status] }}</span></td>
+            <td><AppBadge :status="i.status">{{ INVENTORY_STATUS[i.status] }}</AppBadge></td>
             <td class="right">{{ i.items }}</td>
             <td class="wide-only">{{ dateTime(i.opened_at) }} por {{ i.opened_by_name }}</td>
           </tr>
@@ -65,11 +66,11 @@ const hasOpen = () => list.data.value?.items.some((i) => i.status === 'open');
     <form @submit.prevent="open">
       <p>A equipe conta pela tela Contagem. O estoque só muda quando você fechar o inventário.</p>
       <FormField v-slot="f" label="Descrição (opcional)" hint="Ex.: Inventário geral de dezembro">
-        <input :id="f.id" v-model="description" autocomplete="off" :aria-describedby="f.describedby" />
+        <UInput :id="f.id" v-model="description" autocomplete="off" :aria-describedby="f.describedby" />
       </FormField>
       <div class="dialog-footer">
-        <button type="button" @click="opening = false">Cancelar</button>
-        <button type="submit" class="primary" :disabled="busy">Abrir inventário</button>
+        <UButton @click="opening = false">Cancelar</UButton>
+        <UButton type="submit" color="primary" variant="solid" :disabled="busy">Abrir inventário</UButton>
       </div>
     </form>
   </AppDialog>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import AppNotice from '../components/AppNotice.vue';
 import FormField from '../components/FormField.vue';
 import { fieldError } from '../composables/format.js';
 import { forget, pruneRemembered, readRemembered } from '../composables/rememberedUsers.js';
@@ -35,7 +36,7 @@ async function choose(u) {
   password.value = '';
   error.value = null;
   await nextTick();
-  (u ? passwordInput : loginInput).value?.focus();
+  (u ? passwordInput : loginInput).value?.inputRef.focus();
 }
 
 function forgetDevice() {
@@ -73,33 +74,32 @@ async function send() {
     </header>
 
     <form novalidate @submit.prevent="send">
-      <div v-if="error && !error.fields" class="notice error" role="alert">
+      <AppNotice v-if="error && !error.fields" type="error" role="alert">
         {{ error.status === 0 ? 'Sem conexão com o servidor.' : error.message }}
-      </div>
+      </AppNotice>
 
       <fieldset v-if="known.length" class="people">
         <legend>Quem vai vender?</legend>
         <div class="people-grid">
-          <button
+          <UButton
             v-for="u in known"
             :key="u.login"
-            type="button"
             class="person"
             :aria-pressed="chosen?.login === u.login"
             @click="choose(u)"
           >
             <span class="person-name">{{ u.name }}</span>
             <small>Loja {{ u.branch_name }}</small>
-          </button>
-          <button type="button" class="person" :aria-pressed="!chosen" @click="choose(null)">
+          </UButton>
+          <UButton class="person" :aria-pressed="!chosen" @click="choose(null)">
             <span class="person-name">Outro usuário</span>
-          </button>
+          </UButton>
         </div>
       </fieldset>
 
       <div class="block-box credentials">
       <FormField v-if="!chosen" v-slot="f" label="Usuário" :error="fieldError(error, 'login')">
-        <input
+        <UInput
           :id="f.id"
           ref="loginInput"
           v-model="login"
@@ -115,7 +115,7 @@ async function send() {
       <!-- Com nome escolhido, o login vai escondido: o gerenciador de senhas do navegador continua achando o usuário. -->
       <input v-else type="hidden" name="username" autocomplete="username" :value="login" />
       <FormField v-slot="f" :label="passwordLabel" :error="fieldError(error, 'password')">
-        <input
+        <UInput
           :id="f.id"
           ref="passwordInput"
           v-model="password"
@@ -127,13 +127,13 @@ async function send() {
           :aria-describedby="f.describedby"
         />
       </FormField>
-      <button type="submit" class="primary finish full" :disabled="sending">{{ sending ? 'Entrando...' : 'Entrar e vender' }}</button>
+      <UButton type="submit" class="full" color="finish" variant="solid" :disabled="sending">{{ sending ? 'Entrando...' : 'Entrar e vender' }}</UButton>
       </div>
     </form>
     <p class="after muted">Depois de entrar, a tela já abre na Nova venda.</p>
 
     <p v-if="known.length" class="forget">
-      <button type="button" class="link" @click="forgetDevice">Esquecer este aparelho</button>
+      <UButton variant="link" @click="forgetDevice">Esquecer este aparelho</UButton>
     </p>
   </main>
 </template>
@@ -213,9 +213,6 @@ async function send() {
   background: var(--menu-current-bg);
   color: var(--menu-current-text);
 }
-form .primary {
-  margin-top: var(--space-2);
-}
 .credentials {
   margin: 0;
 }
@@ -226,6 +223,7 @@ form .primary {
 }
 .full {
   width: 100%;
+  margin-top: var(--space-2);
 }
 .forget {
   text-align: center;

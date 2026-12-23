@@ -18,6 +18,15 @@ const selected = computed(() => {
 });
 
 const select = ref(null);
+const open = ref(false);
+// Esc fecha só a lista: sem o preventDefault, o mesmo Esc fecharia também o diálogo em volta.
+const content = {
+  sideOffset: 2,
+  onEscapeKeyDown(e) {
+    e.preventDefault();
+    open.value = false;
+  },
+};
 async function pick(i) {
   const { value } = props.items[i];
   if (i === selected.value) return;
@@ -32,9 +41,10 @@ async function pick(i) {
   <USelect
     ref="select"
     v-bind="$attrs"
+    v-model:open="open"
     :model-value="selected"
     :items="options"
-    :content="{ sideOffset: 2 }"
+    :content="content"
     :data-value="model ?? ''"
     @update:model-value="pick"
   />

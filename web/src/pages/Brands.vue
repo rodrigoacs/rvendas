@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client.js';
+import AppCheckbox from '../components/AppCheckbox.vue';
 import AppDialog from '../components/AppDialog.vue';
+import AppNotice from '../components/AppNotice.vue';
 import LoadState from '../components/LoadState.vue';
 import Pagination from '../components/Pagination.vue';
 import { plain } from '../composables/format.js';
@@ -50,11 +52,11 @@ const merge = guard(async () => {
 <template>
   <div class="page-header"><h1>Marcas</h1></div>
   <p class="muted">Marque as grafias da mesma marca para unir numa só.</p>
-  <p v-if="done" class="notice ok" role="status">{{ done }}</p>
+  <AppNotice v-if="done" type="ok" role="status">{{ done }}</AppNotice>
   <form class="filters" role="search" @submit.prevent>
-    <div class="field search search-icon">
+    <div class="field search">
       <label for="b-q" class="visually-hidden">Buscar marca</label>
-      <input id="b-q" v-model="q" type="search" placeholder="Nome da marca" />
+      <UInput id="b-q" icon="i-lucide-search" v-model="q" type="search" placeholder="Nome da marca" />
     </div>
   </form>
   <LoadState
@@ -69,7 +71,7 @@ const merge = guard(async () => {
         <thead><tr><th>Marca</th><th class="right">Produtos ativos</th></tr></thead>
         <tbody>
           <tr v-for="b in visible" :key="b.name">
-            <td><label class="check"><input v-model="selected" type="checkbox" :value="b.name" /> {{ b.name }}</label></td>
+            <td><AppCheckbox v-model="selected" :value="b.name">{{ b.name }}</AppCheckbox></td>
             <td class="right"><RouterLink :to="{ name: 'products', query: { brand: b.name } }" :aria-label="`Ver ${amount(b.products)} de ${b.name}`">{{ amount(b.products) }}</RouterLink></td>
           </tr>
         </tbody>
@@ -79,22 +81,19 @@ const merge = guard(async () => {
   </LoadState>
   <div v-if="selected.length" class="action-bar selection">
     <span class="names">{{ selected.length === 1 ? 'Marque mais uma para unir a' : 'Marcadas:' }} {{ selected.join(', ') }}</span>
-    <button type="button" @click="selected = []">Limpar</button>
-    <button type="button" class="primary" :disabled="selected.length < 2" @click="start">Unir marcas</button>
+    <UButton @click="selected = []">Limpar</UButton>
+    <UButton color="primary" variant="solid" :disabled="selected.length < 2" @click="start">Unir marcas</UButton>
   </div>
 
   <AppDialog :open="merging" title="Unir marcas" :error="error" @close="merging = false">
     <form @submit.prevent="merge">
-      <fieldset class="names-list">
-        <legend>Qual nome fica?</legend>
-        <label v-for="b in options" :key="b.name" class="check">
-          <input v-model="keep" type="radio" name="keep" :value="b.name" /> {{ b.name }} <span class="muted">{{ amount(b.products) }}</span>
-        </label>
-      </fieldset>
+      <URadioGroup v-model="keep" legend="Qual nome fica?" :items="options" value-key="name" label-key="name" class="names-list">
+        <template #label="{ item }"><span>{{ item.name }} <span class="muted">{{ amount(item.products) }}</span></span></template>
+      </URadioGroup>
       <p>Os produtos das outras marcas passam para {{ keep }}, inclusive os inativos. Preço, estoque e vendas não mudam. Não dá para desfazer.</p>
       <div class="dialog-footer">
-        <button type="button" @click="merging = false">Cancelar</button>
-        <button type="submit" class="primary" :disabled="busy">Unir marcas</button>
+        <UButton @click="merging = false">Cancelar</UButton>
+        <UButton type="submit" color="primary" variant="solid" :disabled="busy">Unir marcas</UButton>
       </div>
     </form>
   </AppDialog>
@@ -120,11 +119,6 @@ const merge = guard(async () => {
   }
 }
 .names-list {
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-.names-list legend {
-  font-weight: 600;
+  margin-bottom: var(--space-3);
 }
 </style>

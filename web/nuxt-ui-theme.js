@@ -40,11 +40,14 @@ export default {
     defaultVariants: { color: 'neutral', variant: 'soft' },
   },
   input: {
-    ...always({ root: 'w-full', base: FIELD }),
+    compoundVariants: [
+      { class: { root: 'w-full', base: FIELD } },
+      { leading: true, class: { leading: 'ps-3', base: 'ps-10' } },
+    ],
     // O UInput desliga o preenchimento automático por padrão; aqui vale o do navegador, como no campo nativo.
     defaultVariants: { fixed: true, autocomplete: 'on' },
   },
-  textarea: always({ root: 'w-full', base: `${FIELD} min-h-18 p-2` }),
+  textarea: { ...always({ root: 'w-full', base: `${FIELD} min-h-18 p-2` }), defaultVariants: { fixed: true, rows: 2 } },
   select: always({
     base: `w-full justify-start border-0 font-normal text-start cursor-pointer hover:bg-default ${FIELD} pe-9`,
     trailingIcon: 'text-toned',
@@ -54,7 +57,7 @@ export default {
     itemLabel: 'whitespace-normal',
   }),
   checkbox: always({ root: CHOICE_ROOT, base: CHOICE_BASE, label: CHOICE_LABEL, icon: 'size-4.5' }),
-  radioGroup: always({ item: CHOICE_ROOT, base: `${CHOICE_BASE} rounded-full`, label: CHOICE_LABEL }),
+  radioGroup: always({ legend: 'text-base/[1.35] font-semibold', item: CHOICE_ROOT, base: `${CHOICE_BASE} rounded-full`, label: CHOICE_LABEL }),
   badge: {
     compoundVariants: [
       { class: 'rounded-full px-2 py-0 text-[0.8rem]/normal font-semibold whitespace-nowrap' },

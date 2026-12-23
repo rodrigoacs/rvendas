@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import AppBadge from '../components/AppBadge.vue';
 import DetailDialog from '../components/DetailDialog.vue';
 import CustomerDetail from '../components/CustomerDetail.vue';
 import CustomerForm from '../components/CustomerForm.vue';
@@ -23,12 +24,12 @@ const list = useLoader(
 <template>
   <div class="page-header">
     <h1>Clientes</h1>
-    <RouterLink :to="{ name: 'customer-new' }" class="button primary">Cadastrar cliente</RouterLink>
+    <UButton :to="{ name: 'customer-new' }" color="primary" variant="solid">Cadastrar cliente</UButton>
   </div>
   <form class="filters" role="search" @submit.prevent>
-    <div class="field search search-icon">
+    <div class="field search">
       <label for="customer-search" class="visually-hidden">Buscar cliente</label>
-      <input id="customer-search" v-model="q" type="search" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" @input="page = 1" />
+      <UInput id="customer-search" icon="i-lucide-search" v-model="q" type="search" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" @input="page = 1" />
     </div>
   </form>
   <LoadState
@@ -46,7 +47,7 @@ const list = useLoader(
           <tr v-for="c in list.data.value?.items" :key="c.id" class="clickable" @click="router.push({ name: 'customer', params: { id: c.id } })">
             <td :title="c.trade_name ? `${c.name} · ${c.trade_name}` : c.name">
               <RouterLink :to="{ name: 'customer', params: { id: c.id } }" @click.stop>{{ c.name }}</RouterLink>
-              <span v-if="!c.active" class="badge canceled">inativo</span>
+              <AppBadge v-if="!c.active" status="canceled">inativo</AppBadge>
               <small v-if="c.trade_name" class="muted"> · {{ c.trade_name }}</small>
               <template v-if="c.document"><br /><small class="muted num">{{ document(c.document) }}</small></template>
             </td>

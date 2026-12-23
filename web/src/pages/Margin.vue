@@ -1,6 +1,8 @@
 <script setup>
 import { reactive } from 'vue';
 import { api } from '../api/client.js';
+import AppBadge from '../components/AppBadge.vue';
+import AppNotice from '../components/AppNotice.vue';
 import BranchFilter from '../components/BranchFilter.vue';
 import LoadState from '../components/LoadState.vue';
 import { shortDateTime, money, today } from '../composables/format.js';
@@ -18,8 +20,8 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
 <template>
   <h1>Margem das vendas</h1>
   <form class="filters" @submit.prevent>
-    <div class="field"><label for="m-from">De</label><input id="m-from" v-model="period.from" type="date" /></div>
-    <div class="field"><label for="m-to">Até</label><input id="m-to" v-model="period.to" type="date" /></div>
+    <div class="field"><label for="m-from">De</label><UInput id="m-from" v-model="period.from" type="date" /></div>
+    <div class="field"><label for="m-to">Até</label><UInput id="m-to" v-model="period.to" type="date" /></div>
     <BranchFilter v-model="period.branch_id" />
   </form>
   <LoadState :loading="report.loading.value && !report.data.value" :error="report.error.value" @retry="report.reload">
@@ -34,9 +36,9 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
           custo {{ money(report.data.value.total.cost) }} · taxas de cartão {{ money(report.data.value.total.fee) }}
         </p>
       </section>
-      <p v-if="report.data.value.total.missing_cost" class="notice warning">
+      <AppNotice v-if="report.data.value.total.missing_cost" type="warning">
         Vendas marcadas "sem custo" têm produto sem custo cadastrado: a margem delas aparece maior do que é. Cadastre o custo no produto.
-      </p>
+      </AppNotice>
       <p v-if="!report.data.value.orders.length" class="block-box muted">Nenhuma venda finalizada nesse período.</p>
       <div v-else class="table-scroll">
         <table v-stack>
@@ -48,7 +50,7 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
               <td class="wide-only">{{ o.customer ?? 'Consumidor final' }}</td>
               <td class="wide-only">{{ o.branch }}</td>
               <td class="right">{{ money(o.revenue) }}</td>
-              <td class="right wide-only">{{ money(o.cost) }}<span v-if="o.missing_cost" class="badge missing">sem custo</span></td>
+              <td class="right wide-only">{{ money(o.cost) }}<AppBadge v-if="o.missing_cost" status="missing">sem custo</AppBadge></td>
               <td class="right wide-only">{{ money(o.fee) }}</td>
               <td class="right" :class="{ 'negative-value': o.margin < 0 }">{{ money(o.margin) }}</td>
               <td class="right" :class="{ 'negative-value': o.margin < 0 }">{{ pct(o.margin_percent) }}</td>

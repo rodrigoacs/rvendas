@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../api/client.js';
+import AppBadge from '../components/AppBadge.vue';
+import AppCheckbox from '../components/AppCheckbox.vue';
 import AppDialog from '../components/AppDialog.vue';
 import DetailDialog from '../components/DetailDialog.vue';
 import LoadState from '../components/LoadState.vue';
@@ -38,11 +40,11 @@ const run = guard(async () => {
   <LoadState :loading="inv.loading.value && !inv.data.value" :error="inv.error.value" @retry="inv.reload">
     <template v-if="inv.data.value">
       <div class="page-header">
-        <h1>Inventário nº {{ inv.data.value.id }} <span class="badge" :class="inv.data.value.status">{{ INVENTORY_STATUS[inv.data.value.status] }}</span></h1>
+        <h1>Inventário nº {{ inv.data.value.id }} <AppBadge :status="inv.data.value.status">{{ INVENTORY_STATUS[inv.data.value.status] }}</AppBadge></h1>
         <div v-if="inv.data.value.status === 'open'" class="actions">
-          <button v-if="can('manage_inventory')" type="button" class="danger" @click="(error = ''), (confirming = 'cancel')">Cancelar inventário</button>
-          <RouterLink :to="{ name: 'count' }" class="button" :class="{ primary: !can('manage_inventory') }">Ir para a contagem</RouterLink>
-          <button v-if="can('manage_inventory')" type="button" class="primary" :disabled="!inv.data.value.items.length" @click="(error = ''), (confirming = 'close')">Fechar e ajustar estoque</button>
+          <UButton v-if="can('manage_inventory')" color="error" class="apart" @click="(error = ''), (confirming = 'cancel')">Cancelar inventário</UButton>
+          <UButton :to="{ name: 'count' }" v-bind="can('manage_inventory') ? {} : { color: 'primary', variant: 'solid' }">Ir para a contagem</UButton>
+          <UButton v-if="can('manage_inventory')" color="primary" variant="solid" :disabled="!inv.data.value.items.length" @click="(error = ''), (confirming = 'close')">Fechar e ajustar estoque</UButton>
         </div>
       </div>
       <p v-if="inv.data.value.description">{{ inv.data.value.description }}</p>
@@ -57,7 +59,7 @@ const run = guard(async () => {
       </div>
 
       <div class="filters">
-        <label class="check"><input v-model="onlyDifferences" type="checkbox" /> Mostrar só os que têm diferença</label>
+        <AppCheckbox v-model="onlyDifferences">Mostrar só os que têm diferença</AppCheckbox>
       </div>
       <p v-if="!rows.length" class="block-box muted">
         {{ inv.data.value.items.length ? 'Nenhuma diferença: o contado bate com o sistema.' : 'Nada contado ainda. A equipe conta pela tela Contagem.' }}
@@ -87,8 +89,8 @@ const run = guard(async () => {
         </p>
         <p v-else>As contagens são descartadas e o estoque não muda.</p>
         <div class="dialog-footer">
-          <button type="button" @click="confirming = null">Voltar</button>
-          <button type="button" :class="confirming === 'close' ? 'primary' : 'danger'" :disabled="busy" @click="run">{{ confirming === 'close' ? 'Fechar e ajustar' : 'Cancelar inventário' }}</button>
+          <UButton @click="confirming = null">Voltar</UButton>
+          <UButton v-bind="confirming === 'close' ? { color: 'primary', variant: 'solid' } : { color: 'error' }" :disabled="busy" @click="run">{{ confirming === 'close' ? 'Fechar e ajustar' : 'Cancelar inventário' }}</UButton>
         </div>
       </AppDialog>
     </template>
@@ -98,6 +100,10 @@ const run = guard(async () => {
 </template>
 
 <style scoped>
+/* Ação destrutiva longe das outras, do lado esquerdo do grupo. */
+.apart {
+  margin-right: var(--space-3);
+}
 .summary {
   display: flex;
   flex-wrap: wrap;

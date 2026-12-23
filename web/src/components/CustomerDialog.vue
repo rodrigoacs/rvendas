@@ -24,7 +24,7 @@ defineExpose({ focus: () => search.value?.focus(), term: computed(() => search.v
         <span v-else class="muted">Sem endereço cadastrado.</span>
         <template v-if="customer.document"><br /><small class="muted num">{{ document(customer.document) }}</small></template>
       </p>
-      <button type="button" class="link" @click="emit('pick', null)">Trocar para consumidor final</button>
+      <UButton variant="link" @click="emit('pick', null)">Trocar para consumidor final</UButton>
     </template>
     <p v-else class="muted">{{ intro ?? 'Consumidor final.' }}</p>
     <Autocomplete ref="search" label="Buscar cliente" path="/customers" placeholder="Nome, CPF/CNPJ ou telefone" @select="(c) => emit('pick', c.id)">
@@ -33,7 +33,7 @@ defineExpose({ focus: () => search.value?.focus(), term: computed(() => search.v
       </template>
     </Autocomplete>
     <div class="dialog-footer">
-      <button type="button" @click="emit('close')">Voltar</button>
+      <UButton @click="emit('close')">Voltar</UButton>
       <slot name="footer" />
     </div>
   </AppDialog>

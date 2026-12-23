@@ -16,7 +16,9 @@ const emit = defineEmits(['close', 'reopened']);
 const dialog = ref(null);
 const errorBox = ref(null);
 // showModal deixa o body inerte e por baixo: menu flutuante do Nuxt UI (AppSelect) abre dentro do diálogo.
-provide(portalTargetInjectionKey, dialog);
+// Num elemento só dela: pendurada direto no dialog, a lista atrapalha o Vue ao trocar o conteúdo.
+const floating = ref(null);
+provide(portalTargetInjectionKey, floating);
 const message = computed(() => (typeof props.error === 'string' ? props.error : props.error && !props.error.fields ? props.error.message : ''));
 // No formulário longo o topo pode estar fora da tela: o erro rola até ficar à vista.
 watch(message, async (m) => m && (await nextTick(), errorBox.value?.$el.scrollIntoView({ block: 'nearest' })));
@@ -58,6 +60,7 @@ onMounted(() => props.open && show());
     </div>
     <AppNotice v-if="message" ref="errorBox" type="error" role="alert">{{ message }}</AppNotice>
     <slot v-if="open" />
+    <div ref="floating" />
   </dialog>
 </template>
 
