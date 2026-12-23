@@ -12,25 +12,21 @@ const active = ref(0);
 
 function count() {
   // data-uncounted: campo preenchido por um atalho que já aparece à vista (ex.: as datas do período).
-  active.value = [...(more.value?.querySelectorAll('input:not([data-uncounted]), select:not([data-uncounted])') ?? [])].filter((el) =>
-    el.type === 'checkbox' ? el.checked : el.value !== '',
+  active.value = [...(more.value?.querySelectorAll('input:not([data-uncounted]), [data-value]:not([data-uncounted])') ?? [])].filter((el) =>
+    (el.dataset.value ?? el.value) !== '',
   ).length;
 }
 onMounted(count);
 onUpdated(count);
-// O select só grava a escolha no change, que vem depois do input. Contar já no input redesenhava a
-// faixa no meio do caminho, o v-model repunha o valor antigo e a escolha se perdia: no select,
-// conta só no change.
-const countInput = (e) => e.target.tagName !== 'SELECT' && count();
 </script>
 
 <template>
-  <form class="filters" :class="{ collapsed }" @submit.prevent @input="countInput" @change="count">
+  <form class="filters" :class="{ collapsed }" @submit.prevent @input="count" @change="count">
     <slot name="main" />
-    <button type="button" class="more-toggle" :aria-expanded="open" aria-controls="more-filters" @click="open = !open">
+    <UButton class="more-toggle" :aria-expanded="open" aria-controls="more-filters" @click="open = !open">
       {{ open ? 'Menos filtros' : 'Mais filtros' }}<template v-if="active && !open"> ({{ active }})</template>
-      <svg class="chevron" :class="{ up: open }" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
-    </button>
+      <UIcon name="i-lucide-chevron-down" class="chevron" :class="{ up: open }" />
+    </UButton>
     <div id="more-filters" ref="more" class="more" :class="{ open }">
       <slot />
     </div>
@@ -53,11 +49,6 @@ const countInput = (e) => e.target.tagName !== 'SELECT' && count();
 .chevron {
   width: 1rem;
   height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .chevron.up {
   transform: rotate(180deg);

@@ -5,5 +5,5 @@ export async function showFormError(form) {
   await nextTick();
   const field = form.querySelector('[aria-invalid="true"]');
   field?.focus({ preventScroll: true });
-  (field?.closest('.field') ?? form.querySelector('.notice.error'))?.scrollIntoView({ block: 'center' });
+  (field?.closest('.field') ?? form.querySelector('[role="alert"]'))?.scrollIntoView({ block: 'center' });
 }

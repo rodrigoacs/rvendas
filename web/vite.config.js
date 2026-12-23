@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import ui from '@nuxt/ui/vite';
+import theme from './nuxt-ui-theme.js';
 
 export default defineConfig({
   plugins: [
@@ -11,6 +12,7 @@ export default defineConfig({
       icon: { clientBundle: { scan: true } },
       // `finish` é o marinho do botão que conclui. Os valores das cores ficam em src/nuxt-bridge.css.
       theme: { colors: ['primary', 'success', 'warning', 'error', 'finish'] },
+      ui: theme,
     }),
   ],
   server: {

@@ -9,9 +9,9 @@ defineProps({ items: { type: Array, required: true } });
 
 <template>
   <nav class="shortcut-bar" aria-label="Atalhos de teclado">
-    <button v-for="i in items" :key="i.action" type="button" :disabled="i.disabled" @click="i.run()">
+    <UButton v-for="i in items" :key="i.action" :disabled="i.disabled" @click="i.run()">
       <kbd>{{ SHORTCUTS[i.action].label }}</kbd> {{ i.text }}
-    </button>
+    </UButton>
   </nav>
 </template>
 

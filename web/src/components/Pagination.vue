@@ -8,9 +8,9 @@ const pages = computed(() => Math.max(1, Math.ceil(props.total / props.perPage))
 
 <template>
   <nav v-if="pages > 1" class="actions pagination" aria-label="Páginas">
-    <button type="button" :disabled="page <= 1" @click="emit('go', page - 1)">Anterior</button>
+    <UButton :disabled="page <= 1" @click="emit('go', page - 1)">Anterior</UButton>
     <span class="muted num">Página {{ page }} de {{ pages }} ({{ total }} no total)</span>
-    <button type="button" :disabled="page >= pages" @click="emit('go', page + 1)">Próxima</button>
+    <UButton :disabled="page >= pages" @click="emit('go', page + 1)">Próxima</UButton>
   </nav>
 </template>
 

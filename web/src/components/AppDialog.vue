@@ -4,7 +4,9 @@
 // - ficha (wide): um item aberto por cima da lista, como uma página; sai pelo Fechar do topo.
 // - diálogo: título, texto ou campos, e o rodapé (.dialog-footer) com sair à esquerda e a ação à
 //   direita. Com rodapé, o Fechar do topo some: uma saída só (Hick), embaixo, perto do polegar (Fitts).
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, provide, ref, watch } from 'vue';
+import { portalTargetInjectionKey } from '@nuxt/ui/composables/usePortal';
+import AppNotice from './AppNotice.vue';
 
 // wide: ficha de um item, que traz o próprio título; o title fica só como nome acessível.
 // error: erro geral (texto, ou o erro da API sem campos marcados), sempre logo abaixo do título.
@@ -13,13 +15,15 @@ const props = defineProps({ open: Boolean, title: { type: String, required: true
 const emit = defineEmits(['close', 'reopened']);
 const dialog = ref(null);
 const errorBox = ref(null);
+// showModal deixa o body inerte e por baixo: menu flutuante do Nuxt UI (AppSelect) abre dentro do diálogo.
+provide(portalTargetInjectionKey, dialog);
 const message = computed(() => (typeof props.error === 'string' ? props.error : props.error && !props.error.fields ? props.error.message : ''));
 // No formulário longo o topo pode estar fora da tela: o erro rola até ficar à vista.
-watch(message, async (m) => m && (await nextTick(), errorBox.value?.scrollIntoView({ block: 'nearest' })));
+watch(message, async (m) => m && (await nextTick(), errorBox.value?.$el.scrollIntoView({ block: 'nearest' })));
 
 // O showModal focaria o Fechar; o diálogo curto abre com o cursor no primeiro campo, pronto para digitar.
 // A ficha (wide) não: é para ler, e o teclado do celular cobriria a ficha.
-const FIELD = 'input:not([type=checkbox]):not([type=radio]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+const FIELD = 'input:not([type=checkbox]):not([type=radio]):not(:disabled), button[role=combobox]:not(:disabled), textarea:not(:disabled)';
 function show() {
   dialog.value.showModal();
   if (!props.wide) dialog.value.querySelector(FIELD)?.focus();
@@ -50,9 +54,9 @@ onMounted(() => props.open && show());
   <dialog ref="dialog" class="dialog" :class="{ wide }" :aria-label="title" @cancel.self="cancel" @close="closed">
     <div class="header">
       <h2 v-if="!wide">{{ title }}</h2>
-      <button type="button" class="link close" @click="emit('close')">Fechar</button>
+      <UButton variant="link" class="close" @click="emit('close')">Fechar</UButton>
     </div>
-    <p v-if="message" ref="errorBox" class="notice error" role="alert">{{ message }}</p>
+    <AppNotice v-if="message" ref="errorBox" type="error" role="alert">{{ message }}</AppNotice>
     <slot v-if="open" />
   </dialog>
 </template>

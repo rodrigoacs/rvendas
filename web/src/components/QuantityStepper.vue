@@ -22,7 +22,7 @@ async function edit() {
   invalid.value = false;
   editing.value = true;
   await nextTick();
-  input.value?.select();
+  input.value?.inputRef.select();
 }
 function commit() {
   if (!editing.value) return;
@@ -39,8 +39,8 @@ const step = (delta) => emit('change', Math.max(1, Math.round((current() + delta
 
 <template>
   <div class="stepper" role="group" :aria-label="`Quantidade de ${label}`">
-    <button type="button" class="step" :disabled="current() <= 1" :aria-label="`Menos 1 de ${label}`" @click="step(-1)">−</button>
-    <input
+    <UButton class="step" :disabled="current() <= 1" :aria-label="`Menos 1 de ${label}`" @click="step(-1)">−</UButton>
+    <UInput
       v-if="editing"
       ref="input"
       v-model="text"
@@ -53,10 +53,10 @@ const step = (delta) => emit('change', Math.max(1, Math.round((current() + delta
       @keydown.esc.prevent.stop="editing = false"
       @blur="commit"
     />
-    <button v-else type="button" class="value num" :aria-label="`${qty(value, unit)}. Tocar para digitar a quantidade`" @click="edit">
+    <UButton v-else class="value num" :aria-label="`${qty(value, unit)}. Tocar para digitar a quantidade`" @click="edit">
       {{ qty(value, unit) }}
-    </button>
-    <button type="button" class="step" :aria-label="`Mais 1 de ${label}`" @click="step(1)">+</button>
+    </UButton>
+    <UButton class="step" :aria-label="`Mais 1 de ${label}`" @click="step(1)">+</UButton>
   </div>
 </template>
 
@@ -85,13 +85,15 @@ const step = (delta) => emit('change', Math.max(1, Math.round((current() + delta
 }
 .value-input {
   width: 4.5rem;
+}
+.value-input :deep(input) {
   min-height: var(--target);
   text-align: center;
 }
 @media (min-width: 900px) and (hover: hover) {
   .step,
   .value,
-  .value-input {
+  .value-input :deep(input) {
     min-height: 40px;
   }
   .step {

@@ -45,7 +45,7 @@ watch(() => route.fullPath, () => (menuOpen.value = false));
 
 function closeMenu() {
   menuOpen.value = false;
-  moreButton.value?.focus();
+  moreButton.value?.$el.focus();
 }
 
 async function signOut() {
@@ -71,7 +71,7 @@ async function signOut() {
       <div class="account">
         <ConnectionStatus />
         <span class="who">{{ user?.name }} <span class="role">· Loja {{ user?.branch_name }}</span></span>
-        <button type="button" class="link toolbar-button top-sign-out" @click="signOut">Sair</button>
+        <UButton variant="link" class="top-sign-out" @click="signOut">Sair</UButton>
       </div>
     </header>
 
@@ -85,7 +85,7 @@ async function signOut() {
         </div>
       </div>
       <!-- No celular o Sair sai da barra do topo (fica só a loja e o Online) e vem para cá. -->
-      <button type="button" class="item sign-out" @click="signOut">Sair</button>
+      <UButton class="item sign-out" @click="signOut">Sair</UButton>
     </nav>
 
     <main id="content" class="content" tabindex="-1">
@@ -98,9 +98,8 @@ async function signOut() {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icon" /></svg>
         <span>{{ t.text }}</span>
       </RouterLink>
-      <button
+      <UButton
         ref="moreButton"
-        type="button"
         class="tab"
         :class="{ current: menuOpen || onOtherTab }"
         :aria-expanded="menuOpen"
@@ -109,7 +108,7 @@ async function signOut() {
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" class="dots" /></svg>
         <span>{{ menuOpen ? 'Fechar' : 'Mais' }}</span>
-      </button>
+      </UButton>
     </nav>
   </div>
 </template>
@@ -179,9 +178,6 @@ async function signOut() {
 }
 .role {
   color: var(--text-muted);
-}
-.toolbar-button {
-  min-height: var(--target);
 }
 
 .nav {

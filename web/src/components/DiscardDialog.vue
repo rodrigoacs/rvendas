@@ -9,8 +9,8 @@ const emit = defineEmits(['keep', 'discard']);
   <AppDialog :open="open" title="Descartar as alterações?" @close="emit('keep')">
     <p>O que você digitou ainda não foi salvo.</p>
     <div class="dialog-footer">
-      <button type="button" @click="emit('keep')">Continuar editando</button>
-      <button type="button" class="danger" @click="emit('discard')">Descartar</button>
+      <UButton @click="emit('keep')">Continuar editando</UButton>
+      <UButton color="error" @click="emit('discard')">Descartar</UButton>
     </div>
   </AppDialog>
 </template>
