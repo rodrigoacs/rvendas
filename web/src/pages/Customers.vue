@@ -26,8 +26,8 @@ const list = useLoader(
     <RouterLink :to="{ name: 'customer-new' }" class="button primary">Cadastrar cliente</RouterLink>
   </div>
   <form class="filters" role="search" @submit.prevent>
-    <div class="field search">
-      <label for="customer-search">Buscar</label>
+    <div class="field search search-icon">
+      <label for="customer-search" class="visually-hidden">Buscar cliente</label>
       <input id="customer-search" v-model="q" type="search" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" @input="page = 1" />
     </div>
   </form>
