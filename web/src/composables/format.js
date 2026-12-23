@@ -46,7 +46,7 @@ export function parseNumber(text) {
 }
 
 /** Status vêm da API em inglês; a tela mostra em português. A classe do selo usa o valor original. */
-export const ORDER_STATUS = { open: 'aberto', completed: 'finalizado', canceled: 'cancelado' };
+export const ORDER_STATUS = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Cancelada' };
 
 export const MOVEMENT_TYPES = { in: 'Entrada', out: 'Saída', adjustment: 'Ajuste', inventory: 'Inventário', import: 'Importação', sale: 'Venda', sale_cancel: 'Venda cancelada' };
 export const INVENTORY_STATUS = { open: 'aberto', closed: 'fechado', canceled: 'cancelado' };
@@ -81,7 +81,7 @@ export function parseMoneyInput(text, { percentOf } = {}) {
   // "1.250": ponto com três dígitos depois é milhar, como se escreve no Brasil.
   else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
   const n = /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : parseNumber(t);
-  if (!Number.isFinite(n) || n < 0) return { error: percent ? 'Porcentagem inválida' : 'Valor inválido' };
+  if (!Number.isFinite(n) || n < 0) return { error: `Valor inválido. Digite como 5,50${percentOf === undefined ? '' : ' ou 5%'}` };
   if (!percent) return { value: Math.round(n * 100) / 100 };
   if (n > 100) return { error: 'A porcentagem vai até 100%' };
   const value = Math.round(percentOf * n) / 100;

@@ -10,7 +10,7 @@ import FilterBar from '../components/FilterBar.vue';
 import LegacySales from '../components/LegacySales.vue';
 import OrderDetail from '../components/OrderDetail.vue';
 import LoadState from '../components/LoadState.vue';
-import { money, shortDateTime } from '../composables/format.js';
+import { ORDER_STATUS, money, shortDateTime } from '../composables/format.js';
 import { PERIODS, usePeriods } from '../composables/periods.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
@@ -58,7 +58,6 @@ const refresh = () => (page.value === 1 ? list.reload() : (page.value = 1));
 
 // Vendedor e Loja só aparecem quando a lista tem mais de um.
 const several = (key) => new Set(items.value.map((o) => o[key])).size > 1;
-const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Cancelada' };
 </script>
 
 <template>
@@ -121,7 +120,7 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
               <td v-if="several('seller')" class="wide-only">{{ o.seller }}</td>
               <td v-if="isAdmin && several('branch')" class="wide-only">{{ o.branch }}</td>
               <td class="wide-only">{{ o.payments }}</td>
-              <td><AppBadge v-if="STATUS_TAG[o.status]" :status="o.status">{{ STATUS_TAG[o.status] }}</AppBadge></td>
+              <td><AppBadge v-if="ORDER_STATUS[o.status]" :status="o.status">{{ ORDER_STATUS[o.status] }}</AppBadge></td>
               <td class="right num total">{{ money(o.total) }}</td>
             </tr>
           </tbody>

@@ -54,7 +54,7 @@ const run = guard(async () => {
         <template v-if="inv.data.value.canceled_at">Cancelado em {{ dateTime(inv.data.value.canceled_at) }}.</template>
       </p>
       <div class="block-box summary num">
-        <p><strong>{{ inv.data.value.items.length }}</strong> produtos contados</p>
+        <p><strong>{{ inv.data.value.items.length }}</strong> {{ inv.data.value.items.length === 1 ? 'produto contado' : 'produtos contados' }}</p>
         <p><strong>{{ inv.data.value.with_difference }}</strong> com diferença do sistema</p>
       </div>
 

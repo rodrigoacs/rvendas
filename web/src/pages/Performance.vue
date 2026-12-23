@@ -185,7 +185,7 @@ const lists = computed(() => {
   if (!d.value) return {};
   return {
     products: d.value.products.map((p) => ({ key: p.id, label: withBrand(p), detail: qty(p.quantity, p.unit), value: p.revenue })),
-    brands: d.value.brands.map((b) => ({ key: b.name, label: b.name, detail: `${b.products} produtos`, value: b.revenue })),
+    brands: d.value.brands.map((b) => ({ key: b.name, label: b.name, detail: `${b.products} ${b.products === 1 ? 'produto' : 'produtos'}`, value: b.revenue })),
     sellers: d.value.sellers.map((s) => ({
       key: s.name ?? '', label: s.name ?? 'Sem vendedor', detail: salesCount(s.sales), value: s.revenue, pickable: !!s.name,
     })),
@@ -821,6 +821,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: var(--space-3);
   align-items: start;
+  margin-bottom: var(--space-3);
 }
 .grid .block-box {
   margin: 0;

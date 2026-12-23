@@ -206,9 +206,5 @@ section {
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  /* Sem recuo: alinha com o título e a data cabe numa linha. */
-  table[data-stack] tr {
-    padding-inline: 0;
-  }
 }
 </style>

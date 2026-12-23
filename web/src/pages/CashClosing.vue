@@ -56,7 +56,7 @@ const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
   </div>
 
   <LoadState :loading="report.loading.value && !r" :error="report.error.value" @retry="report.reload">
-    <article v-if="r" class="sheet">
+    <main v-if="r" class="sheet">
       <header>
         <h1>Fechamento de caixa</h1>
         <p class="when">{{ day(r.date) }} · {{ r.branch ?? 'Todas as lojas' }}</p>
@@ -138,7 +138,7 @@ const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
         <p>Conferido por</p>
         <p>Assinatura</p>
       </div>
-    </article>
+    </main>
   </LoadState>
 </template>
 

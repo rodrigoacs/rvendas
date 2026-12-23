@@ -53,7 +53,7 @@ const list = useLoader(
             </td>
             <td :class="{ muted: !c.address }" :title="addressLine(c.address) || undefined">{{ addressLine(c.address) || 'Sem endereço' }}</td>
             <td class="wide-only" :title="c.email || undefined">
-              {{ phone(c.mobile || c.phone) }}<small v-if="c.email" class="muted"> · {{ c.email }}</small>
+              {{ phone(c.mobile || c.phone) }}<small v-if="c.email" class="muted">{{ c.mobile || c.phone ? ' · ' : '' }}{{ c.email }}</small>
             </td>
           </tr>
         </tbody>

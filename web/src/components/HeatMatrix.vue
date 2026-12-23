@@ -57,6 +57,9 @@ const shade = (c) => (c && max.value ? `color-mix(in srgb, var(--tint) ${Math.ro
 }
 .matrix tbody th {
   font-weight: 600;
+}
+.matrix tbody th,
+.matrix tbody td {
   color: var(--text);
 }
 </style>

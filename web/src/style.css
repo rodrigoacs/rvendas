@@ -55,7 +55,7 @@
   --hover: #f4f4f5;
   --text: #18181b;
   --text-soft: #3f3f47;
-  --text-muted: #71717b;
+  --text-muted: #6a6a74; /* 5,3:1 no branco, 4,8:1 no cinza da linha sob o mouse */
   --border: #d4d4d8;
   --border-strong: #8b8e93; /* caixa de marcar: 3,3:1 */
   --border-light: #e4e4e7;
@@ -570,7 +570,7 @@ dialog .dialog-footer {
   background: var(--surface);
   box-shadow: var(--card-line);
   border-radius: var(--radius);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 table {
@@ -636,6 +636,13 @@ tr.clickable:active {
 }
 td .badge {
   margin-left: var(--space-1);
+}
+td[data-label='Situação'] .badge {
+  margin-left: 0; /* sozinho na célula: alinha com o título da coluna */
+}
+/* Link solto na tabela (Venda 89, 2 produtos): 16px de texto, 32px de toque, sem mexer na altura da linha. */
+td a {
+  padding-block: var(--space-2);
 }
 
 /* screen: a folha A4 tem menos de 700px, e o fechamento impresso continua em tabela. */

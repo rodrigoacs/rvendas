@@ -49,6 +49,8 @@ export default {
       // xl: o campo grande da contagem, lido de longe.
       { size: 'xl', class: { base: 'min-h-[52px] text-[1.25rem] tabular-nums' } },
       { leading: true, class: { leading: 'ps-3', base: 'ps-10' } },
+      // O "Escolher arquivo" do navegador como botão comum, centrado na altura do campo.
+      { type: 'file', class: { base: 'py-[calc((var(--target)-1.75rem)/2)] ps-1.5 cursor-pointer file:h-7 file:px-3 file:rounded-md file:border file:border-solid file:border-accented file:bg-elevated file:text-default file:cursor-pointer' } },
     ],
     // O UInput desliga o preenchimento automático por padrão; aqui vale o do navegador, como no campo nativo.
     defaultVariants: { fixed: true, autocomplete: 'on' },

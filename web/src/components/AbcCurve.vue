@@ -161,7 +161,7 @@ const csv = computed(() => apiUrl('/analytics/abc.csv', params.value));
 }
 .rank-B {
   background: var(--rank-2);
-  color: var(--on-button);
+  color: var(--text);
 }
 .rank-C {
   background: var(--rank-3);

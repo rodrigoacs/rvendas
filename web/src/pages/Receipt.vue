@@ -133,7 +133,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
   </div>
 
   <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
-    <article v-if="loader.data.value" class="receipt" :class="`f-${format}`">
+    <main v-if="loader.data.value" class="receipt" :class="`f-${format}`">
       <p class="not-fiscal">NÃO É DOCUMENTO FISCAL</p>
 
       <header class="store">
@@ -194,7 +194,7 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
       <p v-if="loader.data.value.store.receipt_footer" class="footer">{{ loader.data.value.store.receipt_footer }}</p>
 
       <p class="not-fiscal">NÃO É DOCUMENTO FISCAL</p>
-    </article>
+    </main>
   </LoadState>
 </template>
 

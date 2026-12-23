@@ -69,6 +69,6 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
 .total .headline {
   font-size: 1.5rem;
   font-weight: 800;
-  color: var(--tint);
+  color: var(--text);
 }
 </style>
