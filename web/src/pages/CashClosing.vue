@@ -4,6 +4,8 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import AppCheckbox from '../components/AppCheckbox.vue';
+import AppNotice from '../components/AppNotice.vue';
 import BranchFilter from '../components/BranchFilter.vue';
 import LoadState from '../components/LoadState.vue';
 import { money } from '../composables/format.js';
@@ -42,15 +44,15 @@ const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
 
 <template>
   <div class="print-bar">
-    <button type="button" class="primary" @click="print">Imprimir</button>
+    <UButton color="primary" variant="solid" @click="print">Imprimir</UButton>
     <div class="field inline-box">
       <label for="cc-date">Dia</label>
-      <input id="cc-date" type="date" :value="r?.date" @change="setQuery({ date: $event.target.value })" />
+      <UInput id="cc-date" type="date" :model-value="r?.date" @change="setQuery({ date: $event.target.value })" />
     </div>
-    <label class="check"><input v-model="printSellers" type="checkbox" /> Imprimir por vendedor</label>
-    <label class="check"><input v-model="printOrders" type="checkbox" /> Imprimir vendas do dia</label>
+    <AppCheckbox v-model="printSellers">Imprimir por vendedor</AppCheckbox>
+    <AppCheckbox v-model="printOrders">Imprimir vendas do dia</AppCheckbox>
     <BranchFilter v-if="isAdmin" :model-value="query.branch_id ?? ''" class="inline-box" @update:model-value="(v) => setQuery({ branch_id: v })" />
-    <RouterLink :to="{ name: 'orders' }" class="button">Voltar para as vendas</RouterLink>
+    <UButton :to="{ name: 'orders' }">Voltar para as vendas</UButton>
   </div>
 
   <LoadState :loading="report.loading.value && !r" :error="report.error.value" @retry="report.reload">
@@ -61,9 +63,9 @@ const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
         <p class="muted">{{ report.data.value.store.trade_name }} · emitido em {{ now }}</p>
       </header>
 
-      <p v-if="r.still_open" class="notice warning" role="status">
+      <AppNotice v-if="r.still_open" type="warning" role="status">
         {{ r.still_open }} {{ r.still_open === 1 ? 'venda está' : 'vendas estão' }} em aberto e não {{ r.still_open === 1 ? 'entra' : 'entram' }} neste fechamento.
-      </p>
+      </AppNotice>
 
       <section class="total">
         <p class="label">Total vendido</p>

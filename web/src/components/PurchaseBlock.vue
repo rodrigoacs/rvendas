@@ -24,7 +24,7 @@ function pick(n) {
 
 <template>
   <div class="segmented" role="group" aria-label="Cobrir quantos dias">
-    <button v-for="n in [30, 60, 90]" :key="n" type="button" :aria-pressed="days === n" @click="pick(n)">Cobrir {{ n }} dias</button>
+    <UButton variant="segment" v-for="n in [30, 60, 90]" :key="n" :aria-pressed="days === n" @click="pick(n)">Cobrir {{ n }} dias</UButton>
   </div>
   <p class="muted hint">
     Venda por dia: quantidade vendida no período ÷ dias do período. Comprar: venda por dia × {{ days }} dias, menos o estoque de hoje.

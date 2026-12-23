@@ -7,6 +7,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import AbcCurve from '../components/AbcCurve.vue';
+import AppSelect from '../components/AppSelect.vue';
 import BranchFilter from '../components/BranchFilter.vue';
 import GoalsBlock from '../components/GoalsBlock.vue';
 import HeatMatrix from '../components/HeatMatrix.vue';
@@ -99,9 +100,14 @@ function pickPeriod(label) {
   if (p) setFilters({ from: p.from, to: p.to });
   else filtersOpen.value = true;
 }
+const SOURCES = [{ value: '', label: 'Todas' }, { value: 'sic', label: 'Sistema antigo' }, { value: 'rv', label: 'RVendas' }];
 const GRAIN = { day: 'dia', week: 'semana', month: 'mês', year: 'ano' };
 
 const dateBr = (date) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR') : '');
+const periodOptions = computed(() => [
+  ...presets.value.map((p) => ({ value: p.label, label: PRESET_NAMES[p.label] ?? p.label })),
+  { value: 'custom', label: activePreset.value || !d.value ? 'Escolher as datas' : `${dateBr(d.value.filters.from)} a ${dateBr(d.value.filters.to)}` },
+]);
 const int = new Intl.NumberFormat('pt-BR');
 const salesCount = (n) => `${int.format(n)} ${Number(n) === 1 ? 'venda' : 'vendas'}`;
 const entriesCount = (n) => `${int.format(n)} ${n === 1 ? 'entrada' : 'entradas'}`;
@@ -262,51 +268,44 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
     <h1>Desempenho</h1>
     <div class="head-controls">
       <label for="bi-period" class="visually-hidden">Período</label>
-      <select id="bi-period" :value="activePreset?.label ?? 'custom'" @change="pickPeriod($event.target.value)">
-        <option v-for="p in presets" :key="p.label" :value="p.label">{{ PRESET_NAMES[p.label] ?? p.label }}</option>
-        <option value="custom">{{ activePreset || !d ? 'Escolher as datas' : `${dateBr(d.filters.from)} a ${dateBr(d.filters.to)}` }}</option>
-      </select>
-      <button type="button" class="filters-toggle" :aria-expanded="filtersOpen" aria-controls="bi-filters" @click="filtersOpen = !filtersOpen">
+      <AppSelect id="bi-period" class="period-pick" :model-value="activePreset?.label ?? 'custom'" :items="periodOptions" @update:model-value="pickPeriod" />
+      <UButton class="filters-toggle" :aria-expanded="filtersOpen" aria-controls="bi-filters" @click="filtersOpen = !filtersOpen">
         Filtros ({{ filterCount }})
         <svg class="chevron" :class="{ up: filtersOpen }" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5" /></svg>
-      </button>
+      </UButton>
     </div>
   </div>
 
   <form v-if="filtersOpen" id="bi-filters" class="period" @submit.prevent>
-    <div class="field"><label for="bi-from">De</label><input id="bi-from" type="date" :value="d?.filters.from" @change="setFilters({ from: $event.target.value })" /></div>
-    <div class="field"><label for="bi-to">Até</label><input id="bi-to" type="date" :value="d?.filters.to" @change="setFilters({ to: $event.target.value })" /></div>
+    <div class="field"><label for="bi-from">De</label><UInput id="bi-from" type="date" :model-value="d?.filters.from" @change="setFilters({ from: $event.target.value })" /></div>
+    <div class="field"><label for="bi-to">Até</label><UInput id="bi-to" type="date" :model-value="d?.filters.to" @change="setFilters({ to: $event.target.value })" /></div>
     <BranchFilter v-if="isAdmin" :model-value="query.branch_id ?? ''" @update:model-value="(v) => setFilters({ branch_id: v })" />
     <div class="field">
       <label for="bi-source">Origem</label>
-      <select id="bi-source" :value="query.source ?? ''" @change="setFilters({ source: $event.target.value })">
-        <option value="">Todas</option><option value="sic">Sistema antigo</option><option value="rv">RVendas</option>
-      </select>
+      <AppSelect id="bi-source" :model-value="query.source ?? ''" :items="SOURCES" @update:model-value="(v) => setFilters({ source: v })" />
     </div>
   </form>
   <div v-if="chips.length" class="chips">
     <span class="muted">Filtrando por</span>
-    <button v-for="c in chips" :key="c.key" type="button" class="chip" :aria-label="`Tirar filtro ${c.label}`" @click="setFilters({ [c.key]: null })">
+    <UButton v-for="c in chips" :key="c.key" class="chip" :aria-label="`Tirar filtro ${c.label}`" @click="setFilters({ [c.key]: null })">
       {{ c.label }} <span aria-hidden="true">×</span>
-    </button>
-    <button type="button" class="link" @click="setFilters({ seller: null, brand: null, product_id: null, customer_id: null })">Limpar filtros</button>
+    </UButton>
+    <UButton variant="link" @click="setFilters({ seller: null, brand: null, product_id: null, customer_id: null })">Limpar filtros</UButton>
   </div>
 
   <div class="tab-strip wide-tabs" role="group" aria-label="Abas do painel">
-    <button v-for="[k, label] in MAIN_TABS" :key="k" type="button" :aria-pressed="tab === k" @click="setTab(k)">{{ label }}</button>
-    <button type="button" :aria-pressed="!!moreLabel" :aria-expanded="moreOpen" aria-controls="more-tabs" @click="moreOpen = !moreOpen">
+    <UButton variant="tab" v-for="[k, label] in MAIN_TABS" :key="k" :aria-pressed="tab === k" @click="setTab(k)">{{ label }}</UButton>
+    <UButton variant="tab" :aria-pressed="!!moreLabel" :aria-expanded="moreOpen" aria-controls="more-tabs" @click="moreOpen = !moreOpen">
       {{ moreLabel ? `Mais: ${moreLabel}` : 'Mais' }}
-    </button>
+    </UButton>
   </div>
   <div v-if="moreOpen" id="more-tabs" class="tab-strip wide-tabs more-tabs" role="group" aria-label="Mais abas">
-    <button v-for="[k, label] in MORE_TABS" :key="k" type="button" :aria-pressed="tab === k" @click="setTab(k); moreOpen = false">{{ label }}</button>
+    <UButton variant="tab" v-for="[k, label] in MORE_TABS" :key="k" :aria-pressed="tab === k" @click="setTab(k); moreOpen = false">{{ label }}</UButton>
   </div>
   <!-- No celular, oito abas viram seis linhas: uma lista de escolha ocupa uma. -->
   <div class="field narrow-tabs">
     <label for="bi-tab">Aba</label>
-    <select id="bi-tab" :value="tab" @change="setTab($event.target.value)">
-      <option v-for="[k, label] in TABS" :key="k" :value="k">{{ label }}</option>
-    </select>
+    <AppSelect id="bi-tab" :model-value="tab" :items="TABS.map(([value, label]) => ({ value, label }))" @update:model-value="setTab" />
   </div>
 
   <LoadState :loading="board.loading.value && !d" :error="board.error.value" @retry="board.reload">
@@ -541,7 +540,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
       <template v-else-if="tab === 'plano'">
         <div class="field plan-month">
           <label for="plan-month">Mês</label>
-          <input id="plan-month" v-model="planMonth" type="month" />
+          <UInput id="plan-month" v-model="planMonth" type="month" />
         </div>
         <section class="block-box">
           <h3>Como bater a meta</h3>
@@ -552,12 +551,12 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
           <LoadState :loading="plan.loading.value && !plan.data.value" :error="plan.error.value" @retry="plan.reload">
             <form v-if="isAdmin" @submit.prevent="savePlan">
               <label for="plan-body" class="visually-hidden">Plano de ação</label>
-              <textarea id="plan-body" v-model="planText" rows="10" placeholder="O que a equipe vai fazer neste mês: quem liga para quais clientes, que produtos empurrar, que promoção fazer."></textarea>
+              <UTextarea id="plan-body" v-model="planText" :rows="10" placeholder="O que a equipe vai fazer neste mês: quem liga para quais clientes, que produtos empurrar, que promoção fazer." />
               <div class="plan-footer">
                 <small v-if="plan.data.value?.updated_at" class="muted">Salvo por {{ plan.data.value.updated_by }} em {{ dateTimeBr(plan.data.value.updated_at) }}</small>
                 <small v-if="planStatus?.ok" class="saved" role="status">{{ planStatus.ok }}</small>
                 <small v-if="planStatus?.error" class="negative-value" role="alert">{{ planStatus.error }}</small>
-                <button type="submit">Salvar plano</button>
+                <UButton type="submit">Salvar plano</UButton>
               </div>
             </form>
             <template v-else>
@@ -613,8 +612,9 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.head-controls select {
+.head-controls :deep(.period-pick) {
   width: auto;
+  min-width: 11.6rem;
 }
 .filters-toggle {
   gap: var(--space-1);
@@ -889,9 +889,6 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
 }
 .plan-month {
   max-width: 14rem;
-}
-.block-box textarea {
-  width: 100%;
 }
 .plan-footer {
   display: flex;

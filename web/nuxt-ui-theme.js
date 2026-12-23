@@ -42,6 +42,8 @@ export default {
   input: {
     compoundVariants: [
       { class: { root: 'w-full', base: FIELD } },
+      // xl: o campo grande da contagem e do balcão, lido de longe.
+      { size: 'xl', class: { base: 'min-h-[56px] text-[1.5rem] tabular-nums' } },
       { leading: true, class: { leading: 'ps-3', base: 'ps-10' } },
     ],
     // O UInput desliga o preenchimento automático por padrão; aqui vale o do navegador, como no campo nativo.

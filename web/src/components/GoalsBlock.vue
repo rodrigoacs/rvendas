@@ -99,10 +99,11 @@ const goalText = (row) => drafts.value[row.seller] ?? (row.goal == null ? '' : S
             <td>{{ r.seller }}</td>
             <td class="right">
               <template v-if="isAdmin">
-                <input
+                <UInput
                   class="goal num"
+                  :ui="{ base: 'text-right' }"
                   inputmode="decimal"
-                  :value="goalText(r)"
+                  :model-value="goalText(r)"
                   :aria-label="`Meta de ${r.seller} em reais`"
                   placeholder="sem meta"
                   @input="drafts[r.seller] = $event.target.value"
@@ -130,7 +131,6 @@ const goalText = (row) => drafts.value[row.seller] ?? (row.goal == null ? '' : S
 <style scoped>
 .goal {
   width: 9rem;
-  text-align: right;
 }
 .saved {
   display: block;

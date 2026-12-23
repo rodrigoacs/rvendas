@@ -3,6 +3,7 @@
 // O estoque do sistema não aparece aqui para não influenciar quem conta.
 import { computed, nextTick, ref, watch } from 'vue';
 import { api } from '../api/client.js';
+import AppNotice from '../components/AppNotice.vue';
 import Autocomplete from '../components/Autocomplete.vue';
 import BarcodeScanner from '../components/BarcodeScanner.vue';
 import LoadState from '../components/LoadState.vue';
@@ -45,8 +46,8 @@ const alreadyCounted = computed(() => inventory.data.value?.items.find((i) => i.
 
 async function focus(input) {
   await nextTick();
-  input.value?.focus();
-  input.value?.select();
+  input.value?.inputRef.focus();
+  input.value?.inputRef.select();
 }
 
 function show(p) {
@@ -145,10 +146,10 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
 
         <div class="section-bar">
           <label for="section">Setor</label>
-          <input id="section" v-model="section" placeholder="Ex.: Corredor 3, Pátio" autocomplete="off" />
+          <UInput id="section" v-model="section" placeholder="Ex.: Corredor 3, Pátio" autocomplete="off" />
         </div>
 
-        <div v-if="message" class="notice" :class="message.type" :role="message.type === 'error' ? 'alert' : 'status'">{{ message.text }}</div>
+        <AppNotice v-if="message" :type="message.type" :role="message.type === 'error' ? 'alert' : 'status'">{{ message.text }}</AppNotice>
 
         <section v-if="inventory.data.value" class="block-box recent-card" aria-labelledby="recent-title">
           <h2 id="recent-title">Últimas contagens</h2>
@@ -165,10 +166,11 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
       <form v-if="!product" class="block-box find" @submit.prevent="findCode">
         <label for="code">Código de barras ou SKU</label>
         <div class="code-row">
-          <input
+          <UInput
             id="code"
             ref="codeInput"
             v-model="code"
+            size="xl"
             class="big"
             inputmode="text"
             autocomplete="off"
@@ -176,7 +178,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
             enterkeyhint="search"
           />
           <BarcodeScanner compact @detected="(c) => { code = c; findCode(); }" />
-          <button type="submit" :disabled="busy">Buscar</button>
+          <UButton type="submit" :disabled="busy">Buscar</UButton>
         </div>
         <Autocomplete label="Sem código? Busque pelo nome" path="/products" @select="show">
           <template #default="{ item }">{{ item.name }} <span class="muted">{{ item.sku }}</span></template>
@@ -186,13 +188,15 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
       <!-- No celular, a ficha do produto fica presa embaixo, perto do polegar. -->
       <form v-else class="block-box counting" @submit.prevent="save">
         <p class="product-line"><strong class="product">{{ product.name }}</strong><span class="muted num">{{ product.sku }}</span></p>
-        <p v-if="alreadyCounted" class="notice warning">Já contado: {{ qty(alreadyCounted.counted, product.unit) }}<template v-if="alreadyCounted.section"> em {{ alreadyCounted.section }}</template>. Salvar substitui a contagem anterior.</p>
+        <AppNotice v-if="alreadyCounted" type="warning">Já contado: {{ qty(alreadyCounted.counted, product.unit) }}<template v-if="alreadyCounted.section"> em {{ alreadyCounted.section }}</template>. Salvar substitui a contagem anterior.</AppNotice>
         <label for="quantity" class="visually-hidden">Quantidade contada ({{ product.unit }})</label>
         <div class="qty-line">
-          <input
+          <UInput
             id="quantity"
             ref="quantityInput"
             v-model="quantity"
+            size="xl"
+            :ui="{ base: 'text-right' }"
             class="big"
             inputmode="decimal"
             autocomplete="off"
@@ -204,11 +208,11 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
         </div>
         <div class="thumb">
           <BarcodeScanner compact @detected="countAndRead" />
-          <button type="submit" class="primary finish" :disabled="busy || quantity === ''">Contar e ler o próximo</button>
+          <UButton type="submit" color="finish" variant="solid" :disabled="busy || quantity === ''">Contar e ler o próximo</UButton>
         </div>
         <p class="footnote muted">
           Salvo na hora. As diferenças só mexem no estoque quando o admin fechar o inventário.
-          <button type="button" class="link" @click="otherProduct">Outro produto</button>
+          <UButton variant="link" @click="otherProduct">Outro produto</UButton>
         </p>
       </form>
     </div>
@@ -304,9 +308,8 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
   border-top: 0.5px solid var(--border-light);
 }
 .big {
-  font-size: 1.5rem;
-  min-height: 56px;
-  font-variant-numeric: tabular-nums;
+  flex: 1;
+  min-width: 0;
 }
 .code-row {
   display: flex;
@@ -315,10 +318,6 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
 }
 .code-row button {
   min-height: 56px;
-}
-.code-row input {
-  flex: 1;
-  min-width: 0;
 }
 .product-line {
   display: flex;
@@ -335,11 +334,6 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
   align-items: center;
   gap: var(--space-2);
 }
-.qty-line input {
-  flex: 1;
-  min-width: 0;
-  text-align: right;
-}
 .math {
   font-weight: 600;
   white-space: nowrap;
@@ -351,7 +345,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
 }
 .thumb button[type='submit'] {
   flex: 1;
-  min-height: 56px;
+  min-height: 56px; /* a altura do botão da câmera ao lado */
   font-size: 1.1rem;
   white-space: normal;
 }
