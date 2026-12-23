@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
+import AppNotice from '../components/AppNotice.vue';
 import DaySummary from '../components/DaySummary.vue';
 import LoadState from '../components/LoadState.vue';
 import ShortcutBar from '../components/ShortcutBar.vue';
@@ -43,24 +44,24 @@ async function newQuote() {
 </script>
 
 <template>
-  <div v-if="last.data.value" class="notice ok last" role="status">
+  <AppNotice v-if="last.data.value" type="ok" class="last" role="status">
     <svg class="done-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
     <p>
       <strong>Venda nº {{ last.data.value.number }} finalizada.</strong>
       {{ lastChange ? `Troco ${money(lastChange)}` : 'Sem troco' }}{{ lastPrinted ? ' · notinha impressa' : '' }}.
     </p>
     <RouterLink :to="{ name: 'order', params: { id: doneId } }">Ver venda</RouterLink>
-  </div>
+  </AppNotice>
 
   <section class="block-box entry" aria-labelledby="entry-title">
     <h1 id="entry-title">Nova venda</h1>
     <StartSaleField ref="productSearch" big hide-label placeholder="Leia o código de barras ou digite o produto">
       <template #hint>
         <span>Código, SKU ou nome. Use 3*CIM-50 para lançar 3 de uma vez.</span>
-        <button type="button" class="link" @click="newQuote">Fazer orçamento</button>
+        <UButton variant="link" @click="newQuote">Fazer orçamento</UButton>
       </template>
     </StartSaleField>
-    <p v-if="quoteError" class="notice error" role="alert">{{ quoteError }}</p>
+    <AppNotice v-if="quoteError" type="error" role="alert">{{ quoteError }}</AppNotice>
   </section>
 
   <DaySummary />
@@ -89,7 +90,7 @@ async function newQuote() {
             <td v-if="isAdmin" class="wide-only">{{ o.branch }}</td>
             <td class="wide-only">{{ shortDateTime(o.created_at) }}</td>
             <td class="right">{{ money(o.total) }}</td>
-            <td><RouterLink :to="{ name: 'sale-order', params: { id: o.id } }" class="button">Continuar</RouterLink></td>
+            <td><UButton :to="{ name: 'sale-order', params: { id: o.id } }">Continuar</UButton></td>
           </tr>
         </tbody>
       </table>
@@ -109,7 +110,7 @@ async function newQuote() {
 </template>
 
 <style scoped>
-.last {
+.last :deep([data-slot='description']) {
   display: flex;
   align-items: center;
   gap: var(--space-2);

@@ -33,8 +33,8 @@ export default {
       { color: 'finish', variant: 'solid', class: 'hover:bg-(--primary-hover) active:bg-(--primary)' },
       { color: 'error', variant: 'soft', class: 'bg-(--error-bg) hover:bg-(--error-bg) active:bg-(--error-bg) disabled:bg-(--error-bg) hover:brightness-96' },
       { color: 'error', variant: 'ghost', class: 'bg-transparent font-medium hover:bg-(--error-bg) active:bg-(--error-bg)' },
-      { color: 'neutral', variant: 'link', class: 'border-0 px-1 bg-transparent font-normal text-(--tint) hover:text-(--tint-hover) active:text-(--tint-hover) hover:bg-transparent active:bg-transparent underline decoration-1 underline-offset-[0.15em]' },
-      { color: 'error', variant: 'link', class: 'border-0 px-1 bg-transparent font-normal hover:text-error active:text-error hover:bg-transparent' },
+      { color: 'neutral', variant: 'link', class: 'border-0 px-1 bg-transparent font-normal text-[length:inherit] text-(--tint) hover:text-(--tint-hover) active:text-(--tint-hover) hover:bg-transparent active:bg-transparent underline decoration-1 underline-offset-[0.15em]' },
+      { color: 'error', variant: 'link', class: 'border-0 px-1 bg-transparent font-normal text-[length:inherit] hover:text-error active:text-error hover:bg-transparent' },
     ],
     // Sem cor nem variante é o botão comum, tingido. O preenchido é color="primary" variant="solid".
     defaultVariants: { color: 'neutral', variant: 'soft' },
@@ -82,7 +82,7 @@ export default {
   },
   kbd: {
     compoundVariants: [
-      { class: 'h-auto min-w-0 px-[0.45em] py-[0.25em] rounded-[6px] text-[0.765rem]/none font-semibold [font-family:inherit] normal-case opacity-85 [@media(hover:none)]:hidden' },
+      { class: 'shrink-0 h-auto min-w-0 px-[0.45em] py-[0.25em] rounded-[6px] text-[0.765rem]/none font-semibold [font-family:inherit] normal-case opacity-85 [@media(hover:none)]:hidden' },
       { color: 'neutral', variant: 'outline', class: 'bg-transparent text-current ring-current' },
     ],
     defaultVariants: { color: 'neutral', variant: 'outline' },

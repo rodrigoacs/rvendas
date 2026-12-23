@@ -2,6 +2,7 @@
 // Campo que começa uma venda pelo produto (Nova venda e fim da venda): código lido entra direto,
 // nome abre a venda com o produto para conferir. Enter com o campo vazio vira o evento `empty`.
 import { ref } from 'vue';
+import AppNotice from './AppNotice.vue';
 import Autocomplete from './Autocomplete.vue';
 import BarcodeScanner from './BarcodeScanner.vue';
 import Kbd from './Kbd.vue';
@@ -58,7 +59,7 @@ defineExpose({ focus: () => search.value?.focus(), clear });
     <!-- Dica com ação ao lado (Fazer orçamento): no lugar da dica simples do campo. -->
     <p v-if="$slots.hint" class="hint-row"><slot name="hint" /></p>
     <p v-if="busy" class="muted" role="status">Abrindo a venda...</p>
-    <p v-if="error" class="notice error" role="alert">{{ error }}</p>
+    <AppNotice v-if="error" type="error" role="alert">{{ error }}</AppNotice>
   </div>
 </template>
 

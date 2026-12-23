@@ -4,6 +4,7 @@
 // Enter, porque o leitor manda Enter depois de cada código (Fase 6 em docs/ux-leis.md).
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import AppNotice from '../components/AppNotice.vue';
 import Kbd from '../components/Kbd.vue';
 import LoadState from '../components/LoadState.vue';
 import StartSaleField from '../components/StartSaleField.vue';
@@ -80,11 +81,11 @@ useShortcuts({ print, clear: newSale, product: () => next.value?.focus() });
         </p>
 
         <div class="actions">
-          <button type="button" :class="printed ? '' : 'primary finish'" :disabled="printing" @click="print">
+          <UButton v-bind="printed ? {} : { color: 'finish', variant: 'solid' }" :disabled="printing" @click="print">
             <Kbd action="print" />
             {{ printing ? 'Imprimindo...' : printed ? 'Imprimir de novo' : `Imprimir notinha ${NAMES[format]}` }}
-          </button>
-          <button type="button" @click="newSale"><Kbd action="clear" /> Nova venda</button>
+          </UButton>
+          <UButton @click="newSale"><Kbd action="clear" /> Nova venda</UButton>
         </div>
         <p class="links">
           <RouterLink :to="{ name: 'receipt', params: { id }, query: { format: other } }" target="_blank">Notinha {{ NAMES[other] }}</RouterLink>
@@ -93,7 +94,7 @@ useShortcuts({ print, clear: newSale, product: () => next.value?.focus() });
         </p>
 
         <!-- Se a notinha saiu e se o programa de impressão respondeu (a térmica fica no Windows do caixa). -->
-        <p v-if="printError" class="notice error" role="alert">{{ printError }}</p>
+        <AppNotice v-if="printError" type="error" role="alert">{{ printError }}</AppNotice>
         <p v-else-if="printed" class="printer ok" role="status"><span class="dot" aria-hidden="true"></span>Notinha impressa</p>
         <p v-else-if="viaAgent" class="printer ok"><span class="dot" aria-hidden="true"></span>Impressora do balcão pronta</p>
         <p v-else-if="format === '80mm' && !agent.loading.value" class="printer no-agent">

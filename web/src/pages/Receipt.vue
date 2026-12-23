@@ -113,22 +113,22 @@ const address = computed(() => addressLine(loader.data.value?.order.customer?.ad
 
 <template>
   <div class="print-bar">
-    <button v-if="agent.data.value" type="button" class="primary" :disabled="sending || !loader.data.value" @click="printThermal">
+    <UButton v-if="agent.data.value" color="primary" variant="solid" :disabled="sending || !loader.data.value" @click="printThermal">
       {{ sending ? 'Imprimindo…' : 'Imprimir na térmica' }}
-    </button>
-    <button type="button" :class="{ primary: !agent.data.value }" @click="print">{{ agent.data.value ? 'Imprimir pelo navegador' : 'Imprimir' }}</button>
-    <button type="button" :disabled="!loader.data.value || savingPdf" @click="savePdf">{{ savingPdf ? 'Gerando PDF…' : 'Salvar como PDF' }}</button>
-    <RouterLink :to="{ name: 'receipt', query: { format: format === 'a4' ? '80mm' : 'a4' } }" class="button" replace>
+    </UButton>
+    <UButton v-bind="agent.data.value ? {} : { color: 'primary', variant: 'solid' }" @click="print">{{ agent.data.value ? 'Imprimir pelo navegador' : 'Imprimir' }}</UButton>
+    <UButton :disabled="!loader.data.value || savingPdf" @click="savePdf">{{ savingPdf ? 'Gerando PDF…' : 'Salvar como PDF' }}</UButton>
+    <UButton :to="{ name: 'receipt', query: { format: format === 'a4' ? '80mm' : 'a4' } }" replace>
       Trocar para {{ format === 'a4' ? 'térmica 80mm' : 'folha A4' }}
-    </RouterLink>
-    <RouterLink v-if="loader.data.value" :to="{ name: 'order', params: { id: route.params.id } }" class="button">Voltar para a venda</RouterLink>
+    </UButton>
+    <UButton v-if="loader.data.value" :to="{ name: 'order', params: { id: route.params.id } }">Voltar para a venda</UButton>
     <p v-if="pdfError" class="agent" role="alert">{{ pdfError }}</p>
     <p v-if="agentMessage" class="agent" role="status">{{ agentMessage }}</p>
     <p v-else-if="!agent.loading.value && !agent.data.value && format === '80mm'" class="agent">
       Para imprimir na térmica como no sistema antigo, instale o programa de impressão neste computador:
       <a href="/print-agent.ps1" download>baixe o arquivo</a>, clique nele com o botão direito e escolha
       "Executar com o PowerShell".
-      <button type="button" class="link" @click="agent.reload">Já instalei</button>
+      <UButton variant="link" @click="agent.reload">Já instalei</UButton>
     </p>
   </div>
 

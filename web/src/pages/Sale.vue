@@ -7,6 +7,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { api } from '../api/client.js';
 import AddressFields from '../components/AddressFields.vue';
 import AppDialog from '../components/AppDialog.vue';
+import AppNotice from '../components/AppNotice.vue';
+import AppSelect from '../components/AppSelect.vue';
 import Autocomplete from '../components/Autocomplete.vue';
 import BarcodeScanner from '../components/BarcodeScanner.vue';
 import CustomerDialog from '../components/CustomerDialog.vue';
@@ -54,6 +56,8 @@ function run(fn, options) {
   return task;
 }
 
+// O campo que salva sozinho leva :data-saving="pending": a cada gravação ele se redesenha e volta a mostrar
+// o valor da API (digitar "5" onde já era "5,00" não muda o valor, só o texto).
 // `errorAt` diz onde o erro aparece (perto do campo ou do botão); sem ele, vai para o topo.
 async function exec(fn, { errorAt, input } = {}) {
   notice.value = null;
@@ -100,9 +104,11 @@ const currentTerm = () => order.data.value?.items.at(-1)?.price_term ?? 'cash';
 
 // Sem preço próprio na condição, vale o à vista (a API faz a mesma conta).
 const priceFor = (product, code) => product.prices?.[code] ?? product.price;
-// Opção do dropdown com o preço: a condição com preço próprio se destaca pelo valor diferente.
-function termOption(product, code) {
+// Opção da lista com o preço: a condição com preço próprio se destaca pelo valor diferente. A atual vai
+// sem ele, para caber no campo fechado (o preço dela já está na linha do item).
+function termOption(product, code, current) {
   const name = terms.data.value.find((t) => t.code === code).name;
+  if (code === current) return name;
   const price = priceFor(product, code);
   return price == null ? `${name} · sem preço` : `${name} · ${money(price)}`;
 }
@@ -182,6 +188,14 @@ async function openPanel(item) {
 }
 const toggleItem = (item) => (openItem.value === item.id ? (openItem.value = null) : openPanel(item));
 const itemProduct = (item) => sameName.value[item.name] && details.value[item.product_id];
+const brandItems = (item) => sameName.value[item.name].map((p) => ({
+  value: p.id, label: brandOption(p, sameName.value[item.name], item.product_id), disabled: priceFor(p, item.price_term) == null,
+}));
+const termItems = (item) => {
+  const product = itemProduct(item);
+  if (!product) return [{ value: item.price_term, label: item.price_term_name }];
+  return terms.data.value.map((t) => ({ value: t.code, label: termOption(product, t.code, item.price_term), disabled: priceFor(product, t.code) == null }));
+};
 // Trocar marca ou condição troca a linha na API (nova id): o painel continua aberto na linha nova.
 async function switchItem(item, field, value) {
   const want = { product_id: item.product_id, price_term: item.price_term, [field]: value };
@@ -275,7 +289,7 @@ async function pickCustomer(customerId) {
 }
 const discountInput = ref(null);
 const methodsGroup = ref(null);
-const finishSale = () => completeButton.value && !completeButton.value.disabled && complete();
+const finishSale = () => completeButton.value && !completeButton.value.$el.disabled && complete();
 const focusFirstMethod = () => methodsGroup.value?.querySelector('button:not(:disabled)')?.focus();
 function clearEntry() {
   productSearch.value?.clear();
@@ -284,13 +298,14 @@ function clearEntry() {
 useShortcuts({
   product: () => productSearch.value?.focus(),
   customer: openCustomer,
-  discount: () => discountInput.value?.focus(),
+  discount: () => discountInput.value?.inputRef.focus(),
   receive: focusFirstMethod,
   finish: finishSale,
   clear: clearEntry,
 });
 
 // ---------- Cliente ----------
+const CUSTOMER_TYPES = [{ value: 'PF', label: 'Pessoa física' }, { value: 'PJ', label: 'Pessoa jurídica' }];
 const registerOpen = ref(false);
 const blankCustomer = () => ({ type: 'PF', name: '', document: '', mobile: '' });
 const newCustomer = ref(blankCustomer());
@@ -362,8 +377,8 @@ async function receive(method) {
   if (remaining.value <= 0 && payments.value.length === 1) payments.value = [];
   payments.value.push({ method, amount: remaining.value.toFixed(2).replace('.', ','), amount_received: '' });
   await nextTick();
-  if (method === 'cash') receivedInput.value?.focus();
-  else completeButton.value?.focus();
+  if (method === 'cash') receivedInput.value?.inputRef.focus();
+  else completeButton.value?.$el.focus();
 }
 
 const forceOpen = ref(false);
@@ -395,25 +410,25 @@ const cancel = guard(async () => {
     <template v-if="order.data.value">
       <div v-if="order.data.value.status !== 'open'">
         <h1>Venda nº {{ order.data.value.number }}</h1>
-        <div class="notice warning">
+        <AppNotice type="warning">
           Esta venda está {{ STATUS_LABELS[order.data.value.status] }} e não pode mais mudar.
           <RouterLink :to="{ name: 'order', params: { id } }">Ver a venda</RouterLink>
-        </div>
+        </AppNotice>
       </div>
 
       <div v-else class="sale">
-        <div v-if="notice && !notice.errorAt" class="notice top-notice" :class="notice.type" role="alert">{{ notice.text }}</div>
-        <div v-if="removed" class="notice undo top-notice" role="status">
+        <AppNotice v-if="notice && !notice.errorAt" class="top-notice" :type="notice.type" role="alert">{{ notice.text }}</AppNotice>
+        <AppNotice v-if="removed" class="undo top-notice" role="status">
           <span>{{ withBrand(removed) }} saiu da venda.</span>
-          <button type="button" @click="undoRemove">Desfazer</button>
-        </div>
+          <UButton @click="undoRemove">Desfazer</UButton>
+        </AppNotice>
 
         <!-- Número, cliente (consumidor final por padrão, F4 troca) e orçamento numa linha só. -->
         <header class="sale-head">
           <h1>Venda nº {{ order.data.value.number }}</h1>
           <p class="sale-customer">
-            <template v-if="order.data.value.customer">{{ order.data.value.customer.name }} · <button type="button" class="link" @click="openCustomer">Trocar cliente</button></template>
-            <template v-else>Consumidor final · <button type="button" class="link" @click="openCustomer">Cliente</button></template>
+            <template v-if="order.data.value.customer">{{ order.data.value.customer.name }} · <UButton variant="link" @click="openCustomer">Trocar cliente</UButton></template>
+            <template v-else>Consumidor final · <UButton variant="link" @click="openCustomer">Cliente</UButton></template>
             <Kbd action="customer" />
           </p>
           <RouterLink :to="{ name: 'receipt', params: { id } }" class="head-link" target="_blank">Imprimir orçamento</RouterLink>
@@ -459,8 +474,7 @@ const cancel = guard(async () => {
               <ul v-else class="items" role="list">
                 <li v-for="item in order.data.value.items" :key="item.id" class="item" :class="{ open: openItem === item.id }">
                   <!-- Tocar no nome abre preço e desconto do item; a linha fica com o que se mexe sempre. -->
-                  <button
-                    type="button"
+                  <UButton
                     class="item-main"
                     :aria-expanded="openItem === item.id"
                     :aria-controls="`item-panel-${item.id}`"
@@ -475,7 +489,7 @@ const cancel = guard(async () => {
                       <template v-if="Number(item.discount)"> · desconto {{ money(item.discount) }}</template>
                       <span v-if="savingItems.has(item.id)" class="saving"> · ● salvando</span>
                     </span>
-                  </button>
+                  </UButton>
                   <QuantityStepper :value="wanted[item.id] ?? item.quantity" :unit="item.unit" :label="withBrand(item)" @change="(q) => changeQuantity(item, q)" />
                   <strong class="item-total num">{{ money(item.total) }}</strong>
                   <IconButton icon="trash" :label="`Remover ${withBrand(item)}`" class="item-remove" @click="removeItem(item)" />
@@ -488,30 +502,20 @@ const cancel = guard(async () => {
                     <div class="options">
                       <div v-if="sameName[item.name]?.length > 1" class="picker">
                         <label :for="`brand-${item.id}`">Marca</label>
-                        <select :id="`brand-${item.id}`" :value="item.product_id" @change="switchItem(item, 'product_id', Number($event.target.value))">
-                          <option v-for="p in sameName[item.name]" :key="p.id" :value="p.id" :disabled="priceFor(p, item.price_term) == null">
-                            {{ brandOption(p, sameName[item.name], item.product_id) }}
-                          </option>
-                        </select>
+                        <AppSelect :id="`brand-${item.id}`" variant="none" :model-value="item.product_id" :items="brandItems(item)" @update:model-value="(v) => switchItem(item, 'product_id', v)" />
                       </div>
                       <div v-if="terms.data.value?.length > 1" class="picker">
                         <label :for="`term-${item.id}`">Condição</label>
-                        <select :id="`term-${item.id}`" :value="item.price_term" :disabled="!itemProduct(item)" @change="switchItem(item, 'price_term', $event.target.value)">
-                          <option v-if="!itemProduct(item)" :value="item.price_term">{{ item.price_term_name }}</option>
-                          <template v-else>
-                            <option v-for="t in terms.data.value" :key="t.code" :value="t.code" :disabled="priceFor(itemProduct(item), t.code) == null">
-                              {{ termOption(itemProduct(item), t.code) }}
-                            </option>
-                          </template>
-                        </select>
+                        <AppSelect :id="`term-${item.id}`" variant="none" :model-value="item.price_term" :items="termItems(item)" :disabled="!itemProduct(item)" @update:model-value="(v) => switchItem(item, 'price_term', v)" />
                       </div>
                       <p v-if="switchError(item)" class="cell-error span-all" role="alert">{{ switchError(item) }}</p>
                       <div v-if="can('change_price')" class="picker" :class="{ invalid: errorIn(`item-${item.id}-unit_price`, 'unit_price') }">
                         <label :for="`price-${item.id}`">Preço</label>
-                        <input
+                        <UInput
                           :id="`price-${item.id}`"
                           class="num"
-                          :value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
+                          :model-value="draft(`item-${item.id}-unit_price`) ?? decimal(item.unit_price)"
+                          :data-saving="pending"
                           inputmode="decimal"
                           enterkeyhint="done"
                           :aria-invalid="errorIn(`item-${item.id}-unit_price`, 'unit_price') ? 'true' : undefined"
@@ -521,10 +525,11 @@ const cancel = guard(async () => {
                       </div>
                       <div class="picker" :class="{ invalid: errorIn(`item-${item.id}-discount`, 'discount') }">
                         <label :for="`discount-${item.id}`">Desconto</label>
-                        <input
+                        <UInput
                           :id="`discount-${item.id}`"
                           class="num"
-                          :value="draft(`item-${item.id}-discount`) ?? (Number(item.discount) ? decimal(item.discount) : '')"
+                          :model-value="draft(`item-${item.id}-discount`) ?? (Number(item.discount) ? decimal(item.discount) : '')"
+                          :data-saving="pending"
                           inputmode="decimal"
                           enterkeyhint="done"
                           placeholder="R$ ou %"
@@ -552,7 +557,7 @@ const cancel = guard(async () => {
             <details class="notes" :open="!!order.data.value.notes">
               <summary>Observações para a notinha</summary>
               <FormField v-slot="f" label="Observações" :error="errorIn('notes', 'notes')">
-                <textarea :id="f.id" :value="draft('notes') ?? order.data.value.notes ?? ''" :aria-invalid="f.invalid" :aria-describedby="f.describedby" @change="changeOrder({ notes: $event.target.value }, 'notes')" />
+                <UTextarea :id="f.id" :model-value="draft('notes') ?? order.data.value.notes ?? ''" :data-saving="pending" :aria-invalid="f.invalid" :aria-describedby="f.describedby" @change="changeOrder({ notes: $event.target.value }, 'notes')" />
               </FormField>
             </details>
           </div>
@@ -565,11 +570,12 @@ const cancel = guard(async () => {
             <div class="adjust">
               <label for="order-discount">Desconto</label>
               <span v-if="percentShown" id="order-discount-label" class="understood num">= {{ money(order.data.value.discount) }}</span>
-              <input
+              <UInput
                 id="order-discount"
                 ref="discountInput"
                 class="short"
-                :value="draft('discount') ?? percentShown ?? (Number(order.data.value.discount) ? decimal(order.data.value.discount) : '')"
+                :model-value="draft('discount') ?? percentShown ?? (Number(order.data.value.discount) ? decimal(order.data.value.discount) : '')"
+                :data-saving="pending"
                 inputmode="decimal" enterkeyhint="done"
                 placeholder="R$ ou %"
                 :aria-invalid="errorIn('discount', 'discount') ? 'true' : undefined"
@@ -580,10 +586,11 @@ const cancel = guard(async () => {
             <p v-if="errorIn('discount', 'discount')" id="order-discount-error" class="cell-error" role="alert">{{ errorIn('discount', 'discount') }}</p>
             <div class="adjust">
               <label for="order-delivery-fee">Taxa de entrega</label>
-              <input
+              <UInput
                 id="order-delivery-fee"
                 class="short"
-                :value="draft('delivery_fee') ?? (Number(order.data.value.delivery_fee) ? decimal(order.data.value.delivery_fee) : '')"
+                :model-value="draft('delivery_fee') ?? (Number(order.data.value.delivery_fee) ? decimal(order.data.value.delivery_fee) : '')"
+                :data-saving="pending"
                 inputmode="decimal" enterkeyhint="done"
                 placeholder="0,00"
                 :aria-invalid="errorIn('delivery_fee', 'delivery_fee') ? 'true' : undefined"
@@ -597,31 +604,30 @@ const cancel = guard(async () => {
             <!-- Ordem fixa da loja (Empresa e lojas): as duas primeiras grandes, as outras numa linha menor. -->
             <div ref="methodsGroup" class="methods" role="group" aria-labelledby="methods-label">
               <p id="methods-label" class="methods-label">{{ payments.length && remaining > 0 ? 'Receber o restante em' : 'Receber em' }} <Kbd action="receive" /></p>
-              <button
+              <UButton
                 v-for="(m, i) in methods.data.value"
                 :key="m.code"
-                type="button"
                 :class="[i < 2 ? 'method-big' : 'method-small', { chosen: chosenMethods.has(m.code) }]"
                 :disabled="!hasItems || (payments.length > 1 && remaining <= 0)"
                 @click="receive(m.code)"
               >
                 <svg v-if="chosenMethods.has(m.code)" class="done-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                 {{ m.name }}<span v-if="chosenMethods.has(m.code)" class="visually-hidden">, escolhida</span>
-              </button>
+              </UButton>
             </div>
 
             <ul v-if="payments.length" class="payments">
               <li v-for="(p, i) in payments" :key="i">
                 <div class="pay-row">
                   <label :for="`pay-${i}`">{{ methodName(p.method) }}</label>
-                  <input :id="`pay-${i}`" v-model="p.amount" class="num short" inputmode="decimal" enterkeyhint="done" :aria-invalid="fieldError(completeError, `payments.${i}.amount`) ? 'true' : undefined" />
+                  <UInput :id="`pay-${i}`" v-model="p.amount" class="num short" inputmode="decimal" enterkeyhint="done" :aria-invalid="fieldError(completeError, `payments.${i}.amount`) ? 'true' : undefined" />
                   <IconButton icon="trash" :label="`Remover pagamento em ${methodName(p.method)}`" @click="payments.splice(i, 1)" />
                 </div>
                 <p v-if="fieldError(completeError, `payments.${i}.amount`)" class="cell-error" role="alert">{{ fieldError(completeError, `payments.${i}.amount`) }}</p>
                 <div v-if="p.method === 'cash'" class="pay-row">
                   <label :for="`received-${i}`">Recebido</label>
                   <span v-if="change(p)" class="change num">troco {{ money(change(p)) }}</span>
-                  <input :id="`received-${i}`" :ref="(el) => el && (receivedInput = el)" v-model="p.amount_received" class="num short" inputmode="decimal" :aria-invalid="fieldError(completeError, `payments.${i}.amount_received`) ? 'true' : undefined" />
+                  <UInput :id="`received-${i}`" :ref="(el) => el && (receivedInput = el)" v-model="p.amount_received" class="num short" inputmode="decimal" :aria-invalid="fieldError(completeError, `payments.${i}.amount_received`) ? 'true' : undefined" />
                   <span class="icon-space" aria-hidden="true"></span>
                 </div>
                 <p v-if="fieldError(completeError, `payments.${i}.amount_received`)" class="cell-error" role="alert">{{ fieldError(completeError, `payments.${i}.amount_received`) }}</p>
@@ -634,31 +640,30 @@ const cancel = guard(async () => {
             </p>
 
             <!-- O erro de finalizar fica junto do botão: no topo, quem está no fim da tela não o veria. -->
-            <div v-if="completeError" class="notice error complete-error" role="alert">
+            <AppNotice v-if="completeError" type="error" class="complete-error" role="alert">
               <p>{{ completeError.message }}</p>
               <ul v-if="completeProblems.length">
                 <li v-for="text in completeProblems" :key="text">{{ text }}</li>
               </ul>
-            </div>
-            <button
+            </AppNotice>
+            <UButton
               ref="completeButton"
-              type="button"
-              class="primary finish full complete"
+              class="full complete" color="finish" variant="solid"
               :disabled="completing || !hasItems || remaining !== 0 || !payments.length"
               @click="complete()"
             >
               <Kbd action="finish" />
               {{ completing ? 'Finalizando...' : `Finalizar · ${money(total)}` }}
-            </button>
-            <button v-if="outOfStock && can('sell_without_stock')" type="button" class="danger full force" @click="forceOpen = true">Vender mesmo sem estoque</button>
-            <p class="billing-foot"><button type="button" class="link" @click="cancelOpen = true">Cancelar venda</button></p>
+            </UButton>
+            <UButton v-if="outOfStock && can('sell_without_stock')" class="full force" color="error" @click="forceOpen = true">Vender mesmo sem estoque</UButton>
+            <p class="billing-foot"><UButton variant="link" @click="cancelOpen = true">Cancelar venda</UButton></p>
           </section>
         </div>
 
         <!-- Celular: o total fica sempre à vista e leva ao pagamento, que fica no fim da tela. -->
         <div v-if="hasItems" class="mobile-total">
           <p class="num"><span class="muted">Total</span><strong>{{ money(total) }}</strong></p>
-          <a href="#billing" class="button primary finish">Receber</a>
+          <UButton href="#billing" external color="finish" variant="solid" class="to-billing">Receber</UButton>
         </div>
       </div>
 
@@ -670,26 +675,23 @@ const cancel = guard(async () => {
         @pick="pickCustomer"
         @close="customerOpen = false"
       >
-        <template #footer><button type="button" @click="openRegister">Cadastrar cliente novo</button></template>
+        <template #footer><UButton @click="openRegister">Cadastrar cliente novo</UButton></template>
       </CustomerDialog>
 
       <AppDialog :open="registerOpen" title="Cadastrar cliente" :error="customerError" @close="registerOpen = false">
         <form ref="registerForm" novalidate @submit.prevent="registerCustomer">
           <FormField v-slot="f" label="Tipo">
-            <select :id="f.id" v-model="newCustomer.type">
-              <option value="PF">Pessoa física</option>
-              <option value="PJ">Pessoa jurídica</option>
-            </select>
+            <AppSelect :id="f.id" v-model="newCustomer.type" :items="CUSTOMER_TYPES" />
           </FormField>
           <FormField v-slot="f" label="Nome" :error="fieldError(customerError, 'name')">
-            <input :id="f.id" v-model="newCustomer.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+            <UInput :id="f.id" v-model="newCustomer.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
           </FormField>
           <div class="grid">
             <FormField v-slot="f" :label="newCustomer.type === 'PF' ? 'CPF (opcional)' : 'CNPJ'" :error="fieldError(customerError, 'document')">
-              <input :id="f.id" v-model="newCustomer.document" inputmode="text" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+              <UInput :id="f.id" v-model="newCustomer.document" inputmode="text" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
             <FormField v-slot="f" label="Celular" :error="fieldError(customerError, 'mobile')">
-              <input :id="f.id" v-model="newCustomer.mobile" type="tel" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
+              <UInput :id="f.id" v-model="newCustomer.mobile" type="tel" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
             </FormField>
           </div>
           <fieldset class="address">
@@ -698,8 +700,8 @@ const cancel = guard(async () => {
             <AddressFields :address="newAddress" :error="customerError" error-prefix="addresses.0." />
           </fieldset>
           <div class="dialog-footer">
-            <button type="button" @click="registerOpen = false">Cancelar</button>
-            <button type="submit" class="primary" :disabled="busy">Cadastrar e usar na venda</button>
+            <UButton @click="registerOpen = false">Cancelar</UButton>
+            <UButton type="submit" color="primary" variant="solid" :disabled="busy">Cadastrar e usar na venda</UButton>
           </div>
         </form>
       </AppDialog>
@@ -708,11 +710,11 @@ const cancel = guard(async () => {
         <form @submit.prevent="complete({ force: true })">
           <p>O estoque desses itens vai ficar negativo. Diga o motivo, ele fica registrado na movimentação.</p>
           <FormField v-slot="f" label="Motivo">
-            <input :id="f.id" v-model="forceReason" required />
+            <UInput :id="f.id" v-model="forceReason" required />
           </FormField>
           <div class="dialog-footer">
-            <button type="button" @click="forceOpen = false">Voltar</button>
-            <button type="submit" class="danger" :disabled="completing || !forceReason.trim()">Finalizar sem estoque</button>
+            <UButton @click="forceOpen = false">Voltar</UButton>
+            <UButton type="submit" color="error" :disabled="completing || !forceReason.trim()">Finalizar sem estoque</UButton>
           </div>
         </form>
       </AppDialog>
@@ -720,8 +722,8 @@ const cancel = guard(async () => {
       <AppDialog :open="cancelOpen" title="Cancelar esta venda?" @close="cancelOpen = false">
         <p>A venda nº {{ order.data.value.number }} ainda não foi finalizada, então o estoque não muda.</p>
         <div class="dialog-footer">
-          <button type="button" @click="cancelOpen = false">Voltar</button>
-          <button type="button" class="danger" :disabled="busy" @click="cancel">Cancelar a venda</button>
+          <UButton @click="cancelOpen = false">Voltar</UButton>
+          <UButton color="error" :disabled="busy" @click="cancel">Cancelar a venda</UButton>
         </div>
       </AppDialog>
     </template>
@@ -764,7 +766,7 @@ const cancel = guard(async () => {
   align-items: center;
   gap: var(--space-1);
 }
-.sale-customer .link {
+.sale-customer button {
   min-height: var(--target);
   padding: 0 2px;
 }
@@ -826,28 +828,32 @@ const cancel = guard(async () => {
   color: var(--on-tint-light); /* 6,3:1; o --text-muted dava 4,48:1 no cinza */
   white-space: nowrap;
 }
-.picker select {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  border: none;
-  background-color: transparent;
-  font-weight: 600;
-  padding: 0 var(--choice-end) 0 var(--space-2);
-}
-.picker input {
+.picker :deep([role='combobox']) {
   flex: 1;
   width: 100%;
   min-width: 0;
   border: none;
   background: transparent;
   font-weight: 600;
+  padding-block: 0;
+}
+.picker :deep(input) {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  box-shadow: none; /* o erro marca o bloco inteiro (.invalid) */
+  background: transparent;
+  font-weight: 600;
   text-align: right;
   padding: 0 var(--space-3) 0 var(--space-2);
 }
-.picker select:focus-visible,
-.picker input:focus-visible {
+.picker :deep([role='combobox']:focus-visible),
+.picker :deep(input:focus-visible) {
   outline: none; /* o anel fica no bloco inteiro (:focus-within) */
+}
+.picker > :last-child {
+  min-width: 0;
 }
 .picker.invalid {
   box-shadow: inset 0 0 0 2px var(--error);
@@ -859,17 +865,17 @@ const cancel = guard(async () => {
 }
 /* No computador com mouse, a mesma altura de 40px do stepper. */
 @media (min-width: 900px) and (hover: hover) {
-  .picker select,
-  .picker input {
+  .picker :deep([role='combobox']),
+  .picker :deep(input) {
     min-height: 40px;
   }
 }
 /* Celular: marca e condição, de texto longo, uma por linha; preço e desconto continuam lado a lado. */
 @media (max-width: 700px) {
-  .options .picker:has(select) {
+  .options .picker:has([role='combobox']) {
     grid-column: 1 / -1;
   }
-  .picker:has(select) label {
+  .picker:has([role='combobox']) label {
     flex: 0 0 4.5rem;
   }
 }
@@ -892,7 +898,10 @@ const cancel = guard(async () => {
   padding: 0 var(--space-3) var(--space-4);
 }
 .short {
+  flex-shrink: 0; /* o troco comprido quebra, o campo não encolhe */
   width: 5.5rem;
+}
+.short :deep(input) {
   text-align: right;
 }
 .items {
@@ -1135,13 +1144,15 @@ const cancel = guard(async () => {
 }
 
 .undo {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border-light);
+}
+.undo :deep([data-slot='description']) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  background: var(--surface);
-  border-color: var(--border-light);
 }
 .complete-error {
   margin: 0 0 var(--space-2);
@@ -1179,7 +1190,7 @@ const cancel = guard(async () => {
   margin: var(--space-2) 0 0;
   text-align: right;
 }
-.billing-foot .link {
+.billing-foot button {
   min-height: var(--target);
   font-size: 0.9rem;
 }
@@ -1215,7 +1226,7 @@ const cancel = guard(async () => {
   .mobile-total strong {
     font-size: 1.4rem;
   }
-  .mobile-total .button {
+  .mobile-total .to-billing {
     min-width: 8rem;
     min-height: 48px;
     font-size: 1.1rem;
