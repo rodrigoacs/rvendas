@@ -120,7 +120,7 @@ const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
       <section :class="{ 'screen-only': !printOrders }">
         <h2>Vendas do dia</h2>
         <p v-if="!r.orders.length" class="muted">Nenhuma venda finalizada neste dia.</p>
-        <table v-else class="orders">
+        <table v-else v-stack="'Cliente'" class="orders">
           <thead><tr><th>Nº</th><th>Hora</th><th>Cliente</th><th>Pagamento</th><th class="right">Total</th></tr></thead>
           <tbody>
             <tr v-for="o in r.orders" :key="o.id">
@@ -208,7 +208,7 @@ td {
 .orders {
   font-size: 0.9rem;
 }
-/* Nome de cliente ou forma de pagamento comprida quebra em vez de empurrar a folha no celular. */
+/* Nome de cliente ou forma de pagamento comprida quebra em vez de empurrar a folha. */
 .orders td {
   overflow-wrap: anywhere;
 }
@@ -223,7 +223,7 @@ td {
   border-top: 1px solid #000;
   text-align: center;
 }
-/* Celular: a folha encosta mais nas bordas para a tabela de vendas do dia caber sem rolar de lado. */
+/* Celular: a folha encosta mais nas bordas para as tabelas caberem sem rolar de lado. */
 @media screen and (max-width: 600px) {
   .sheet {
     margin: var(--space-2);

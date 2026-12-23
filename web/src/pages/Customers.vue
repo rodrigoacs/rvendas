@@ -38,7 +38,7 @@ const list = useLoader(
     :empty-message="q ? `Nenhum cliente encontrado para &quot;${q}&quot;.` : 'Nenhum cliente cadastrado ainda. Cadastre aqui ou na própria venda.'"
     @retry="list.reload"
   >
-    <!-- Linhas de altura única e área fixa com rolagem: a paginação não muda de lugar. -->
+    <!-- No computador, linhas de altura única e área fixa com rolagem: a paginação não muda de lugar. -->
     <div class="table-scroll customers-table">
       <table v-stack="'Nome'">
         <thead><tr><th>Nome</th><th class="col-address">Endereço</th><th class="wide-only col-contact">Contato</th></tr></thead>
@@ -64,18 +64,26 @@ const list = useLoader(
 </template>
 
 <style scoped>
-.customers-table {
-  height: min(36rem, 65dvh);
-  overflow-y: auto;
+/* Só na tabela: no celular os cartões do v-stack mostram o nome e o endereço inteiros. */
+@media (min-width: 701px) {
+  .customers-table {
+    height: min(36rem, 65dvh);
+    overflow-y: auto;
+  }
+  .customers-table table {
+    table-layout: fixed;
+  }
+  .customers-table td {
+    height: 3rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
-.customers-table table {
-  table-layout: fixed;
-}
-.customers-table td {
-  height: 3rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+@media (max-width: 700px) {
+  .customers-table td {
+    grid-column: 1 / -1;
+  }
 }
 .col-address {
   width: 40%;
