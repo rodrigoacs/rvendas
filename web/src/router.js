@@ -60,7 +60,29 @@ router.beforeEach(async (to) => {
   return true;
 });
 
-const titles = { login: 'Entrar', sale: 'Nova venda', count: 'Contagem', receipt: 'Notinha', performance: 'Desempenho', 'cash-closing': 'Fechamento de caixa', 'stock-audit': 'Auditoria de estoque' };
+const titles = {
+  login: 'Entrar',
+  receipt: 'Notinha',
+  'cash-closing': 'Fechamento de caixa',
+  sale: 'Nova venda',
+  'sale-order': 'Venda',
+  'sale-done': 'Venda finalizada',
+  orders: 'Vendas',
+  'signed-notes': 'Notas assinadas',
+  customers: 'Clientes',
+  count: 'Contagem',
+  products: 'Produtos',
+  brands: 'Marcas',
+  stock: 'Entrada e saída',
+  inventories: 'Inventários',
+  inventory: 'Inventário',
+  performance: 'Desempenho',
+  margin: 'Margem',
+  'stock-audit': 'Auditoria de estoque',
+  store: 'Empresa e lojas',
+  users: 'Usuários',
+  'not-found': 'Página não encontrada',
+};
 router.afterEach((to) => {
   document.title = titles[to.name] ? `${titles[to.name]} | RVendas` : 'RVendas';
 });
