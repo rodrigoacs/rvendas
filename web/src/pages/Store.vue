@@ -2,12 +2,14 @@
 import { computed, ref, watch } from 'vue';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
+import DiscardDialog from '../components/DiscardDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { fieldError as e, phone } from '../composables/format.js';
 import { useBrand } from '../composables/useBrand.js';
 import { contentBox } from '../composables/logo.js';
 import { useBusy } from '../composables/useBusy.js';
+import { useDiscard } from '../composables/useDiscard.js';
 import { useLoader } from '../composables/useLoader.js';
 
 const FIELDS = ['trade_name', 'legal_name', 'cnpj', 'receipt_footer', 'receipt_format', 'logo', 'auto_print'];
@@ -68,6 +70,7 @@ const branches = useLoader(() => api.get('/branches'));
 const { busy, guard } = useBusy(); // um diálogo aberto por vez: uma trava serve para os três
 const BRANCH_FIELDS = ['name', 'address', 'phone', 'whatsapp', 'legal_name', 'cnpj', 'receipt_format', 'receipt_footer'];
 const branch = ref(null); // em edição: { id?, ...BRANCH_FIELDS }
+const branchDraft = useDiscard(branch);
 const branchError = ref(null);
 function editBranch(b) {
   branchError.value = null;
@@ -155,6 +158,7 @@ const confirmRemove = guard(async () => {
 
 // Cadastro de forma ou condição nova: entra ligada em todas as lojas.
 const adding = ref(null); // { kind, name, requires_customer?, fee_percent?, admin_only? }
+const addDraft = useDiscard(adding);
 const addError = ref(null);
 function startAdd(kind) {
   addError.value = null;
@@ -232,7 +236,7 @@ const saveNew = guard(async () => {
     </div>
   </LoadState>
 
-  <AppDialog :open="!!branch" :title="branch?.id ? `Editar ${branch.name}` : 'Adicionar loja'" :error="branchError" @close="branch = null">
+  <AppDialog :open="!!branch" :title="branch?.id ? `Editar ${branch.name}` : 'Adicionar loja'" :error="branchError" v-bind="branchDraft.dialog">
     <form v-if="branch" novalidate @submit.prevent="saveBranch">
       <FormField v-slot="f" label="Nome da loja" hint="Como a equipe chama a loja. Ex.: Centro." :error="e(branchError, 'name')">
         <input :id="f.id" v-model="branch.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
@@ -259,11 +263,12 @@ const saveNew = guard(async () => {
         </FormField>
       </fieldset>
       <div class="dialog-footer">
-        <button type="button" @click="branch = null">Cancelar</button>
+        <button type="button" @click="branchDraft.leave">Cancelar</button>
         <button type="submit" class="primary" :disabled="busy">Salvar loja</button>
       </div>
     </form>
   </AppDialog>
+  <DiscardDialog :open="branchDraft.asking" @keep="branchDraft.keep" @discard="branchDraft.discard" />
 
   <div class="page-header settings-header">
     <h2>Pagamento e condições</h2>
@@ -346,7 +351,7 @@ const saveNew = guard(async () => {
     </div>
   </AppDialog>
 
-  <AppDialog :open="!!adding" :title="adding?.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição'" :error="addError" @close="adding = null">
+  <AppDialog :open="!!adding" :title="adding?.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição'" :error="addError" v-bind="addDraft.dialog">
     <form v-if="adding" novalidate @submit.prevent="saveNew">
       <FormField v-slot="f" label="Nome" :hint="adding.kind === 'method' ? 'Ex.: Boleto' : 'Ex.: Cartão 18x'" :error="e(addError, 'name')">
         <input :id="f.id" v-model="adding.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" />
@@ -359,11 +364,12 @@ const saveNew = guard(async () => {
       </template>
       <label v-else class="check"><input v-model="adding.admin_only" type="checkbox" /> Restrita (só para quem pode dar desconto acima do limite)</label>
       <div class="dialog-footer">
-        <button type="button" @click="adding = null">Cancelar</button>
+        <button type="button" @click="addDraft.leave">Cancelar</button>
         <button type="submit" class="primary" :disabled="busy">{{ adding.kind === 'method' ? 'Adicionar forma de pagamento' : 'Adicionar condição' }}</button>
       </div>
     </form>
   </AppDialog>
+  <DiscardDialog :open="addDraft.asking" @keep="addDraft.keep" @discard="addDraft.discard" />
 </template>
 
 <style scoped>

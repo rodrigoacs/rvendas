@@ -2,10 +2,12 @@
 import { ref } from 'vue';
 import { api } from '../api/client.js';
 import AppDialog from '../components/AppDialog.vue';
+import DiscardDialog from '../components/DiscardDialog.vue';
 import FormField from '../components/FormField.vue';
 import LoadState from '../components/LoadState.vue';
 import { dateTime, fieldError as e } from '../composables/format.js';
 import { useBusy } from '../composables/useBusy.js';
+import { useDiscard } from '../composables/useDiscard.js';
 import { useLoader } from '../composables/useLoader.js';
 import { useSession } from '../composables/useSession.js';
 
@@ -14,6 +16,7 @@ const list = useLoader(() => api.get('/users?per_page=200'));
 const branches = useLoader(() => api.get('/branches'));
 const permissions = useLoader(() => api.get('/users/permissions'));
 const editing = ref(null); // { id?, name, login, role, branch_id, permissions, active, password }
+const draft = useDiscard(editing);
 const error = ref(null);
 
 function edit(u) {
@@ -63,7 +66,7 @@ const save = guard(async () => {
     </div>
   </LoadState>
 
-  <AppDialog :open="!!editing" :title="editing?.id ? 'Editar usuário' : 'Cadastrar usuário'" :error="error" @close="editing = null">
+  <AppDialog :open="!!editing" :title="editing?.id ? 'Editar usuário' : 'Cadastrar usuário'" :error="error" v-bind="draft.dialog">
     <form v-if="editing" novalidate @submit.prevent="save">
       <FormField v-slot="f" label="Nome" :error="e(error, 'name')"><input :id="f.id" v-model="editing.name" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
       <FormField v-slot="f" label="Usuário (para entrar)" :error="e(error, 'login')" hint="Letras sem acento, números, ponto, hífen ou _. Ex.: joana"><input :id="f.id" v-model="editing.login" autocomplete="off" autocapitalize="none" spellcheck="false" :aria-invalid="f.invalid" :aria-describedby="f.describedby" /></FormField>
@@ -91,11 +94,12 @@ const save = guard(async () => {
       <label v-if="editing.id && editing.id !== me?.id" class="check"><input v-model="editing.active" type="checkbox" /> Pode entrar no sistema</label>
       <p v-if="editing.id" class="muted">Trocar a senha, o papel ou desativar desconecta a pessoa de todos os aparelhos.</p>
       <div class="dialog-footer">
-        <button type="button" @click="editing = null">Cancelar</button>
+        <button type="button" @click="draft.leave">Cancelar</button>
         <button type="submit" class="primary" :disabled="busy">Salvar usuário</button>
       </div>
     </form>
   </AppDialog>
+  <DiscardDialog :open="draft.asking" @keep="draft.keep" @discard="draft.discard" />
 </template>
 
 <style scoped>

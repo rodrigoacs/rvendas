@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import AppDialog from './AppDialog.vue';
+import DiscardDialog from './DiscardDialog.vue';
 
 // form null: quem não pode editar (o operador nos produtos) só vê a ficha.
 const props = defineProps({
@@ -61,11 +62,5 @@ const cancel = () => (view.value.id && editing.value ? show(view.value.id) : clo
   <AppDialog :open="!!view" :title="title" wide :locked="dirty" @reopened="leaving = null" @input="dirty = !!editing" @close="close">
     <component :is="view.is" v-if="view" :id="view.id" :key="`${editing ? 'edit' : 'open'}-${view.id}`" @saved="saved" @cancel="cancel" />
   </AppDialog>
-  <AppDialog :open="!!leaving" title="Descartar as alterações?" @close="leaving = null">
-    <p>O que você digitou ainda não foi salvo.</p>
-    <div class="dialog-footer">
-      <button type="button" @click="leaving = null">Continuar editando</button>
-      <button type="button" class="danger" @click="discard">Descartar</button>
-    </div>
-  </AppDialog>
+  <DiscardDialog :open="!!leaving" @keep="leaving = null" @discard="discard" />
 </template>
