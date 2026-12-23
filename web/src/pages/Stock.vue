@@ -40,7 +40,7 @@ const post = guard(async () => {
 <template>
   <h1>Entrada e saída</h1>
 
-  <form class="block form" novalidate @submit.prevent="post">
+  <form class="block-box form" novalidate @submit.prevent="post">
     <p class="muted">Chegada de mercadoria, perda, quebra ou uso interno. Venda baixa o estoque sozinha; não lance aqui.</p>
     <p v-if="ok" class="notice ok" role="status">{{ ok }}</p>
     <p v-if="error && !error.fields" class="notice error" role="alert">{{ error.message }}</p>

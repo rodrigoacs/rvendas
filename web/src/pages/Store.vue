@@ -180,7 +180,7 @@ const saveNew = guard(async () => {
 <template>
   <h1>Empresa e lojas</h1>
   <LoadState :loading="store.loading.value" :error="store.error.value" @retry="store.reload">
-    <form class="block form" novalidate @submit.prevent="save">
+    <form class="block-box form" novalidate @submit.prevent="save">
       <h2>Empresa</h2>
       <p class="muted">Saem na notinha de todas as lojas. A loja que preencher razão social, CNPJ, formato ou rodapé próprios usa os dela.</p>
       <p v-if="ok" class="notice ok" role="status">Dados da empresa salvos.</p>
@@ -272,7 +272,7 @@ const saveNew = guard(async () => {
 
   <div class="page-header settings-header">
     <h2>Pagamento e condições</h2>
-    <div class="field inline">
+    <div class="field inline-box">
       <label for="settings-branch">Loja</label>
       <select id="settings-branch" v-model="settingsBranch">
         <option v-for="b in branches.data.value" :key="b.id" :value="b.id">{{ b.name }}</option>
@@ -398,13 +398,13 @@ fieldset.section.receipt {
 .saved {
   color: var(--ok);
 }
-.inline {
+.inline-box {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
 }
-.inline label {
+.inline-box label {
   margin: 0;
 }
 .logo-field {

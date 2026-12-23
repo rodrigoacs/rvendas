@@ -142,9 +142,6 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
 </template>
 
 <style scoped>
-.search {
-  flex: 1 1 16rem;
-}
 .head-link {
   display: inline-flex;
   align-items: center;
@@ -156,7 +153,6 @@ const STATUS_TAG = { open: 'Em aberto', completed: 'Finalizada', canceled: 'Canc
 }
 .number {
   color: var(--text-muted);
-  text-decoration: none;
 }
 /* Finalizada é o normal e fica sem selo; cancelada fica riscada e apagada, mas legível. */
 tr.canceled td {

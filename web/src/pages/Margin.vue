@@ -24,7 +24,7 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
   </form>
   <LoadState :loading="report.loading.value && !report.data.value" :error="report.error.value" @retry="report.reload">
     <template v-if="report.data.value">
-      <section class="block total num" aria-label="Total do período">
+      <section class="block-box total num" aria-label="Total do período">
         <p class="headline balance">
           Margem de {{ money(report.data.value.total.margin) }}
           <span v-if="report.data.value.total.margin_percent !== null">({{ pct(report.data.value.total.margin_percent) }} da receita)</span>
@@ -37,7 +37,7 @@ const pct = (p) => (p === null || p === undefined ? '' : `${p.toLocaleString('pt
       <p v-if="report.data.value.total.missing_cost" class="notice warning">
         Vendas marcadas "sem custo" têm produto sem custo cadastrado: a margem delas aparece maior do que é. Cadastre o custo no produto.
       </p>
-      <p v-if="!report.data.value.orders.length" class="block muted">Nenhuma venda finalizada nesse período.</p>
+      <p v-if="!report.data.value.orders.length" class="block-box muted">Nenhuma venda finalizada nesse período.</p>
       <div v-else class="table-scroll">
         <table v-stack>
           <thead><tr><th>Nº</th><th>Data</th><th class="wide-only">Cliente</th><th class="wide-only">Loja</th><th class="right">Receita</th><th class="right wide-only">Custo</th><th class="right wide-only">Taxas</th><th class="right">Margem</th><th class="right">%</th></tr></thead>

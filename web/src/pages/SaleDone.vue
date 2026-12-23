@@ -70,7 +70,7 @@ useShortcuts({ print, clear: newSale, product: () => next.value?.focus() });
 <template>
   <LoadState :loading="sale.loading.value" :error="sale.error.value" @retry="sale.reload">
     <template v-if="order">
-      <section class="done block" aria-labelledby="done-title">
+      <section class="done block-box" aria-labelledby="done-title">
         <span class="done-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
         <h1 id="done-title">Venda nº {{ order.number }} finalizada</h1>
         <p v-if="change" class="change num"><span>Troco</span> {{ money(change) }}</p>

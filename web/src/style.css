@@ -597,7 +597,7 @@ dialog .dialog-footer {
 /* ---------- Blocos ---------- */
 
 /* Grupo branco sobre o fundo cinza, como as seções dos Ajustes: sem borda, o fundo separa. */
-.block {
+.block-box {
   background: var(--surface);
   border-radius: var(--radius);
   padding: var(--space-3);

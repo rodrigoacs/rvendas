@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { pt_br } from '@nuxt/ui/locale';
 
 // Guard ou página que falha ao carregar aborta a navegação e deixaria a tela em branco.
 const failure = ref(null);
@@ -12,12 +13,15 @@ const reload = () => location.reload();
 </script>
 
 <template>
-  <main v-if="failure" class="block">
-    <h1>Não deu para abrir o rvendas</h1>
-    <p class="notice error" role="alert">
-      {{ failure.status === 0 ? 'Sem conexão com o servidor.' : 'O servidor não respondeu como esperado. Veja se a API está no ar.' }}
-    </p>
-    <button type="button" class="button primary" @click="reload">Tentar de novo</button>
-  </main>
-  <RouterView v-else />
+  <!-- Sem toaster: ele toma o F8, que aqui é o atalho Receber, e não deixa trocar a tecla. -->
+  <UApp :locale="pt_br" :toaster="null">
+    <main v-if="failure" class="block-box">
+      <h1>Não deu para abrir o rvendas</h1>
+      <p class="notice error" role="alert">
+        {{ failure.status === 0 ? 'Sem conexão com o servidor.' : 'O servidor não respondeu como esperado. Veja se a API está no ar.' }}
+      </p>
+      <button type="button" class="button primary" @click="reload">Tentar de novo</button>
+    </main>
+    <RouterView v-else />
+  </UApp>
 </template>

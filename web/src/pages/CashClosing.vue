@@ -43,13 +43,13 @@ const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
 <template>
   <div class="print-bar">
     <button type="button" class="primary" @click="print">Imprimir</button>
-    <div class="field inline">
+    <div class="field inline-box">
       <label for="cc-date">Dia</label>
       <input id="cc-date" type="date" :value="r?.date" @change="setQuery({ date: $event.target.value })" />
     </div>
     <label class="check"><input v-model="printSellers" type="checkbox" /> Imprimir por vendedor</label>
     <label class="check"><input v-model="printOrders" type="checkbox" /> Imprimir vendas do dia</label>
-    <BranchFilter v-if="isAdmin" :model-value="query.branch_id ?? ''" class="inline" @update:model-value="(v) => setQuery({ branch_id: v })" />
+    <BranchFilter v-if="isAdmin" :model-value="query.branch_id ?? ''" class="inline-box" @update:model-value="(v) => setQuery({ branch_id: v })" />
     <RouterLink :to="{ name: 'orders' }" class="button">Voltar para as vendas</RouterLink>
   </div>
 
@@ -141,13 +141,13 @@ const drawer = computed(() => (cash.value?.total ?? 0) + noteCash.value);
 </template>
 
 <style scoped>
-.print-bar .inline {
+.print-bar .inline-box {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
 }
-.print-bar .inline label {
+.print-bar .inline-box label {
   margin: 0;
 }
 .sheet {
@@ -192,8 +192,6 @@ table {
 th,
 td {
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--border-light);
-  text-align: left;
 }
 .right {
   text-align: right;
@@ -222,6 +220,12 @@ td {
   padding-top: var(--space-2);
   border-top: 1px solid #000;
   text-align: center;
+}
+/* Em cartões (v-stack), a célula não tem respiro próprio. */
+@media screen and (max-width: 700px) {
+  table[data-stack] td {
+    padding: 0;
+  }
 }
 /* Celular: a folha encosta mais nas bordas para as tabelas caberem sem rolar de lado. */
 @media screen and (max-width: 600px) {

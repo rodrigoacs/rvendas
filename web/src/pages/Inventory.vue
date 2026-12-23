@@ -51,7 +51,7 @@ const run = guard(async () => {
         <template v-if="inv.data.value.closed_at">Fechado em {{ dateTime(inv.data.value.closed_at) }}.</template>
         <template v-if="inv.data.value.canceled_at">Cancelado em {{ dateTime(inv.data.value.canceled_at) }}.</template>
       </p>
-      <div class="block summary num">
+      <div class="block-box summary num">
         <p><strong>{{ inv.data.value.items.length }}</strong> produtos contados</p>
         <p><strong>{{ inv.data.value.with_difference }}</strong> com diferença do sistema</p>
       </div>
@@ -59,7 +59,7 @@ const run = guard(async () => {
       <div class="filters">
         <label class="check"><input v-model="onlyDifferences" type="checkbox" /> Mostrar só os que têm diferença</label>
       </div>
-      <p v-if="!rows.length" class="block muted">
+      <p v-if="!rows.length" class="block-box muted">
         {{ inv.data.value.items.length ? 'Nenhuma diferença: o contado bate com o sistema.' : 'Nada contado ainda. A equipe conta pela tela Contagem.' }}
       </p>
       <div v-else class="table-scroll">

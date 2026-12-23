@@ -82,7 +82,7 @@ const anonymize = guard(async () => {
         Cliente anonimizado em {{ dateTime(customer.data.value.anonymized_at) }}. Os dados pessoais foram apagados; as vendas continuam no histórico.
       </p>
 
-      <section class="block">
+      <section class="block-box">
         <dl class="facts">
           <div v-if="owed.data.value?.total">
             <dt>Deve em notas assinadas</dt>
@@ -134,7 +134,7 @@ const anonymize = guard(async () => {
           <h3>Últimas compras</h3>
           <RouterLink v-if="can('view_analytics')" :to="{ name: 'performance', query: { customer_id: id, from: 'all' } }">Ver compras no Desempenho</RouterLink>
         </div>
-        <p v-if="!customer.data.value.recent_orders.length" class="block muted">Este cliente ainda não comprou.</p>
+        <p v-if="!customer.data.value.recent_orders.length" class="block-box muted">Este cliente ainda não comprou.</p>
         <div v-else class="table-scroll">
           <table v-stack>
             <thead><tr><th>Nº</th><th>Data</th><th>Situação</th><th class="right">Total</th></tr></thead>
@@ -151,7 +151,7 @@ const anonymize = guard(async () => {
       </section>
 
       <!-- Ações raras e definitivas ficam longe do Editar. -->
-      <section v-if="isAdmin && !customer.data.value.anonymized_at" class="block lgpd">
+      <section v-if="isAdmin && !customer.data.value.anonymized_at" class="block-box lgpd">
         <h3>Dados pessoais (LGPD)</h3>
         <p class="muted">Quando o cliente pede uma cópia dos dados dele, exporte. Quando pede a exclusão, anonimize: apaga os dados pessoais e mantém as vendas.</p>
         <div class="actions">

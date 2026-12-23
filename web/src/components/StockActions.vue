@@ -71,7 +71,7 @@ const perDay = (p) => qty(Math.round((Number(p.sold_30) / 30) * 10) / 10, p.unit
       </div>
 
       <div class="table-head">
-        <div v-if="list === 'idle'" class="field inline">
+        <div v-if="list === 'idle'" class="field inline-box">
           <label for="idle-days">Sem venda há</label>
           <select id="idle-days" :value="idleDays" @change="idleDays = Number($event.target.value)">
             <option v-for="n in [30, 60, 90, 180, 365]" :key="n" :value="n">{{ n }} dias</option>
@@ -83,7 +83,7 @@ const perDay = (p) => qty(Math.round((Number(p.sold_30) / 30) * 10) / 10, p.unit
         <a v-if="rows.length" :href="csv" class="button" download>Exportar lista completa</a>
       </div>
 
-      <p v-if="!rows.length" class="block empty muted">{{ empty }}</p>
+      <p v-if="!rows.length" class="block-box empty muted">{{ empty }}</p>
       <div v-else class="table-scroll" :class="{ stale: state.loading.value }">
         <table v-stack="'Produto'">
           <thead>
@@ -161,13 +161,13 @@ const perDay = (p) => qty(Math.round((Number(p.sold_30) / 30) * 10) / 10, p.unit
 .table-head p {
   margin: 0;
 }
-.inline {
+.inline-box {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   margin: 0;
 }
-.inline label {
+.inline-box label {
   margin: 0;
   white-space: nowrap;
 }

@@ -127,14 +127,14 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
     <span class="muted">{{ inventory.data.value ? `inventário nº ${inventory.data.value.id}` : 'a primeira leitura abre o inventário' }}</span>
   </header>
   <LoadState :loading="inventory.loading.value && !inventory.data.value" :error="inventory.error.value" @retry="inventory.reload">
-    <div v-if="!canCount" class="block">
+    <div v-if="!canCount" class="block-box">
       <h2>Nenhum inventário aberto</h2>
       <p class="muted">Peça ao administrador para abrir o inventário.</p>
     </div>
 
     <div v-else class="count-grid">
       <div class="side">
-        <section v-if="inventory.data.value" class="block progress-card" aria-label="Progresso do inventário">
+        <section v-if="inventory.data.value" class="block-box progress-card" aria-label="Progresso do inventário">
           <p class="progress-line num">
             <strong>{{ int.format(counted) }}<template v-if="activeTotal"> de {{ int.format(activeTotal) }}</template> produtos</strong>
             <span v-if="activeTotal" class="muted">{{ pct.format(percent) }}%</span>
@@ -150,7 +150,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
 
         <div v-if="message" class="notice" :class="message.type" :role="message.type === 'error' ? 'alert' : 'status'">{{ message.text }}</div>
 
-        <section v-if="inventory.data.value" class="block recent-card" aria-labelledby="recent-title">
+        <section v-if="inventory.data.value" class="block-box recent-card" aria-labelledby="recent-title">
           <h2 id="recent-title">Últimas contagens</h2>
           <p v-if="!recent.length" class="muted empty">Nada contado ainda neste inventário.</p>
           <ul v-else class="recent">
@@ -162,7 +162,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
         </section>
       </div>
 
-      <form v-if="!product" class="block find" @submit.prevent="findCode">
+      <form v-if="!product" class="block-box find" @submit.prevent="findCode">
         <label for="code">Código de barras ou SKU</label>
         <div class="code-row">
           <input
@@ -184,7 +184,7 @@ watch(() => inventory.loading.value, (loading) => !loading && canCount.value && 
       </form>
 
       <!-- No celular, a ficha do produto fica presa embaixo, perto do polegar. -->
-      <form v-else class="block counting" @submit.prevent="save">
+      <form v-else class="block-box counting" @submit.prevent="save">
         <p class="product-line"><strong class="product">{{ product.name }}</strong><span class="muted num">{{ product.sku }}</span></p>
         <p v-if="alreadyCounted" class="notice warning">Já contado: {{ qty(alreadyCounted.counted, product.unit) }}<template v-if="alreadyCounted.section"> em {{ alreadyCounted.section }}</template>. Salvar substitui a contagem anterior.</p>
         <label for="quantity" class="visually-hidden">Quantidade contada ({{ product.unit }})</label>

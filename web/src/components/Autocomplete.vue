@@ -110,7 +110,7 @@ function onKeydown(e) {
     </div>
     <p v-if="error" class="error">{{ error }}</p>
     <p v-else-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
-    <ul v-show="open" :id="`${id}-list`" role="listbox" class="suggestions" :class="{ inline: inDialog }">
+    <ul v-show="open" :id="`${id}-list`" role="listbox" class="suggestions" :class="{ 'inline-box': inDialog }">
       <li v-if="!suggestions.length" class="muted empty">Nada encontrado para "{{ term }}".</li>
       <li
         v-for="(item, i) in suggestions"
@@ -142,7 +142,7 @@ function onKeydown(e) {
   pointer-events: none;
   color: var(--text-muted);
 }
-.suggestions.inline {
+.suggestions.inline-box {
   position: static;
   margin-top: var(--space-2);
   box-shadow: none;

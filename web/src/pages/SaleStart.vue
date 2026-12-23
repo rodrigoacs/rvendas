@@ -52,7 +52,7 @@ async function newQuote() {
     <RouterLink :to="{ name: 'order', params: { id: doneId } }">Ver venda</RouterLink>
   </div>
 
-  <section class="block entry" aria-labelledby="entry-title">
+  <section class="block-box entry" aria-labelledby="entry-title">
     <h1 id="entry-title">Nova venda</h1>
     <StartSaleField ref="productSearch" big hide-label placeholder="Leia o código de barras ou digite o produto">
       <template #hint>

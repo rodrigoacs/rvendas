@@ -254,7 +254,6 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 .name {
   color: var(--text);
   font-weight: 600;
-  text-decoration: none;
 }
 .stock {
   white-space: nowrap;

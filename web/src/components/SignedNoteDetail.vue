@@ -62,7 +62,7 @@ const paidOff = computed(() => note.data.value?.balance === 0);
         </div>
       </div>
 
-      <section class="block">
+      <section class="block-box">
         <dl class="facts">
           <div><dt>Cliente</dt><dd><RouterLink :to="{ name: 'customer', params: { id: note.data.value.customer_id } }">{{ note.data.value.customer }}</RouterLink></dd></div>
           <div><dt>Venda</dt><dd>{{ dateTime(note.data.value.completed_at) }} · {{ note.data.value.branch }}</dd></div>
@@ -72,7 +72,7 @@ const paidOff = computed(() => note.data.value?.balance === 0);
         </dl>
       </section>
 
-      <form v-if="!paidOff" class="block receive" @submit.prevent="receive">
+      <form v-if="!paidOff" class="block-box receive" @submit.prevent="receive">
         <h3>Receber</h3>
         <div class="grid">
           <FormField v-slot="f" label="Valor" :error="fieldError(error, 'amount')" :hint="`Em branco, recebe tudo (${money(note.data.value.balance)})`">
@@ -90,7 +90,7 @@ const paidOff = computed(() => note.data.value?.balance === 0);
         </div>
       </form>
 
-      <section class="block">
+      <section class="block-box">
         <h3>Recebimentos</h3>
         <p v-if="!note.data.value.payments.length" class="muted">Nada recebido ainda.</p>
         <div v-else class="table-scroll">

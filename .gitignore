@@ -142,6 +142,10 @@ vite.config.ts.timestamp-*
 CLAUDE.md
 .claude/settings.json
 
+# Tipos gerados pelo Nuxt UI a cada build
+web/auto-imports.d.ts
+web/components.d.ts
+
 # Arquivos do ERP antigo (dados pessoais de clientes, não versionar)
 old/
 

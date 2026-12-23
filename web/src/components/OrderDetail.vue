@@ -84,7 +84,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
         </div>
       </div>
 
-      <section class="block">
+      <section class="block-box">
         <dl class="facts">
           <div>
             <dt>Cliente</dt>
@@ -134,7 +134,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
       </div>
 
       <div class="grid summary">
-        <section class="block">
+        <section class="block-box">
           <h3>Totais</h3>
           <dl class="values">
             <dt>Subtotal</dt><dd>{{ money(order.data.value.subtotal) }}</dd>
@@ -143,7 +143,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
             <dt class="total">Total</dt><dd class="total">{{ money(order.data.value.total) }}</dd>
           </dl>
         </section>
-        <section v-if="order.data.value.payments.length" class="block">
+        <section v-if="order.data.value.payments.length" class="block-box">
           <h3>Pagamentos</h3>
           <dl class="values">
             <template v-for="p in order.data.value.payments" :key="p.id">
@@ -156,7 +156,7 @@ const itemMargin = (item) => order.data.value.margin?.items.find((m) => m.item_i
             </template>
           </dl>
         </section>
-        <section v-if="order.data.value.margin" class="block">
+        <section v-if="order.data.value.margin" class="block-box">
           <h3>Margem</h3>
           <dl class="values">
             <dt>Receita</dt><dd>{{ money(order.data.value.margin.revenue) }}</dd>

@@ -10,7 +10,7 @@ defineEmits(['retry']);
     <p>{{ error.status === 0 ? 'Sem conexão com o servidor. Confira a rede da loja.' : error.message }}</p>
     <button type="button" @click="$emit('retry')">Tentar de novo</button>
   </div>
-  <div v-else-if="empty" class="block muted">
+  <div v-else-if="empty" class="block-box muted">
     <p>{{ emptyMessage }}</p>
     <slot name="empty" />
   </div>

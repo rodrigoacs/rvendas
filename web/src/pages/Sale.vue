@@ -422,7 +422,7 @@ const cancel = guard(async () => {
         <div class="columns">
           <div class="main">
             <!-- Entrada de produto: código ou nome, o produto entra direto na venda (D2). -->
-            <section class="block entry" aria-labelledby="entry-title">
+            <section class="block-box entry" aria-labelledby="entry-title">
               <h2 id="entry-title" class="visually-hidden">Adicionar produto</h2>
               <div class="entry-line">
               <Autocomplete
@@ -558,7 +558,7 @@ const cancel = guard(async () => {
           </div>
 
           <!-- Total e pagamento: o foco da tela. -->
-          <section id="billing" class="block billing" aria-label="Total e pagamento">
+          <section id="billing" class="block-box billing" aria-label="Total e pagamento">
             <p class="total-label">Total <span v-if="pending" class="saving" role="status">● salvando</span></p>
             <p class="total-big num" aria-live="polite" :aria-busy="pending > 0">{{ money(total) }}</p>
 

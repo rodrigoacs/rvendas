@@ -97,7 +97,7 @@ async function send() {
         </div>
       </fieldset>
 
-      <div class="block credentials">
+      <div class="block-box credentials">
       <FormField v-if="!chosen" v-slot="f" label="Usuário" :error="fieldError(error, 'login')">
         <input
           :id="f.id"

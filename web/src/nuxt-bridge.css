@@ -1,0 +1,81 @@
+/*
+ * Ponte entre o Nuxt UI e o visual do RVendas: os tokens dele apontam para as variáveis de
+ * style.css, e o que o reset do Tailwind tira das telas atuais volta ao que era.
+ */
+:root {
+  --ui-primary: var(--button-bg); /* o "primary" do Nuxt UI é o botão comum, em chumbo */
+  --ui-finish: var(--primary); /* o marinho, só no botão que conclui: color="finish" */
+  --ui-success: var(--ok);
+  --ui-warning: var(--yellow-text);
+  --ui-error: var(--error);
+
+  --ui-bg: var(--surface);
+  --ui-bg-muted: var(--table-header);
+  --ui-bg-elevated: var(--tint-light);
+  --ui-bg-accented: var(--tint-light-hover);
+  --ui-bg-inverted: var(--plate);
+
+  --ui-text: var(--text);
+  --ui-text-highlighted: var(--text);
+  --ui-text-toned: var(--on-tint-light);
+  --ui-text-muted: var(--text-muted);
+  --ui-text-dimmed: var(--text-muted);
+
+  --ui-border: var(--border-light);
+  --ui-border-muted: var(--border-light);
+  --ui-border-accented: var(--border); /* contorno de campo, 3,3:1 */
+
+  /* Botão e campo usam rounded-md, que é 1,5 vez este valor: dá os 10px dos controles. */
+  --ui-radius: calc(var(--radius-control) / 1.5);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+dialog {
+  margin: auto;
+}
+a {
+  text-decoration: underline;
+}
+a:focus-visible {
+  outline-offset: 2px; /* o Nuxt UI encosta o contorno no link */
+}
+
+/* revert-layer desfaz só o reset: o que style.css define vem depois e continua valendo.
+   data-slot marca os elementos do próprio Nuxt UI, que contam com o reset. */
+button,
+input,
+select,
+textarea {
+  letter-spacing: revert-layer;
+}
+textarea {
+  resize: revert-layer;
+}
+small {
+  font-size: revert-layer;
+}
+img:where(:not([data-slot])),
+svg:where(:not([data-slot])) {
+  display: revert-layer;
+  vertical-align: revert-layer;
+}
+img:where(:not([data-slot])) {
+  max-width: revert-layer;
+  height: revert-layer;
+}
+::file-selector-button {
+  all: revert-layer;
+}
+ul:where(:not([data-slot])),
+ol:where(:not([data-slot])),
+dl:where(:not([data-slot])),
+dd:where(:not([data-slot])),
+legend:where(:not([data-slot])),
+option {
+  margin: revert-layer;
+  padding: revert-layer;
+  list-style: revert-layer;
+}

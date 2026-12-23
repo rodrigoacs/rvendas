@@ -45,7 +45,7 @@ async function save() {
 <template>
   <h2>{{ id ? `Editar ${loader.data.value?.name ?? 'cliente'}` : 'Cadastrar cliente' }}</h2>
   <LoadState :loading="loader.loading.value" :error="loader.error.value" @retry="loader.reload">
-    <form ref="formEl" class="block form" novalidate @submit.prevent="save">
+    <form ref="formEl" class="block-box form" novalidate @submit.prevent="save">
       <p v-if="error" class="notice error" role="alert">{{ error.fields ? 'Confira os campos marcados.' : error.message }}</p>
 
       <fieldset class="section">

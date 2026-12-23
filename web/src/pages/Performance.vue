@@ -350,7 +350,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
         </ul>
       </section>
 
-      <section class="block" aria-labelledby="trend-title">
+      <section class="block-box" aria-labelledby="trend-title">
         <h3 id="trend-title">Faturamento por {{ GRAIN[d.granularity] }}</h3>
         <TrendChart :points="d.series" :granularity="d.granularity" :label="`Faturamento por ${GRAIN[d.granularity]}`" />
       </section>
@@ -362,7 +362,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
         <dl class="tab-facts">
           <div v-for="f in factsFor('vendas')" :key="f.label"><dt>{{ f.label }}</dt><dd class="num">{{ f.value }} <small v-if="f.delta" class="delta" :aria-label="f.delta.label">{{ f.delta.text }}</small></dd></div>
         </dl>
-        <section class="block">
+        <section class="block-box">
           <h3>Mês a mês</h3>
           <div class="table-scroll">
             <table v-stack="'Mês'">
@@ -382,16 +382,16 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
           <p v-if="!d.months.length" class="muted">Nenhuma venda no período.</p>
         </section>
         <div class="grid">
-          <section class="block">
+          <section class="block-box">
             <h3>Dia da semana</h3>
             <BarList :items="lists.weekdays" :format="money" />
           </section>
-          <section class="block">
+          <section class="block-box">
             <h3>Hora do dia</h3>
             <BarList :items="lists.hours" :format="money" />
           </section>
         </div>
-        <section class="block">
+        <section class="block-box">
           <h3>Dia da semana e hora</h3>
           <p class="muted hint">Faturamento de cada hora em cada dia da semana; quanto mais escuro, mais vende.</p>
           <HeatMatrix :cells="d.matrix" />
@@ -399,25 +399,25 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
       </template>
 
       <template v-else-if="tab === 'produtos'">
-        <section class="block" aria-labelledby="abc-title">
+        <section class="block-box" aria-labelledby="abc-title">
           <h3 id="abc-title">Curva ABC</h3>
           <AbcCurve :query="query" />
         </section>
         <div class="grid">
-          <section class="block">
+          <section class="block-box">
             <h3>Produtos que mais faturam</h3>
             <BarList :items="lists.products" :format="money" :selected="query.product_id" pickable @pick="(i) => toggle('product_id', i.key)" />
           </section>
-          <section class="block">
+          <section class="block-box">
             <h3>Marcas</h3>
             <BarList :items="lists.brands" :format="money" :selected="query.brand" pickable empty="Nenhuma venda de produto com marca." @pick="(i) => toggle('brand', i.key)" />
           </section>
-          <section class="block">
+          <section class="block-box">
             <h3>Em alta</h3>
             <p class="muted hint">Quanto mais faturaram que no período anterior.</p>
             <BarList :items="lists.up" :format="plus" :selected="query.product_id" pickable empty="Nenhum produto cresceu." @pick="(i) => toggle('product_id', i.key)" />
           </section>
-          <section class="block">
+          <section class="block-box">
             <h3>Em queda</h3>
             <p class="muted hint">Quanto menos faturaram que no período anterior.</p>
             <BarList :items="lists.down" :format="minus" :selected="query.product_id" pickable empty="Nenhum produto caiu." @pick="(i) => toggle('product_id', i.key)" />
@@ -432,7 +432,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
             <dd v-if="f.note" class="note muted">{{ f.note }}</dd>
           </div>
         </dl>
-        <section class="block">
+        <section class="block-box">
           <h3>Situação dos clientes</h3>
           <p class="muted hint">Quem comprou nos 12 meses até {{ dateBr(d.filters.to) }}, pela última compra.</p>
           <dl class="status">
@@ -443,11 +443,11 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
           </dl>
         </section>
         <div class="grid">
-          <section class="block">
+          <section class="block-box">
             <h3>Clientes que mais compram</h3>
             <BarList :items="lists.customers" :format="money" :selected="query.customer_id" pickable empty="Nenhuma venda com cliente identificado." @pick="(i) => toggle('customer_id', i.key)" />
           </section>
-          <section class="block">
+          <section class="block-box">
             <h3>Clientes para reativar</h3>
             <p class="muted hint">Compraram 3 vezes ou mais e estão há mais de 3 meses sem comprar.</p>
             <p v-if="!d.dormant.length" class="muted">Ninguém sumido com esses filtros.</p>
@@ -462,26 +462,26 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
       </template>
 
       <template v-else-if="tab === 'estoque'">
-        <section id="estoque" class="block">
+        <section id="estoque" class="block-box">
           <h3>Estoque: o que fazer</h3>
           <StockActions v-model:list="stockList" v-model:idle-days="idleDays" :state="stock" :query="stockQuery" />
         </section>
-        <section class="block">
+        <section class="block-box">
           <h3>Quanto comprar</h3>
           <PurchaseBlock :query="query" />
         </section>
-        <section id="contagem" class="block">
+        <section id="contagem" class="block-box">
           <h3>Última contagem</h3>
           <CountDivergence :state="count" />
         </section>
       </template>
 
       <template v-else-if="tab === 'vendedores'">
-        <section class="block">
+        <section class="block-box">
           <h3>Vendedores no período</h3>
           <BarList :items="lists.sellers" :format="money" :selected="query.seller" pickable @pick="(i) => toggle('seller', i.key)" />
         </section>
-        <section class="block">
+        <section class="block-box">
           <h3>Contra o período anterior</h3>
           <p class="muted hint">De {{ dateBr(d.previous.from) }} a {{ dateBr(d.previous.to) }}, mesmo tamanho do período escolhido.</p>
           <div class="table-scroll">
@@ -501,12 +501,12 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
             </table>
           </div>
         </section>
-        <section class="block">
+        <section class="block-box">
           <h3>Entradas de estoque</h3>
           <p class="muted hint">Quantas entradas cada pessoa lançou no período. Ajuste e contagem não contam.</p>
           <BarList :items="lists.entries" :format="entriesCount" empty="Nenhuma entrada lançada no período." />
         </section>
-        <section class="block">
+        <section class="block-box">
           <h3>Metas de {{ monthName(month) }}</h3>
           <p class="muted hint">O mês é o do fim do período escolhido.</p>
           <GoalsBlock :month="month" :branch-id="query.branch_id ?? ''" />
@@ -517,11 +517,11 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
         <p class="muted hint">Só as vendas feitas no RVendas: o sistema antigo não guardava o pagamento.</p>
         <p v-if="!paymentRows.length" class="muted">Nenhuma venda do RVendas no período.</p>
         <template v-else>
-          <section class="block">
+          <section class="block-box">
             <h3>Faturamento por forma</h3>
             <BarList :items="lists.payments" :format="money" />
           </section>
-          <section class="block">
+          <section class="block-box">
             <h3>Participação</h3>
             <div class="table-scroll">
               <table v-stack="'Forma'">
@@ -543,11 +543,11 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
           <label for="plan-month">Mês</label>
           <input id="plan-month" v-model="planMonth" type="month" />
         </div>
-        <section class="block">
+        <section class="block-box">
           <h3>Como bater a meta</h3>
           <GoalsBlock :month="planMonth" :branch-id="query.branch_id ?? ''" actions />
         </section>
-        <section class="block">
+        <section class="block-box">
           <h3>Plano de ação de {{ monthName(planMonth) }}</h3>
           <LoadState :loading="plan.loading.value && !plan.data.value" :error="plan.error.value" @retry="plan.reload">
             <form v-if="isAdmin" @submit.prevent="savePlan">
@@ -819,7 +819,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
 .insight {
   margin: calc(-1 * var(--space-2)) 0 var(--space-3);
 }
-.block h3 {
+.block-box h3 {
   font-size: 1.1rem;
   margin-bottom: var(--space-2);
 }
@@ -829,7 +829,7 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   gap: var(--space-3);
   align-items: start;
 }
-.grid .block {
+.grid .block-box {
   margin: 0;
 }
 .hint {
@@ -881,16 +881,16 @@ const dateTimeBr = (ts) => new Date(ts).toLocaleString('pt-BR', { dateStyle: 'sh
   color: var(--text-muted);
 }
 /* Variação fora da placa: verde e vermelho do fundo claro; a seta e o sinal dizem o mesmo. */
-.block .up {
+.block-box .up {
   color: var(--ok);
 }
-.block .down {
+.block-box .down {
   color: var(--error);
 }
 .plan-month {
   max-width: 14rem;
 }
-.block textarea {
+.block-box textarea {
   width: 100%;
 }
 .plan-footer {

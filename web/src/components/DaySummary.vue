@@ -13,20 +13,20 @@ const average = computed(() => (totals.value?.orders ? totals.value.total / tota
 
 <template>
   <section class="day" aria-label="Vendas de hoje" :aria-busy="day.loading.value">
-    <p v-if="day.error.value" class="block muted wide">
+    <p v-if="day.error.value" class="block-box muted wide">
       Não deu para carregar o resumo do dia.
       <button type="button" class="link" @click="day.reload">Tentar de novo</button>
     </p>
     <template v-else>
-      <div class="block lead">
+      <div class="block-box lead">
         <p class="label">Vendido hoje{{ day.data.value?.branch ? `, loja ${day.data.value.branch}` : '' }}</p>
         <p class="value num">{{ totals ? money(totals.total) : '...' }}</p>
       </div>
-      <div class="block">
+      <div class="block-box">
         <p class="label">Vendas</p>
         <p class="value num">{{ totals ? totals.orders : '...' }}</p>
       </div>
-      <div class="block">
+      <div class="block-box">
         <p class="label">Ticket médio</p>
         <p class="value num">{{ totals ? (average == null ? '—' : money(average)) : '...' }}</p>
       </div>
@@ -42,7 +42,7 @@ const average = computed(() => (totals.value?.orders ? totals.value.total / tota
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
-.day .block {
+.day .block-box {
   margin: 0;
 }
 .wide {

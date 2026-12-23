@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+@import "./nuxt-bridge.css" layer(base);
+@import "./style.css" layer(base);
