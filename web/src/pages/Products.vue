@@ -50,7 +50,7 @@ function query() {
 const list = useLoader(() => api.get(`/products?${query()}`), { watchSource: () => [{ ...filters }, page.value], delay: 250 });
 
 // Cartões do topo, entre os ativos: o total, o saldo (com, sem, negativo) e o que pede ação
-// (contar, repor, completar custo, marca e categoria). Tocar filtra a lista; tocar de novo, ou em Ativos, limpa.
+// (completar custo, marca e categoria). Tocar filtra a lista; tocar de novo, ou em Ativos, limpa.
 const STOCK = [
   { value: 'positive', label: 'Com estoque', option: 'Com estoque' },
   { value: 'zero', label: 'Sem estoque', option: 'Sem estoque' },
@@ -60,8 +60,6 @@ const STOCK_OPTIONS = [{ value: '', label: 'Qualquer estoque' }, ...STOCK.map((s
 const CARDS = [
   { label: 'Ativos', count: 'active' },
   ...STOCK.map((s) => ({ ...s, field: 'stock', count: `stock_${s.value}` })),
-  { label: 'Nunca contado', field: 'shortcut', value: 'never_counted', count: 'never_counted' },
-  { label: 'Repor', field: 'shortcut', value: 'below_min', count: 'below_min', tone: 'warn' },
   { label: 'Sem custo', field: 'shortcut', value: 'missing_cost', count: 'missing_cost', tone: 'bad', cost: true },
   { label: 'Sem marca', field: 'brand', value: NONE, count: 'missing_brand' },
   { label: 'Sem categoria', field: 'category_id', value: NONE, count: 'missing_category' },
@@ -162,7 +160,7 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 /* Cartões lado a lado: rótulo pequeno e o número em destaque, na cor do que pede ação. */
 .shortcuts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); /* os nove numa linha só no computador do balcão */
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); /* todos numa linha só no computador do balcão */
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
@@ -207,9 +205,6 @@ const margin = (p) => (Number(p.price) && Number(p.cost) ? `${Math.round(((p.pri
 .shortcut strong {
   font-size: 1.45rem;
   line-height: 1.15;
-}
-.warn {
-  color: var(--yellow-text);
 }
 .bad {
   color: var(--error);
