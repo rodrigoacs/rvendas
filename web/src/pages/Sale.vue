@@ -340,6 +340,8 @@ const registerCustomer = guard(async () => {
 // ---------- Pagamento ----------
 const payments = ref([]);
 const total = computed(() => order.data.value?.total ?? 0);
+// Na tela o último item entra no topo, junto do campo de produto; a notinha segue a ordem de entrada.
+const newestFirst = computed(() => order.data.value.items.toReversed());
 const hasItems = computed(() => order.data.value?.items.length > 0);
 // "3 itens · 6 unidades": as unidades só somam quando tudo é contado inteiro (metro e quilo não somam).
 const itemsTitle = computed(() => {
@@ -481,7 +483,14 @@ const cancel = guard(async () => {
               <h2 id="items-title" class="items-title"><span class="mobile-only">Venda nº {{ order.data.value.number }} · </span>{{ hasItems || adding.length ? itemsTitle : 'Nenhum item' }}</h2>
               <p v-if="!hasItems && !adding.length" class="empty muted">Leia o código de barras ou digite o nome do produto no campo acima.</p>
               <ul v-else class="items" role="list">
-                <li v-for="item in order.data.value.items" :key="item.id" class="item" :class="{ open: openItem === item.id }">
+                <li v-for="row in adding.toReversed()" :key="`adding-${row.key}`" class="item">
+                  <span class="item-main">
+                    <span class="item-name">{{ row.name }}</span>
+                    <span class="item-meta muted num">{{ row.sku }} <span class="saving">· ● salvando</span></span>
+                  </span>
+                  <span class="item-qty num">{{ qty(row.quantity, row.unit) }}</span>
+                </li>
+                <li v-for="item in newestFirst" :key="item.id" class="item" :class="{ open: openItem === item.id }">
                   <!-- Tocar no nome abre preço e desconto do item; a linha fica com o que se mexe sempre. -->
                   <UButton
                     class="item-main"
@@ -552,13 +561,6 @@ const cancel = guard(async () => {
                     </div>
                     <p v-if="Number(item.list_price) !== Number(item.unit_price)" :id="`list-${item.id}`" class="list-price muted num">Preço de tabela {{ money(item.list_price) }}</p>
                   </div>
-                </li>
-                <li v-for="row in adding" :key="`adding-${row.key}`" class="item">
-                  <span class="item-main">
-                    <span class="item-name">{{ row.name }}</span>
-                    <span class="item-meta muted num">{{ row.sku }} <span class="saving">· ● salvando</span></span>
-                  </span>
-                  <span class="item-qty num">{{ qty(row.quantity, row.unit) }}</span>
                 </li>
               </ul>
             </section>
