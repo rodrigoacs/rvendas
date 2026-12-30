@@ -59,10 +59,6 @@ export default {
   select: always({
     base: `w-full justify-start border-0 font-normal text-start cursor-pointer hover:bg-default ${FIELD} pe-9`,
     trailingIcon: 'size-5 text-dimmed',
-    content: 'max-h-80 rounded-(--radius-control) shadow-lg ring-default',
-    group: 'p-1',
-    item: `min-h-(--target) items-center px-2 py-1.5 ${TEXT} text-default cursor-pointer data-highlighted:text-highlighted data-highlighted:before:bg-elevated data-highlighted:outline-2 data-highlighted:-outline-offset-2 data-highlighted:outline-primary data-highlighted:rounded-(--radius-control)`,
-    itemLabel: 'whitespace-normal',
   }),
   checkbox: always({ root: CHOICE_ROOT, base: `${CHOICE_BASE} rounded-[4px]`, label: CHOICE_LABEL, icon: 'size-3.5' }),
   radioGroup: always({ fieldset: 'gap-x-6 gap-y-0', legend: 'text-sm/5 font-medium', item: CHOICE_ROOT, base: `${CHOICE_BASE} rounded-full`, label: CHOICE_LABEL }),

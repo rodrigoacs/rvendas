@@ -1,10 +1,11 @@
 <script setup>
-// Combobox acessível: digita, vê sugestões, escolhe com setas + Enter ou com o dedo.
+// Busca de produto ou cliente num diálogo: digita, vê sugestões, escolhe com setas + Enter ou com o dedo.
 // Enter sem sugestão na tela emite `confirm` com o texto (vazio se o campo estiver vazio): é o caso
 // do leitor de código de barras, que digita e dá Enter antes de a busca responder.
 import { onMounted, ref, useId, watch } from 'vue';
 import { api } from '../api/client.js';
 import { useListbox } from '../composables/useListbox.js';
+import AppDialog from './AppDialog.vue';
 
 const props = defineProps({
   label: { type: String, required: true },
@@ -12,40 +13,53 @@ const props = defineProps({
   placeholder: String,
   hint: String,
   autofocus: Boolean,
+  initial: { type: String, default: '' }, // o que já foi digitado na página, quando abre no diálogo
   hideLabel: Boolean, // o placeholder já diz o que é: o rótulo fica só para o leitor de tela
 });
 const emit = defineEmits(['select', 'confirm']);
 
 const id = useId();
 const input = ref(null);
-const term = ref('');
+const term = ref(props.initial);
 const suggestions = ref([]);
 const { open, active, onKeydown: listKeydown } = useListbox(id, suggestions, choose);
 const error = ref('');
 let timer;
 let search = 0; // resposta de busca antiga não reabre a lista depois de um Enter ou de uma escolha
 
+// Dentro de um diálogo a lista aparece ali mesmo, embaixo do campo. Na página, o campo abre um diálogo
+// com este mesmo componente dentro: ao tocar nele ou quando a pessoa para de digitar. O leitor dá Enter
+// antes disso, então o código lido entra direto, sem o diálogo piscar na tela.
+const inDialog = ref(false);
+const picking = ref(false);
+onMounted(() => {
+  inDialog.value = !!input.value?.closest('dialog');
+  if (term.value) lookup(term.value);
+});
+
 watch(term, (t) => {
   clearTimeout(timer);
-  const current = ++search;
+  search++;
   if (t.trim().length < 2) {
     suggestions.value = [];
     open.value = false;
     return;
   }
-  timer = setTimeout(async () => {
-    try {
-      error.value = '';
-      const items = (await api.get(`${props.path}?q=${encodeURIComponent(t.trim())}&per_page=30`)).items;
-      if (current !== search) return;
-      suggestions.value = items;
-      active.value = items.length ? 0 : -1;
-      open.value = true;
-    } catch (e) {
-      error.value = e.message;
-    }
-  }, 250);
+  timer = setTimeout(() => (inDialog.value ? lookup(t) : (picking.value = true)), 250);
 });
+async function lookup(t) {
+  const current = ++search;
+  try {
+    error.value = '';
+    const items = (await api.get(`${props.path}?q=${encodeURIComponent(t.trim())}&per_page=30`)).items;
+    if (current !== search) return;
+    suggestions.value = items;
+    active.value = items.length ? 0 : -1;
+    open.value = true;
+  } catch (e) {
+    error.value = e.message;
+  }
+}
 
 function clear() {
   search++;
@@ -55,10 +69,6 @@ function clear() {
 }
 
 const focus = () => input.value?.focus();
-// Dentro de um diálogo a lista não pode flutuar: a borda do diálogo a cortaria e o rodapé a cobriria.
-// Ali ela entra no fluxo, o diálogo cresce até a altura da tela e a lista rola por dentro.
-const inDialog = ref(false);
-onMounted(() => (inDialog.value = !!input.value?.closest('dialog')));
 // O atributo autofocus só vale no carregamento da página; numa navegação do router, foca aqui.
 onMounted(() => props.autofocus && focus());
 
@@ -69,8 +79,22 @@ function choose(item) {
   clear();
 }
 
-// Espera o toque na sugestão acontecer antes de fechar a lista.
-const closeLater = () => setTimeout(() => (open.value = false), 150);
+function openDialog() {
+  if (inDialog.value) return;
+  clearTimeout(timer);
+  picking.value = true;
+}
+// O aviso de fechado do navegador chega depois, quando o leitor já pode estar no próximo código:
+// só a primeira chamada limpa o campo.
+function closeDialog() {
+  if (!picking.value) return;
+  picking.value = false;
+  clear();
+}
+function forward(event, value) {
+  closeDialog();
+  emit(event, value);
+}
 
 function onKeydown(e) {
   if (e.key === 'Enter' && !(open.value && suggestions.value[active.value])) {
@@ -80,6 +104,10 @@ function onKeydown(e) {
     clear();
     emit('confirm', text);
     return;
+  }
+  if (e.key === 'ArrowDown' && !inDialog.value) {
+    e.preventDefault();
+    return openDialog();
   }
   listKeydown(e);
 }
@@ -98,19 +126,20 @@ function onKeydown(e) {
       role="combobox"
       autocomplete="off"
       :placeholder="placeholder"
-      :aria-expanded="open"
-      :aria-controls="`${id}-list`"
+      :aria-haspopup="inDialog ? 'listbox' : 'dialog'"
+      :aria-expanded="inDialog ? open : picking"
+      :aria-controls="inDialog ? `${id}-list` : undefined"
       :aria-activedescendant="active >= 0 ? `${id}-${active}` : undefined"
       :aria-describedby="hint ? `${id}-hint` : undefined"
       @keydown="onKeydown"
-      @blur="closeLater"
+      @click="openDialog"
     />
     <!-- Tecla de atalho dentro do campo, à direita (slot opcional). -->
     <span v-if="$slots.end" class="end"><slot name="end" /></span>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
     <p v-else-if="hint" :id="`${id}-hint`" class="hint">{{ hint }}</p>
-    <ul v-show="open" :id="`${id}-list`" role="listbox" class="suggestions" :class="{ 'inline-box': inDialog }">
+    <ul v-if="inDialog" v-show="open" :id="`${id}-list`" role="listbox" class="suggestions" @mousedown.prevent>
       <li v-if="!suggestions.length" class="muted empty">Nada encontrado para "{{ term }}".</li>
       <li
         v-for="(item, i) in suggestions"
@@ -119,18 +148,20 @@ function onKeydown(e) {
         role="option"
         :aria-selected="i === active"
         :class="{ active: i === active }"
-        @mousedown.prevent="choose(item)"
+        @click="choose(item)"
       >
         <slot :item="item">{{ item.name }}</slot>
       </li>
     </ul>
+    <AppDialog v-else search :open="picking" :title="label" @close="closeDialog">
+      <Autocomplete hide-label :label="label" :path="path" :placeholder="placeholder" :hint="hint" :initial="term" @select="(item) => forward('select', item)" @confirm="(text) => forward('confirm', text)">
+        <template #default="{ item }"><slot :item="item">{{ item.name }}</slot></template>
+      </Autocomplete>
+    </AppDialog>
   </div>
 </template>
 
 <style scoped>
-.search {
-  position: relative;
-}
 .input-wrap {
   position: relative;
 }
@@ -141,12 +172,6 @@ function onKeydown(e) {
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--text-muted);
-}
-.suggestions.inline-box {
-  position: static;
-  margin-top: var(--space-2);
-  box-shadow: none;
-  max-height: max(12rem, calc(100dvh - 20rem));
 }
 .error {
   color: var(--error);

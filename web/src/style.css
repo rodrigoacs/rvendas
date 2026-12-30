@@ -291,18 +291,13 @@ input[aria-invalid='true'] {
   background-size: 1.2rem;
 }
 .suggestions {
-  position: absolute;
-  z-index: 6; /* acima da .action-bar */
-  left: 0;
-  right: 0;
-  margin: 2px 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow); /* elevação: a lista flutua sobre o formulário */
-  max-height: 20rem;
+  max-height: max(12rem, calc(100dvh - 20rem));
   overflow-y: auto;
 }
 .suggestions li {

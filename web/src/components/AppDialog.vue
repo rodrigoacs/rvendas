@@ -4,21 +4,17 @@
 // - ficha (wide): um item aberto por cima da lista, como uma página.
 // - diálogo: texto ou campos, e o rodapé (.dialog-footer) com sair à esquerda e a ação à direita.
 // As duas têm o título e o X presos no topo.
-import { computed, nextTick, onMounted, provide, ref, watch } from 'vue';
-import { portalTargetInjectionKey } from '@nuxt/ui/composables/usePortal';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import AppNotice from './AppNotice.vue';
 
 // wide: ficha de um item. O title diz o tipo (Produto, Venda); o nome do item vem no conteúdo.
+// search: busca com a lista embaixo. No celular ocupa a tela toda, para o teclado não cobrir a lista.
 // error: erro geral (texto, ou o erro da API sem campos marcados), sempre logo abaixo do título.
 // locked: há algo por salvar; o Esc só avisa quem abriu (close), sem fechar.
-const props = defineProps({ open: Boolean, title: { type: String, required: true }, wide: Boolean, locked: Boolean, error: [String, Object] });
+const props = defineProps({ open: Boolean, title: { type: String, required: true }, wide: Boolean, search: Boolean, locked: Boolean, error: [String, Object] });
 const emit = defineEmits(['close', 'reopened']);
 const dialog = ref(null);
 const errorBox = ref(null);
-// showModal deixa o body inerte e por baixo: menu flutuante do Nuxt UI (AppSelect) abre dentro do diálogo.
-// Num elemento só dela: pendurada direto no dialog, a lista atrapalha o Vue ao trocar o conteúdo.
-const floating = ref(null);
-provide(portalTargetInjectionKey, floating);
 const message = computed(() => (typeof props.error === 'string' ? props.error : props.error && !props.error.fields ? props.error.message : ''));
 // No formulário longo o topo pode estar fora da tela: o erro rola até ficar à vista.
 watch(message, async (m) => m && (await nextTick(), errorBox.value?.$el.scrollIntoView({ block: 'nearest' })));
@@ -29,6 +25,13 @@ const FIELD = 'input:not([type=checkbox]):not([type=radio]):not(:disabled), butt
 function show() {
   dialog.value.showModal();
   if (!props.wide) dialog.value.querySelector(FIELD)?.focus();
+}
+
+// O Chrome devolve o foco ao campo de antes, mas sem o cursor: o que se digita (ou o leitor manda) em
+// seguida se perderia. O select() põe o cursor de volta.
+function hide() {
+  dialog.value?.close();
+  document.activeElement?.select?.();
 }
 
 function cancel(event) {
@@ -45,7 +48,7 @@ function closed() {
 
 watch(
   () => props.open,
-  (open) => (open ? show() : dialog.value?.close()),
+  (open) => (open ? show() : hide()),
   { flush: 'post' },
 );
 // Aberto já na montagem (link direto para ?open=): o watch só pega mudanças.
@@ -53,14 +56,13 @@ onMounted(() => props.open && show());
 </script>
 
 <template>
-  <dialog ref="dialog" class="dialog" :class="{ wide }" :aria-label="title" @cancel.self="cancel" @close="closed">
+  <dialog ref="dialog" class="dialog" :class="{ wide: wide || search, search }" :aria-label="title" @cancel.self="cancel" @close="closed">
     <div class="header">
       <h2>{{ title }}</h2>
       <UButton icon="i-lucide-x" variant="ghost" class="close" aria-label="Fechar" @click="emit('close')" />
     </div>
     <AppNotice v-if="message" ref="errorBox" type="error" role="alert">{{ message }}</AppNotice>
     <slot v-if="open" />
-    <div ref="floating" />
   </dialog>
 </template>
 
@@ -77,6 +79,11 @@ onMounted(() => props.open && show());
 }
 .dialog.wide {
   width: min(60rem, calc(100vw - 2rem));
+}
+/* Presa no alto: a caixa cresce para baixo com os resultados, sem o campo sair do lugar. */
+.dialog.search {
+  width: min(48rem, calc(100vw - 2rem));
+  margin-top: 8vh;
 }
 .dialog::backdrop {
   background: var(--scrim);
@@ -144,7 +151,8 @@ onMounted(() => props.open && show());
       animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
   }
-  .dialog.wide {
+  .dialog.wide,
+  .dialog.search {
     width: 100vw;
     max-width: 100vw;
     height: 100dvh;

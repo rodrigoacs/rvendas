@@ -19,9 +19,8 @@ const matches = (e, s) =>
 /** Liga os atalhos da página enquanto ela está montada: `{ product: () => ..., clear: () => ... }`. */
 export function useShortcuts(handlers) {
   function onKeydown(e) {
-    // Diálogo e lista de escolha abertos têm o próprio teclado (Esc fecha); componente que já tratou a tecla
-    // também vale. O AppSelect ouve o Esc na janela depois daqui: o defaultPrevented ainda não diz nada.
-    if (e.defaultPrevented || document.querySelector('dialog[open], button[role=combobox][aria-expanded=true]')) return;
+    // Diálogo aberto tem o próprio teclado (Esc fecha); componente que já tratou a tecla também vale.
+    if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
     for (const [action, handler] of Object.entries(handlers)) {
       if (handler && matches(e, SHORTCUTS[action])) {
         e.preventDefault();
