@@ -135,8 +135,17 @@ async function addProduct(product, quantity = 1, { open = false } = {}) {
   let term;
   const ok = await run(() => api.post(`/orders/${id}/items`, { product_id: product.id, price_term: (term = currentTerm()), quantity }));
   adding.value = adding.value.filter((r) => r.key !== row.key); // o array guarda proxies: compara pela chave
-  const item = ok && order.data.value.items.find((i) => i.product_id === product.id && i.price_term === term);
+  const item = ok && toTop(product.id, term);
   if (open && item) openPanel(item);
+}
+
+// A linha em que se acabou de mexer (item novo, repetido, trocado) vai para o topo, junto do campo de
+// produto: o repetido só soma na linha que já existe, e ela podia estar fora da tela.
+const touched = ref({}); // id da linha -> vez em que foi mexida
+function toTop(productId, term) {
+  const line = order.data.value.items.find((i) => i.product_id === productId && i.price_term === term);
+  if (line) touched.value[line.id] = ++addingKey;
+  return line;
 }
 
 async function addByCode(text) {
@@ -198,8 +207,16 @@ const termItems = (item) => {
 // Trocar marca ou condição troca a linha na API (nova id): o painel continua aberto na linha nova.
 async function switchItem(item, field, value) {
   const want = { product_id: item.product_id, price_term: item.price_term, [field]: value };
-  if (!(await changeItem(item, field, value))) return;
-  const line = order.data.value.items.find((i) => i.product_id === want.product_id && i.price_term === want.price_term);
+  const change = changeItem(item, field, value);
+  // A linha vai ser redesenhada e levaria o foco junto: já passa para o campo de produto, e o código
+  // lido enquanto grava não se perde. Recusada, o foco volta ao campo trocado, onde está o erro.
+  await nextTick();
+  productSearch.value?.focus();
+  if (!(await change)) {
+    await nextTick();
+    return document.getElementById(`${field === 'price_term' ? 'term' : 'brand'}-${item.id}`)?.focus();
+  }
+  const line = toTop(want.product_id, want.price_term);
   if (line) await openPanel(line);
 }
 const switchError = (item) => ([`item-${item.id}-product_id`, `item-${item.id}-price_term`].includes(notice.value?.errorAt) ? notice.value.text : null);
@@ -251,7 +268,7 @@ async function undoRemove() {
   productSearch.value?.focus();
   const body = { product_id: item.product_id, price_term: item.price_term, quantity: item.quantity };
   if (!(await run(() => api.post(`/orders/${id}/items`, body)))) return;
-  const back = order.data.value.items.find((i) => i.product_id === item.product_id && i.price_term === item.price_term);
+  const back = toTop(item.product_id, item.price_term);
   if (Number(item.discount) > 0 && back) await changeItem(back, 'discount', item.discount);
 }
 const changeOrder = (body, errorAt) => run(() => api.patch(`/orders/${id}`, body), { errorAt, input: errorAt && body[errorAt] });
@@ -340,8 +357,8 @@ const registerCustomer = guard(async () => {
 // ---------- Pagamento ----------
 const payments = ref([]);
 const total = computed(() => order.data.value?.total ?? 0);
-// Na tela o último item entra no topo, junto do campo de produto; a notinha segue a ordem de entrada.
-const newestFirst = computed(() => order.data.value.items.toReversed());
+// Na tela o último item mexido fica no topo, junto do campo de produto; a notinha segue a ordem de entrada.
+const newestFirst = computed(() => order.data.value.items.toReversed().sort((a, b) => (touched.value[b.id] ?? 0) - (touched.value[a.id] ?? 0)));
 const hasItems = computed(() => order.data.value?.items.length > 0);
 // "3 itens · 6 unidades": as unidades só somam quando tudo é contado inteiro (metro e quilo não somam).
 const itemsTitle = computed(() => {
