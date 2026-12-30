@@ -55,7 +55,7 @@ async function newQuote() {
 
   <section class="block-box entry" aria-labelledby="entry-title">
     <h1 id="entry-title">Nova venda</h1>
-    <StartSaleField ref="productSearch" big hide-label placeholder="Leia o código de barras ou digite o produto">
+    <StartSaleField ref="productSearch" big hide-label>
       <template #hint>
         <span>Código, SKU ou nome. Use 3*CIM-50 para lançar 3 de uma vez.</span>
         <UButton variant="link" @click="newQuote">Fazer orçamento</UButton>

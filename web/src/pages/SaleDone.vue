@@ -104,7 +104,7 @@ useShortcuts({ print, clear: newSale, product: () => next.value?.focus() });
         <!-- O leitor manda Enter depois do código: por isso a próxima venda começa por este campo, e
              nunca por uma tecla solta (docs/ux-leis.md, Fase 6). -->
         <div class="next">
-          <StartSaleField ref="next" label="Próxima venda" hide-label placeholder="Próxima venda: leia o código do produto" @empty="newSale" />
+          <StartSaleField ref="next" label="Próxima venda" hide-label placeholder="Próxima venda: código ou nome" @empty="newSale" />
         </div>
       </section>
     </template>
