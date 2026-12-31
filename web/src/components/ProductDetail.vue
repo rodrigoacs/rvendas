@@ -85,6 +85,7 @@ const remove = guard(async () => {
         <div class="actions">
           <UButton v-if="can('manage_products')" :to="{ name: 'product-edit', params: { id } }" color="primary" variant="solid">Editar produto</UButton>
           <UButton :to="{ name: 'stock', query: { product: id } }">Lançar entrada ou saída</UButton>
+          <UButton v-if="isAdmin" :to="{ name: 'audit', query: { product_id: id } }">Histórico de alterações</UButton>
         </div>
       </div>
 

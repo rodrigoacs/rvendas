@@ -35,7 +35,7 @@ export function updateStore(body) {
       v.error('logo', 'Use uma imagem PNG, JPG ou WebP de até 300 KB');
     } else v.data.logo = logo;
   }
-  return repo.updateStore(pool, v.finish());
+  return inTransaction((db) => repo.updateStore(db, v.finish()));
 }
 
 export const listBranches = () => repo.listBranches(pool);
@@ -68,7 +68,7 @@ export function createBranch(body) {
 }
 
 export async function updateBranch(id, body) {
-  const branch = await repo.updateBranch(pool, id, validateBranch(body, { partial: true }));
+  const branch = await inTransaction((db) => repo.updateBranch(db, id, validateBranch(body, { partial: true })));
   if (!branch) throw notFound('Loja não encontrada');
   return branch;
 }
@@ -108,12 +108,12 @@ export async function createTerm(body, user) {
 }
 
 export const updateTerm = async (code, body) =>
-  required(await repo.updateTerm(pool, code, validateTerm(body, { partial: true })), 'Condição não encontrada');
+  required(await inTransaction((db) => repo.updateTerm(db, code, validateTerm(body, { partial: true }))), 'Condição não encontrada');
 
 export async function updateBranchTerm(code, branchId, body) {
   const data = validateBranchSetting(body, { fee: false });
   if (code === 'cash' && data.active === false) throw invalidData({ active: 'À vista é a condição padrão: não pode ser desligada' });
-  return required(await repo.updateBranchTerm(pool, branchId, code, data), 'Condição ou loja não encontrada');
+  return required(await inTransaction((db) => repo.updateBranchTerm(db, branchId, code, data)), 'Condição ou loja não encontrada');
 }
 
 export async function createMethod(body, user) {
@@ -122,7 +122,7 @@ export async function createMethod(body, user) {
 }
 
 export const updateMethod = async (code, body) =>
-  required(await repo.updateMethod(pool, code, validateMethod(body, { partial: true })), 'Forma de pagamento não encontrada');
+  required(await inTransaction((db) => repo.updateMethod(db, code, validateMethod(body, { partial: true }))), 'Forma de pagamento não encontrada');
 
 /** Nova ordem das formas de pagamento: a lista inteira de códigos, sem faltar nem repetir. */
 export async function reorderMethods(body) {
@@ -130,12 +130,12 @@ export async function reorderMethods(body) {
   const all = (await repo.listMethods(pool)).map((m) => m.code);
   const valid = Array.isArray(codes) && codes.length === all.length && new Set(codes).size === all.length && codes.every((c) => all.includes(c));
   if (!valid) throw invalidData({ codes: 'Mande todas as formas de pagamento, cada uma uma vez' });
-  await repo.reorderMethods(pool, codes);
+  await inTransaction((db) => repo.reorderMethods(db, codes));
   return repo.listMethods(pool);
 }
 
 export const updateBranchMethod = async (code, branchId, body) =>
-  required(await repo.updateBranchMethod(pool, branchId, code, validateBranchSetting(body, { fee: true })), 'Forma de pagamento ou loja não encontrada');
+  required(await inTransaction((db) => repo.updateBranchMethod(db, branchId, code, validateBranchSetting(body, { fee: true }))), 'Forma de pagamento ou loja não encontrada');
 
 // O sistema usa estas pelo código: à vista é a condição padrão, dinheiro tem troco e gaveta, nota assinada vira conta a receber.
 const SYSTEM = { method: ['cash', 'signed_note'], term: ['cash'] };

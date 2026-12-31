@@ -68,7 +68,7 @@ export async function reorder(productId, body) {
 }
 
 export async function remove(productId, id) {
-  const image = await repo.remove(pool, productId, id);
+  const image = await inTransaction((db) => repo.remove(db, productId, id));
   if (!image) throw notFound('Foto não encontrada');
   await discard(image.file);
   return list(productId);

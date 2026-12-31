@@ -59,7 +59,8 @@ export async function find(id) {
 export async function create(body) {
   const data = validate(body, { partial: false });
   await requireBranch(data.branch_id);
-  return repo.create(pool, await withPasswordHash(data));
+  const withHash = await withPasswordHash(data);
+  return inTransaction((db) => repo.create(db, withHash));
 }
 
 /** `actor` é o usuário logado e `sessionId` a sessão dele, que nunca é derrubada aqui. */

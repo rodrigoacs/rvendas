@@ -109,7 +109,7 @@ export async function mergeBrands(body) {
     throw invalidData({ brands: 'Escolha pelo menos duas marcas' });
   }
   if (!brands.includes(body.keep)) throw invalidData({ keep: 'Escolha qual das marcas fica' });
-  return { products: await repo.mergeBrands(pool, brands, body.keep) };
+  return { products: await inTransaction((db) => repo.mergeBrands(db, brands, body.keep)) };
 }
 
 /**

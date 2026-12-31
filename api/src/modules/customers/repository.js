@@ -105,5 +105,6 @@ export async function anonymize(db, id) {
       WHERE id = $1 RETURNING *`,
     [id],
   );
+  await db.query('SELECT erase_customer_audit($1)', [id]);
   return rows[0];
 }

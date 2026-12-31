@@ -1,5 +1,6 @@
 import express from 'express';
 import { authenticate } from './middlewares/authenticate.js';
+import { auditRoutes } from './modules/audit/routes.js';
 import { analyticsRoutes } from './modules/analytics/routes.js';
 import { requirePermission, requireRole } from './middlewares/requireRole.js';
 import { authRoutes } from './modules/auth/routes.js';
@@ -19,8 +20,9 @@ import { errorHandler, routeNotFound } from './middlewares/errorHandler.js';
 
 export const app = express();
 
-// A API roda atrás do nginx: req.ip passa a ser o IP real do cliente (usado no limite de login).
-app.set('trust proxy', 1);
+// A API roda atrás de dois nginx (o do servidor e o do web), ambos em rede privada: req.ip passa a ser
+// o IP real do cliente (usado no limite de login e na auditoria).
+app.set('trust proxy', ['loopback', 'uniquelocal']);
 app.disable('x-powered-by');
 
 app.use(express.json({ limit: '1mb' }));
@@ -44,6 +46,7 @@ app.use('/api/orders', authenticate, orderRoutes);
 app.use('/api/signed-notes', authenticate, signedNoteRoutes);
 app.use('/api/suggestions', authenticate, suggestionRoutes);
 app.use('/api/reports', authenticate, requirePermission('view_cost'), reportRoutes);
+app.use('/api/audit', authenticate, requireRole('admin'), auditRoutes);
 app.use('/api/analytics', authenticate, requirePermission('view_analytics'), analyticsRoutes);
 
 app.use(routeNotFound);

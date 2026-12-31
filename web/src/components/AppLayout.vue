@@ -18,6 +18,7 @@ const moreButton = ref(null);
 const administration = computed(() => [
   can('view_analytics') && ['performance', 'Desempenho', 'i-lucide-chart-line'],
   can('view_cost') && ['margin', 'Margem', 'i-lucide-percent'],
+  isAdmin.value && ['audit', 'Auditoria', 'i-lucide-history'],
   isAdmin.value && ['stock-audit', 'Auditoria de estoque', 'i-lucide-file-clock'],
   isAdmin.value && ['store', 'Empresa e lojas', 'i-lucide-store'],
   isAdmin.value && ['users', 'Usuários', 'i-lucide-user-cog'],

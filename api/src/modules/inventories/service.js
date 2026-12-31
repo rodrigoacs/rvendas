@@ -32,7 +32,7 @@ export async function open(body, user) {
   v.finish();
   const current = await repo.findOpen(pool);
   if (current) throw conflict(`Já existe um inventário aberto (nº ${current.id}). Feche ou cancele antes de abrir outro.`);
-  return repo.open(pool, { description, userId: user.id });
+  return inTransaction((db) => repo.open(db, { description, userId: user.id }));
 }
 
 export async function count(id, productId, body, user) {

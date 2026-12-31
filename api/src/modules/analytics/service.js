@@ -1,4 +1,4 @@
-import { pool } from '../../db/pool.js';
+import { inTransaction, pool } from '../../db/pool.js';
 import { invalidData } from '../../lib/errors.js';
 import { pagedResponse, parsePagination } from '../../lib/pagination.js';
 import { visibleBranch } from '../../lib/permissions.js';
@@ -174,7 +174,7 @@ export async function saveGoal(body, user) {
   const seller = v.text('seller', { required: true, max: 200 });
   const amount = v.decimal('amount', { min: 0, places: 2 }) ?? null;
   v.finish();
-  await repo.saveGoal(pool, { seller, month, amount }, user.id);
+  await inTransaction((db) => repo.saveGoal(db, { seller, month, amount }, user.id));
   return goals({ month }, user);
 }
 
@@ -188,6 +188,6 @@ export async function savePlan(body, user) {
   const { v, month } = readMonth(body);
   const text = v.text('body', { max: 20000 }) ?? '';
   v.finish();
-  await repo.savePlan(pool, month, text, user.id);
+  await inTransaction((db) => repo.savePlan(db, month, text, user.id));
   return plan({ month });
 }

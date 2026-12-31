@@ -371,6 +371,12 @@ Mobile-first, porque a contagem é feita no celular, andando pela loja.
 - **Margem** (admin): relatório por período, com a margem de cada pedido e o total, e destaque para itens
   `missing_cost` e margem negativa
 - **Formas de pagamento** (admin): taxas
+- **Auditoria** (admin): tudo que foi criado, alterado ou apagado no sistema, com quem fez, quando, IP,
+  aparelho e o antes e depois de cada campo. Quem grava é um trigger `audit` em cada tabela
+  (`audit_log`, migration 029), que descobre a pessoa por `app.actor`, definido em `inTransaction`.
+  O registro é imutável; a exceção é anonimizar cliente (LGPD), que apaga os dados pessoais dele também
+  aqui. Senha e logo entram só como "mudou". Filtros: texto ou valor, período, quem, cadastro, ação e
+  campo; a ficha do produto abre a auditoria só dele. Fora: login e as tabelas da importação do SIC.
 - **Auditoria de estoque** (admin): toda movimentação de estoque (venda, inventário fechado, entrada,
   saída, ajuste, importação), do mais novo para o mais antigo, com quem lançou, a origem (venda ou
   inventário, com link), o motivo e o saldo do produto logo depois. Filtros: produto, período, tipo e usuário.
